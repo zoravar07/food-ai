@@ -193,7 +193,8 @@ accent). Tab bar: Plan, Shop, centre Log button, Home, Goals; the pantry is the
 depends on 100vh or 100dvh. Safe areas use `env(safe-area-inset-*)`; the strip under the iOS
 status bar is navy (`.cap`) because the installed app uses black-translucent.
 Mockups of all three directions: `docs/v2/mockups/` (branch feat/ui-mockups).
-Motion is planned in `docs/v2/MOTION_PLAN.md` and not built yet.
+Motion (Motion for React, `src/components/Motion.jsx`) is built except cook mode; the plan and what differs is in `docs/v2/MOTION_PLAN.md`. State always changes first, animation follows. Every moving piece has a `prefers-reduced-motion` fallback.
+Icons: Egg z on navy `#171A4A`, full-bleed PNGs in `public/icons`, splash in `public/splash`, yolk yellow `#FFC83D` (`t.yolk`) is the log button.
 
 ## Hob settings
 

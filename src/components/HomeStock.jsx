@@ -2,7 +2,8 @@
 // Logic lives in lib/homeStock.js and lib/store.js; App.jsx owns the data and
 // the logging actions, so a home meal can land in the day's log from here or
 // from a plan card the same way.
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
+import { Frost, Roll } from "./Motion.jsx";
 import * as store from "../lib/store.js";
 import { KINDS, REASONS, ADJUST, DEFAULT_WINDOW, summarise, packetMacros, parseBulk } from "../lib/homeStock.js";
 
@@ -131,6 +132,7 @@ export default function HomeStock({ ui, flash, today, profile, home, reloadHome,
   const win = store.prefFrom(profile, "home_window", DEFAULT_WINDOW);
   const input = inputStyle(t);
   const num = { fontVariantNumeric: "tabular-nums" };
+  const tileRef = useRef(null);
 
   if (needsSetup) {
     return (
@@ -157,12 +159,11 @@ export default function HomeStock({ ui, flash, today, profile, home, reloadHome,
       <h2 style={{ fontSize: 32, fontWeight: 600, letterSpacing: "-.03em", margin: "6px 0 6px" }}>Home meals</h2>
       <p style={{ fontSize: 13.5, color: t.soft, margin: "0 0 16px" }}>Packets in the freezer. {s.phase === "before" ? `Planning with them starts ${fmtDate(win.start)}.` : `Planned from ${fmtDate(win.start)} to ${fmtDate(win.end)}.`}</p>
 
-      <section className="tile ink" style={{ padding: "20px 20px 22px", marginBottom: 22 }}>
-        {/* Still frost for now. The clearing-on-scroll effect comes with the motion pass. */}
-        <div aria-hidden="true" style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "radial-gradient(80% 60% at 85% 0, rgba(180,200,255,.35), transparent 70%), repeating-linear-gradient(120deg, rgba(255,255,255,.07) 0 1px, transparent 1px 8px)" }} />
+      <section ref={tileRef} className="tile ink" style={{ padding: "20px 20px 22px", marginBottom: 22, touchAction: "pan-y" }}>
+        <Frost tileRef={tileRef} />
         <div style={{ position: "relative" }}>
           <div style={{ fontSize: 13, color: t.inkText }}>In the freezer</div>
-          <div style={{ ...num, fontSize: 64, fontWeight: 600, letterSpacing: "-.04em", lineHeight: 1, margin: "4px 0 8px" }}>{s.packetsLeft}</div>
+          <div style={{ ...num, fontSize: 64, fontWeight: 600, letterSpacing: "-.04em", lineHeight: 1, margin: "4px 0 8px" }}><Roll value={s.packetsLeft} /></div>
           <div style={{ fontSize: 14, color: t.inkText }}>packets, plus {s.carbPacketsLeft} paratha packets</div>
           <div style={{ display: "inline-flex", marginTop: 16, padding: "6px 12px", borderRadius: 100, background: "rgba(255,255,255,.12)", fontSize: 12.5, color: t.inkText, ...num }}>{fmtDate(win.start)} to {fmtDate(win.end)}</div>
         </div>
