@@ -1,0 +1,38 @@
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display",system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--text);background:var(--stage-bg,#E6E4EF);-webkit-font-smoothing:antialiased;line-height:1.4}
+body{touch-action:manipulation}
+h1,h2,h3{text-wrap:balance}
+.screen{scroll-margin-top:16px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+a{color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent}
+ul{list-style:none}
+.ic{display:block;flex:none}
+.il{display:block;width:100%;height:100%}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+
+/* stage: desktop shows framed phones in a grid, a real phone shows one full-bleed screen at a time */
+.stage-head{max-width:1280px;margin:0 auto;padding:40px 32px 8px}
+.stage-head h1{font-size:28px;font-weight:600;letter-spacing:-.02em}
+.stage-head p{max-width:62ch;margin-top:8px;color:var(--text-2);font-size:15px}
+.stage-head nav{display:flex;gap:16px;margin-top:16px;font-size:14px;color:var(--accent)}
+.stage{display:flex;flex-wrap:wrap;gap:56px 40px;justify-content:center;padding:32px 32px 80px}
+.frame{display:flex;flex-direction:column;gap:12px;align-items:center}
+.frame>figcaption{font-size:13px;color:var(--text-3)}
+.screen{--sat:54px;--sab:34px;position:relative;width:390px;height:844px;overflow:hidden;border-radius:46px;background:var(--bg);box-shadow:0 0 0 10px #14152B,0 30px 80px rgba(20,21,43,.28)}
+.sb{position:absolute;inset:0 0 auto 0;height:54px;display:flex;align-items:center;justify-content:space-between;padding:6px 30px 0 40px;font-size:16px;font-weight:600;z-index:30;pointer-events:none;color:var(--sb-color,var(--text))}
+.sb i{display:flex;gap:6px;align-items:center}
+.sb b{display:block;width:18px;height:11px;border-radius:3px;border:1.5px solid currentColor;position:relative}
+.sb b:after{content:"";position:absolute;inset:1.5px 4px 1.5px 1.5px;background:currentColor;border-radius:1px}
+.hi{position:absolute;left:50%;bottom:8px;width:134px;height:5px;margin-left:-67px;border-radius:3px;background:var(--text);opacity:.85;z-index:40;pointer-events:none}
+.scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:calc(var(--sat) + 8px) 20px calc(var(--sab) + 108px);scrollbar-width:none;overscroll-behavior:contain}
+.scroll::-webkit-scrollbar{display:none}
+@media (max-width:430px){
+  .stage-head,.frame>figcaption,.sb,.hi{display:none}
+  body{background:var(--bg)}
+  .stage{display:flex;flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x mandatory;gap:0;padding:0;justify-content:flex-start;scrollbar-width:none;height:100dvh}
+  .stage::-webkit-scrollbar{display:none}
+  .frame{flex:0 0 100vw;scroll-snap-align:start}
+  .screen{--sat:max(env(safe-area-inset-top),12px);--sab:env(safe-area-inset-bottom);width:100vw;height:100dvh;border-radius:0;box-shadow:none}
+}
