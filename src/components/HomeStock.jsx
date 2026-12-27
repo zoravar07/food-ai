@@ -164,6 +164,7 @@ export default function HomeStock({ ui, flash, today, profile, home, reloadHome,
           <div style={{ fontSize: 13, color: t.inkText }}>In the freezer</div>
           <div style={{ ...num, fontSize: 64, fontWeight: 600, letterSpacing: "-.04em", lineHeight: 1, margin: "4px 0 8px" }}>{s.packetsLeft}</div>
           <div style={{ fontSize: 14, color: t.inkText }}>packets, plus {s.carbPacketsLeft} paratha packets</div>
+          <div style={{ display: "inline-flex", marginTop: 16, padding: "6px 12px", borderRadius: 100, background: "rgba(255,255,255,.12)", fontSize: 12.5, color: t.inkText, ...num }}>{fmtDate(win.start)} to {fmtDate(win.end)}</div>
         </div>
       </section>
 
@@ -174,18 +175,20 @@ export default function HomeStock({ ui, flash, today, profile, home, reloadHome,
       {groups.map(([k, list]) => (
         <Section key={k} title={k === "carb" ? "Carbs" : k === "daal" ? "Daals" : "Mains"}
           note={k === "carb" ? "One packet is the carb for one home meal. Never planned as a meal." : k === "daal" ? "Goes beside a main now and then." : null}>
-          {list.map((v) => (
-            <div key={v.id} style={{ display: "flex", alignItems: "center", gap: 10, background: t.card, boxShadow: t.shadow, borderRadius: 20, padding: "12px 14px" }}>
+          <div style={{ background: t.card, boxShadow: t.shadow, borderRadius: 24, overflow: "hidden" }}>
+          {list.map((v, i) => (
+            <div key={v.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 16px", borderTop: i ? `1px solid ${t.line}` : "none" }}>
               <button onClick={() => setEdit(v)} style={{ flex: 1, minWidth: 0, textAlign: "left", background: "none", border: "none", color: t.text, padding: 0 }}>
                 <div style={{ fontSize: 15, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v.name}</div>
                 <div style={{ fontSize: 12, color: t.dim, marginTop: 2 }}>
                   {Math.round(v.kcal)} kcal · {Math.round(v.protein)}g protein{!v.verified && <span style={{ color: t.amber }}> · est.</span>}
                 </div>
               </button>
-              <span style={{ ...num, fontSize: 26, fontWeight: 700, minWidth: 34, textAlign: "right" }}>{s.counts[v.id] || 0}</span>
+              <span style={{ ...num, fontSize: 22, fontWeight: 700, minWidth: 40, height: 40, borderRadius: 20, background: s.counts[v.id] > 0 ? t.cardHi : "#F1F0F7", color: s.counts[v.id] > 0 ? t.peri : t.dim, display: "grid", placeItems: "center" }}>{s.counts[v.id] || 0}</span>
               <Btn size="sm" kind="solid" disabled={!(s.counts[v.id] > 0)} onClick={() => { setAddToLog(true); setAte({ preselect: { [v.id]: 1 } }); }}>I ate</Btn>
             </div>
           ))}
+          </div>
         </Section>
       ))}
 
@@ -196,20 +199,24 @@ export default function HomeStock({ ui, flash, today, profile, home, reloadHome,
 
       <Section title="Where they went" note="Newest first. Removing a line puts the packets back.">
         {ledger.length === 0 && <Empty>No changes yet.</Empty>}
-        {(showAll ? ledger : ledger.slice(0, 12)).map((e) => (
-          <HistoryRow key={e.id} e={e} t={t} onRemove={() => withUndo(() => store.deleteHomeLogEntry(e.id), "Put back")} />
-        ))}
+        {ledger.length > 0 && <div style={{ background: t.card, boxShadow: t.shadow, borderRadius: 24, overflow: "hidden" }}>
+          {(showAll ? ledger : ledger.slice(0, 12)).map((e, i) => (
+            <HistoryRow key={e.id} first={!i} e={e} t={t} onRemove={() => withUndo(() => store.deleteHomeLogEntry(e.id), "Put back")} />
+          ))}
+        </div>}
         {ledger.length > 12 && !showAll && <Btn kind="ghost" size="sm" onClick={() => setShowAll(true)}>Show all {ledger.length}</Btn>}
       </Section>
 
       <Section title="Dates" note="Planning with the stock only happens between these two dates.">
+        <div style={{ background: t.card, boxShadow: t.shadow, borderRadius: 24, overflow: "hidden" }}>
         {["start", "end"].map((k) => (
-          <label key={k} style={{ display: "flex", alignItems: "center", gap: 12, background: t.card, boxShadow: t.shadow, borderRadius: 20, padding: "12px 14px" }}>
+          <label key={k} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px", borderTop: k === "end" ? `1px solid ${t.line}` : "none" }}>
             <span style={{ flex: 1, fontSize: 14.5 }}>{k === "start" ? "First day" : "Last day"}</span>
             <input type="date" value={win[k]} onChange={async (e) => { if (e.target.value) { await store.savePref("home_window", { ...win, [k]: e.target.value }); flash("Dates saved"); } }}
               style={{ ...input, width: 160, textAlign: "right" }} />
           </label>
         ))}
+        </div>
       </Section>
 
       {bulk && <BulkSheet ui={ui} existing={varieties} onClose={() => setBulk(false)}
@@ -236,10 +243,10 @@ export default function HomeStock({ ui, flash, today, profile, home, reloadHome,
   );
 }
 
-function HistoryRow({ e, t, onRemove }) {
+function HistoryRow({ e, t, first, onRemove }) {
   const [sure, setSure] = useState(false);
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 10, background: t.card, boxShadow: t.shadow, borderRadius: 12, padding: "10px 12px" }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 10, background: t.card, padding: "12px 16px", borderTop: first ? "none" : `1px solid ${t.line}` }}>
       <span style={{ fontSize: 12, color: t.dim, width: 50 }}>{fmtDate(e.log_date)}</span>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.variety_name}</div>

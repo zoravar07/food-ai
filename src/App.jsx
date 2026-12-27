@@ -1558,39 +1558,42 @@ function App({ session }) {
               const longer = grocery.items.filter((i) => i.estCost - i.weeklyCost > 0.05);
               const diff = grocery.estimatedTotal - grocery.weeklyCost;
               return (
-                <div style={{ background: t.card, boxShadow: t.shadow, borderRadius: 20, padding: "12px 14px", marginBottom: 14 }}>
-                  <div style={{ display: "flex", gap: 12 }}>
+                <div style={{ background: t.ink, color: "#fff", borderRadius: 28, padding: "20px 20px 18px", marginBottom: 14, boxShadow: t.shadow }}>
+                  <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
                     <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: 11, fontWeight: 700, color: t.soft }}>At the till</div>
-                      <div style={{ fontVariantNumeric: "tabular-nums", fontSize: 22, fontWeight: 600 }}>£{grocery.estimatedTotal.toFixed(2)}</div>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: t.inkText }}>At the till</div>
+                      <div style={{ fontVariantNumeric: "tabular-nums", fontSize: 38, fontWeight: 600, letterSpacing: "-.03em", lineHeight: 1.1 }}>£{grocery.estimatedTotal.toFixed(2)}</div>
                     </div>
                     <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: 11, fontWeight: 700, color: t.soft }}>Per week</div>
-                      <div style={{ fontVariantNumeric: "tabular-nums", fontSize: 22, fontWeight: 600, color: grocery.weeklyCost <= cap ? t.teal : t.coral }}>£{grocery.weeklyCost.toFixed(2)}</div>
-                      <div style={{ fontSize: 11.5, color: t.dim }}>budget £{cap}</div>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: t.inkText }}>Per week</div>
+                      <div style={{ fontVariantNumeric: "tabular-nums", fontSize: 38, fontWeight: 600, letterSpacing: "-.03em", lineHeight: 1.1, color: grocery.weeklyCost <= cap ? t.mint : "#FF8A80" }}>£{grocery.weeklyCost.toFixed(2)}</div>
                     </div>
                   </div>
+                  <div style={{ height: 6, borderRadius: 3, background: "rgba(255,255,255,.14)", margin: "14px 0 6px", overflow: "hidden" }} aria-hidden="true">
+                    <div style={{ height: "100%", width: `${Math.min(100, grocery.weeklyCost / cap * 100)}%`, borderRadius: 3, background: grocery.weeklyCost <= cap ? t.mint : "#FF8A80" }} />
+                  </div>
+                  <div style={{ fontSize: 12.5, color: t.inkText, fontVariantNumeric: "tabular-nums" }}>budget £{cap} a week</div>
                   {diff > 0.5 && longer.length > 0 && (
-                    <div style={{ fontSize: 12.5, color: t.soft, marginTop: 8, lineHeight: 1.45 }}>
+                    <div style={{ fontSize: 13, color: t.inkText, marginTop: 12, lineHeight: 1.5 }}>
                       The till is £{diff.toFixed(2)} more because {longer.length > 3 ? `${longer.length} items (${longer.slice(0, 3).map((i) => i.name.toLowerCase()).join(", ")} and more)` : longer.map((i) => i.name.toLowerCase()).join(", ")} {longer.length === 1 ? "lasts" : "last"} more than a week, so only a share counts against this week.
                     </div>
                   )}
                   {diff < -0.5 && (
-                    <div style={{ fontSize: 12.5, color: t.soft, marginTop: 8, lineHeight: 1.45 }}>
+                    <div style={{ fontSize: 13, color: t.inkText, marginTop: 12, lineHeight: 1.5 }}>
                       The till is £{(-diff).toFixed(2)} less because some of this week's food is already in your kitchen.
                     </div>
                   )}
-                  <div style={{ fontSize: 11.5, color: t.dim, marginTop: 8 }}>
+                  <div style={{ fontSize: 12, color: "rgba(196,198,238,.7)", marginTop: 10 }}>
                     Prices from {new Date(catalogue.scannedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}. Offers change, so the till can differ.
                   </div>
                 </div>
               );
             })()}
-            <p style={{ fontSize: 13.5, color: t.soft, margin: "0 0 14px" }}>
-              {grocery.items.length} items
-              {view.canEditItems && ` · ${Object.values(checked).filter(Boolean).length} in basket`}
-              {view.bought && !view.readOnly && <span style={{ color: t.teal }}> · already shopped, this is what's still missing</span>}
-            </p>
+            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", margin: "0 0 14px" }}>
+              <span style={{ fontSize: 13, fontWeight: 600, background: t.card, boxShadow: t.shadow, borderRadius: 100, padding: "6px 12px", fontVariantNumeric: "tabular-nums" }}>{grocery.items.length} items</span>
+              {view.canEditItems && <span className="basketpill" style={{ fontSize: 13, fontWeight: 600, background: Object.values(checked).some(Boolean) ? t.mint : t.card, color: Object.values(checked).some(Boolean) ? "#fff" : t.soft, boxShadow: t.shadow, borderRadius: 100, padding: "6px 12px", fontVariantNumeric: "tabular-nums" }}>{Object.values(checked).filter(Boolean).length} in basket</span>}
+              {view.bought && !view.readOnly && <span style={{ fontSize: 13, color: t.teal }}>Already shopped, this is what's still missing</span>}
+            </div>
 
             {view.canMarkShopped && (
               <div style={{ display: "flex", gap: 8, marginBottom: 18 }}>
@@ -1604,15 +1607,18 @@ function App({ session }) {
             )}
 
             {grocery.byAisle.map((sec) => (
-              <div key={sec.aisle} style={{ marginBottom: 22 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: t.soft, marginBottom: 9 }}>{AISLE[sec.aisle]}</div>
-                <div className="stack">
-                  {sec.items.map((it) => (
-                    <div key={it.id} style={{ background: t.card, boxShadow: t.shadow, borderRadius: 20, overflow: "hidden", opacity: checked[it.id] ? .5 : 1 }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "13px 14px" }}>
-                        <button onClick={() => view.canEditItems && setChecked((p) => ({ ...p, [it.id]: !p[it.id] }))}
-                          style={{ width: 26, height: 26, borderRadius: 8, border: `2px solid ${checked[it.id] ? t.teal : t.line}`, background: checked[it.id] ? t.teal : "transparent", color: "#fff", fontWeight: 700, fontSize: 15, flexShrink: 0, opacity: view.canEditItems ? 1 : .4 }}>
-                          {checked[it.id] ? "✓" : ""}
+              <div key={sec.aisle} style={{ marginBottom: 14 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", margin: "0 4px 8px" }}>
+                  <span style={{ fontSize: 17, fontWeight: 600, letterSpacing: "-.01em" }}>{AISLE[sec.aisle]}</span>
+                  <span style={{ fontSize: 13, color: t.dim, fontVariantNumeric: "tabular-nums" }}>{sec.items.filter((i) => checked[i.id]).length}/{sec.items.length}</span>
+                </div>
+                <div style={{ background: t.card, boxShadow: t.shadow, borderRadius: 24, overflow: "hidden" }}>
+                  {sec.items.map((it, ri) => (
+                    <div key={it.id} style={{ borderTop: ri ? `1px solid ${t.line}` : "none" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", opacity: checked[it.id] ? .5 : 1 }}>
+                        <button className="tick" aria-label={checked[it.id] ? `Untick ${it.name}` : `Tick ${it.name}`} aria-pressed={!!checked[it.id]} onClick={() => view.canEditItems && setChecked((p) => ({ ...p, [it.id]: !p[it.id] }))}
+                          style={{ width: 30, height: 30, borderRadius: 15, border: `2px solid ${checked[it.id] ? t.mint : "#C9C8DE"}`, background: checked[it.id] ? t.mint : "transparent", color: "#fff", display: "grid", placeItems: "center", flexShrink: 0, opacity: view.canEditItems ? 1 : .4 }}>
+                          {checked[it.id] ? <Icon name="check" size={16} /> : null}
                         </button>
                         <div style={{ flex: 1, minWidth: 0 }} onClick={() => setGuide((g) => ({ ...g, [it.id]: !g[it.id] }))}>
                           <div style={{ fontSize: 16.5, fontWeight: 600, textDecoration: checked[it.id] ? "line-through" : "none" }}>{it.name}</div>
@@ -1626,14 +1632,14 @@ function App({ session }) {
                             existed for items that had shopping guidance and only
                             after you tapped. It's the row's second real action. */}
                         {view.canEditItems && (
-                          <Btn size="sm" kind="solid" style={{ flexShrink: 0 }}
+                          <Btn size="sm" kind="ghost" aria-label={`I have enough ${it.name}`} style={{ flexShrink: 0, color: t.soft }}
                             onClick={(e) => { e.stopPropagation(); toggleEnough(it.id, true); }}>
-                            Have enough
+                            Have it
                           </Btn>
                         )}
                       </div>
                       {guide[it.id] && (it.usedIn?.length > 0 || it.guide) && (
-                        <div style={{ padding: "12px 14px 14px 52px", borderTop: `1px solid ${t.line}` }}>
+                        <div style={{ padding: "4px 16px 16px 58px" }}>
                           {it.usedIn?.length > 0 && (
                             <>
                               <div style={{ fontSize: 10.5, fontWeight: 700, color: t.peri, marginBottom: 6 }}>What it's for</div>
