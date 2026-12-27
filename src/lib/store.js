@@ -725,7 +725,7 @@ export async function addHomeVariety({ name, kind = "main", count = 0, date }) {
 }
 
 export async function updateHomeVariety(id, fields) {
-  const allowed = ["name", "kind", "kcal", "protein", "carbs", "fat", "verified"];
+  const allowed = ["name", "kind", "kcal", "protein", "carbs", "fat", "verified", "archived"];
   const patch = Object.fromEntries(Object.entries(fields).filter(([k]) => allowed.includes(k)));
   if (!supabase) {
     memory.homeVarieties = memory.homeVarieties.map((v) => (v.id === id ? { ...v, ...patch } : v));

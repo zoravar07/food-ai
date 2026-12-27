@@ -31,7 +31,8 @@ export function calculateTargets(profile) {
   const activityMultiplier = trainingDaysPerWeek >= 5 ? 1.55 : trainingDaysPerWeek >= 3 ? 1.45 : 1.35;
   const maintenance = bmr * activityMultiplier;
 
-  const deficitPct = { maintain: 0, recomp: 0.08, mild_cut: 0.12, cut: 0.2 }[goal] ?? 0.1;
+  // Negative is a surplus. Bulks are modest: he is already lean and wants it to stay that way.
+  const deficitPct = { maintain: 0, recomp: 0.08, mild_cut: 0.12, cut: 0.2, lean_bulk: -0.07, bulk: -0.12 }[goal] ?? 0.1;
   const targetKcal = Math.round(maintenance * (1 - deficitPct));
 
   // Protein: 2.4g/kg — high end, appropriate for a lean individual in a deficit trying to hold/build muscle
@@ -95,3 +96,32 @@ export const sampleProfile = {
   trainingDaysPerWeek: 5,
   goal: "mild_cut",
 };
+
+
+export const GOALS = [
+  ["maintain", "Maintain"],
+  ["recomp", "Recomp (slow)"],
+  ["mild_cut", "Lean down (gentle)"],
+  ["cut", "Cut (aggressive)"],
+  ["lean_bulk", "Lean bulk (gentle)"],
+  ["bulk", "Bulk"],
+];
+
+/**
+ * Manual targets. He can pin calories and/or protein; whatever he leaves
+ * unpinned stays automatic. Fat stays at 27% of calories and carbs are the
+ * remainder, exactly as in calculateTargets, so the four always add up.
+ */
+export function withOverrides(targets, ov = {}) {
+  const kcal = Number(ov.kcal) > 0 ? Math.round(Number(ov.kcal)) : targets.targetKcal;
+  const protein = Number(ov.protein) > 0 ? Math.round(Number(ov.protein)) : targets.protein;
+  if (kcal === targets.targetKcal && protein === targets.protein) return targets;
+  const fat = Math.round((kcal * 0.27) / 9);
+  const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
+  return { ...targets, targetKcal: kcal, protein, fat, carbs };
+}
+
+/** The one place targets are worked out: stats and goal, then any manual pins. */
+export function targetsFor(profile, ov = {}) {
+  return withOverrides(calculateTargets(profile), ov);
+}

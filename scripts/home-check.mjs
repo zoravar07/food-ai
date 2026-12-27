@@ -1,5 +1,5 @@
 // Checks the home stock rules. Runs as part of `npm run check`.
-import { countsOf, checkAdjust, eatenEntries, alreadyEaten, summarise, newVariety, DEFAULT_WINDOW, BASELINE_PACKETS_PER_WEEK } from "../src/lib/homeStock.js";
+import { countsOf, checkAdjust, eatenEntries, alreadyEaten, summarise, newVariety, packetMacros, homeLabel, packetsToNote, packetsFromNote, parseBulk } from "../src/lib/homeStock.js";
 
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.log("  FAIL: " + m); } };
@@ -36,29 +36,39 @@ eq(countsOf(ledger).bc, 19, "stock went down by one");
 let s = summarise({ varieties: V, ledger, today: "2027-01-12" });
 eq(s.packetsLeft, 28, "mains + daals only (archived and carbs excluded)");
 eq(s.carbPacketsLeft, 12, "parathas reported separately");
-eq(s.rate.source, "assumed", "no measured pace yet");
-eq(s.rate.perWeek, Math.round(BASELINE_PACKETS_PER_WEEK * 10) / 10, "baseline pace");
+ok(!("rate" in s) && !("aheadOfPace" in s) && !("leftoverAtEnd" in s), "no projection and no ahead/behind");
 
-// before the window: nothing is eaten yet, pace is the assumption
-s = summarise({ varieties: V, ledger: [start("bc", 40)], today: "2026-12-30", window: DEFAULT_WINDOW });
+// the planner's pace comes only from the stock that is actually left
+s = summarise({ varieties: [{ id: "a", kind: "main" }], ledger: [start("a", 85)], today: "2027-01-11" });
+ok(s.perWeekToSpread > 7 && s.perWeekToSpread < 7.8, `85 over the window is ~7.4 a week, got ${s.perWeekToSpread}`);
+const gave = summarise({ varieties: [{ id: "a", kind: "main" }], ledger: [start("a", 85), { variety_id: "a", delta: -40, reason: "gave_away", log_date: "2027-01-20" }], today: "2027-01-20" });
+ok(gave.perWeekToSpread < 4.5, `after giving 40 away it recalculates from what is left, got ${gave.perWeekToSpread}`);
+const ateTwo = summarise({ varieties: [{ id: "a", kind: "main" }], ledger: [start("a", 85), { variety_id: "a", delta: -2, reason: "eaten", log_date: "2027-01-12" }], today: "2027-01-12" });
+eq(ateTwo.packetsLeft, 83, "two eaten in one go");
+s = summarise({ varieties: V, ledger: [start("bc", 40)], today: "2026-12-30" });
 eq(s.phase, "before", "before the window"); eq(s.packetsLeft, 40, "stock before start");
 
-// ahead of pace: 85 packets over the window needs ~7.4 a week
-s = summarise({ varieties: [{ id: "a", kind: "main" }], ledger: [start("a", 85)], today: "2027-01-11" });
-ok(s.paceNeeded > 7 && s.paceNeeded < 7.8, `needs ~7.4 a week, got ${s.paceNeeded}`);
-ok(s.aheadOfPace, "ahead of pace at the baseline");
-ok(s.leftoverAtEnd > 30, `baseline leaves a lot over, got ${s.leftoverAtEnd}`);
+// macros and names for a set of packets
+const MV = [
+  { id: "bc", name: "Butter chicken", kind: "main", kcal: 400, protein: 30, carbs: 20, fat: 20 },
+  { id: "dl", name: "Kaali daal", kind: "daal", kcal: 200, protein: 12, carbs: 25, fat: 5 },
+  { id: "pr", name: "Parathas", kind: "carb", kcal: 400, protein: 8, carbs: 50, fat: 18 },
+];
+const pm = packetMacros([{ varietyId: "bc", n: 2 }, { varietyId: "pr", n: 1 }], MV);
+eq(pm.kcal, 1200, "two mains and a paratha packet"); eq(pm.protein, 68, "protein adds up");
+eq(homeLabel([{ varietyId: "bc", n: 1 }], MV), "Butter chicken · from home", "single label");
+eq(homeLabel([{ varietyId: "bc", n: 1 }, { varietyId: "dl", n: 1 }, { varietyId: "pr", n: 1 }], MV), "Butter chicken + kaali daal · from home", "pair label, carb not named");
+eq(homeLabel([{ varietyId: "bc", n: 2 }], MV), "Butter chicken x2 · from home", "two of one");
+const note = packetsToNote([{ varietyId: "bc", name: "Butter chicken", n: 2 }, { varietyId: "dl", name: "x", n: 0 }]);
+eq(packetsFromNote(note).length, 1, "note keeps only used packets"); eq(packetsFromNote("plain text"), null, "ordinary notes are not home notes");
 
-// a measured pace takes over after a week: 6 packets eaten in 8 days
-const eatLog = [start("a", 85), ...[12, 13, 14, 15, 16, 17].map((d) => ({ variety_id: "a", delta: -1, reason: "eaten", log_date: `2027-01-${d}`, slot: "Dinner" }))];
-s = summarise({ varieties: [{ id: "a", kind: "main" }], ledger: eatLog, today: "2027-01-18" });
-eq(s.rate.source, "logged", "uses the logged pace after a week");
-ok(s.rate.perWeek > 4 && s.rate.perWeek < 6, `pace from 6 in 8 days, got ${s.rate.perWeek}`);
-
-// giveaways lower the stock and the pace needed recalculates
-const before = summarise({ varieties: [{ id: "a", kind: "main" }], ledger: [start("a", 85)], today: "2027-01-11" }).paceNeeded;
-const after = summarise({ varieties: [{ id: "a", kind: "main" }], ledger: [start("a", 85), { variety_id: "a", delta: -20, reason: "gave_away", log_date: "2027-01-20" }], today: "2027-01-20" }).paceNeeded;
-ok(after < before, "giving some away lowers the pace needed");
+// bulk entry
+const bulk = parseBulk("Palak paneer 8\n6 butter paneer\nKaali daal x5\nParathas - 12\nMeat curry (main) 4\n\nChana dal 3 (daal)\nBroken line");
+eq(bulk.length, 7, "seven lines parsed");
+eq(bulk[0].name + bulk[0].count + bulk[0].kind, "Palak paneer8main", "name then count");
+eq(bulk[1].name + bulk[1].count, "Butter paneer6", "count then name");
+eq(bulk[2].kind, "daal", "daal recognised from the name"); eq(bulk[3].kind, "carb", "parathas are carbs");
+eq(bulk[5].kind, "daal", "bracket overrides"); eq(bulk[6].count, 0, "no number means zero, shown for him to fix");
 
 // a new variety starts as an unverified estimate
 const nv = newVariety({ name: " Palak paneer ", kind: "main" });

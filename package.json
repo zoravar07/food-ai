@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "check": "node check.mjs && node scripts/home-check.mjs && node scripts/home-store-check.mjs",
+    "check": "node check.mjs && node scripts/home-check.mjs && node scripts/home-store-check.mjs && node scripts/goals-check.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "meals": "node scripts/meals.mjs"

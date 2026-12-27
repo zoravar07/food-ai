@@ -205,6 +205,25 @@ a meal and never count toward the home-meal rate. Tables come from
 setup card until that has been run. Not planned yet: the planner doesn't use
 the stock until the planner step of the v2 build.
 
+No pace nagging and no leftover projection: he gives packets away and
+sometimes eats two unplanned, so a fixed rate is always wrong. `summarise`
+returns packets left and `perWeekToSpread` (stock left / weeks left), which only
+the planner reads. Real life is logged locally, each with undo: "I ate" with a
+quantity stepper (optionally into today's log as an `Extra N` row), gave away /
+binned in one step, "Home food" on any plan card (status `swapped`, ingredients
+stay in the pantry, shop shrinks), Skip, "Had a home packet too", "Log something
+else" (typed kcal/protein), and ate out with optional typed numbers. A log row that
+used packets carries a `home:` note; replacing or clearing it frees the packets
+(`freeHome`), and undo takes them again.
+
+## Goals tab
+
+The "You" tab is now Goals: goal chips (incl. lean_bulk and bulk), weight,
+training days, pinned calories/protein (`target_override` pref, `withOverrides` in
+macroEngine.js; carbs and fat re-derive), budget, eating out. Every target in the
+app comes from `calculateTargets` in App.jsx, which applies the pins. Changing any
+of it rebuilds the unbought draft week via `settingsSig`.
+
 ## AI chat
 
 Parked behind `VITE_AI_ENABLED=true`, off by default. The tab, the "Replace"

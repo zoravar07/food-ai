@@ -26,12 +26,6 @@ export const ADJUST = [
 ];
 
 export const DEFAULT_WINDOW = { start: "2027-01-11", end: "2027-03-31" };
-// Until there is a week of real eating to measure, assume 3.5 home meals a
-// week and a little over one packet each (one main, occasionally a daal too).
-export const BASELINE_MEALS_PER_WEEK = 3.5;
-export const BASELINE_PACKETS_PER_MEAL = 1.1;
-export const BASELINE_PACKETS_PER_WEEK = BASELINE_MEALS_PER_WEEK * BASELINE_PACKETS_PER_MEAL;
-
 // Rough per-packet macros, used until he enters real ones. Always shown as
 // estimates (verified: false). A packet's size isn't known, so these are
 // deliberately middle-of-the-road.
@@ -72,11 +66,18 @@ export const alreadyEaten = (ledger, date, slot) => ledger.some((e) => e.reason 
 const DAY = 86400000;
 const toDate = (s) => new Date(`${s}T00:00:00Z`);
 const daysBetween = (a, b) => Math.round((toDate(b) - toDate(a)) / DAY);
+export function addDays(iso, n) {
+  const d = toDate(iso); d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
 
 /**
- * Everything the screen says about pace. `today` is an ISO date.
- * Only mains and daals are counted as packets of food. Parathas are reported
- * separately.
+ * What is in the freezer, from the ledger alone. There is deliberately no
+ * projection of leftovers and no "ahead" or "behind": he gives a lot away and
+ * sometimes eats two unplanned, so a fixed rate is always wrong. The planner
+ * reads `perWeekToSpread`, which is just the stock that is actually left
+ * divided by the weeks that are actually left, recalculated every time.
+ * Mains and daals are food packets; parathas are reported separately.
  */
 export function summarise({ varieties = [], ledger = [], today, window = DEFAULT_WINDOW }) {
   const live = varieties.filter((v) => !v.archived);
@@ -85,37 +86,68 @@ export function summarise({ varieties = [], ledger = [], today, window = DEFAULT
   const carbs = live.filter((v) => v.kind === "carb");
   const packetsLeft = food.reduce((s, v) => s + Math.max(0, counts[v.id] || 0), 0);
   const carbPacketsLeft = carbs.reduce((s, v) => s + Math.max(0, counts[v.id] || 0), 0);
-
   const phase = today < window.start ? "before" : today > window.end ? "after" : "during";
-  const from = today < window.start ? window.start : today;
+  const from = phase === "before" ? window.start : today;
   const daysLeft = Math.max(0, daysBetween(from, window.end) + 1);
   const weeksLeft = daysLeft / 7;
-
-  // Logged pace: food packets eaten in the last 14 days, but only days inside the window.
-  const foodIds = new Set(food.map((v) => v.id));
-  const since = phase === "before" ? window.start : [window.start, addDays(today, -13)].sort().pop();
-  const eaten = ledger.filter((e) => e.reason === "eaten" && foodIds.has(e.variety_id) && e.log_date >= since && e.log_date <= today)
-    .reduce((s, e) => s - Number(e.delta), 0);
-  const daysObserved = phase === "before" ? 0 : Math.min(14, daysBetween(window.start, today) + 1);
-  const logged = daysObserved >= 7;
-  const perWeek = logged ? (eaten / daysObserved) * 7 : BASELINE_PACKETS_PER_WEEK;
-
-  const weeksAtRate = perWeek > 0 ? packetsLeft / perWeek : Infinity;
-  const leftoverAtEnd = Math.max(0, Math.round(packetsLeft - perWeek * weeksLeft));
-  const paceNeeded = weeksLeft > 0 ? packetsLeft / weeksLeft : 0;
-  const runsOutOn = Number.isFinite(weeksAtRate) ? addDays(from, Math.round(weeksAtRate * 7)) : null;
-
   return {
     counts, packetsLeft, carbPacketsLeft, phase, weeksLeft,
-    rate: { perWeek: Math.round(perWeek * 10) / 10, source: logged ? "logged" : "assumed" },
-    weeksAtRate: Number.isFinite(weeksAtRate) ? Math.round(weeksAtRate * 10) / 10 : null,
-    runsOutOn, leftoverAtEnd,
-    paceNeeded: Math.round(paceNeeded * 10) / 10,
-    aheadOfPace: packetsLeft > perWeek * weeksLeft + 0.5,
+    perWeekToSpread: weeksLeft > 0 ? Math.round((packetsLeft / weeksLeft) * 10) / 10 : 0,
   };
 }
 
-export function addDays(iso, n) {
-  const d = toDate(iso); d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
+// ---- macros and names for a set of packets -----------------------------------
+
+/** packets: [{ varietyId, n }]. Macros are the sum of packet macros x count. */
+export function packetMacros(packets = [], varieties = []) {
+  const by = Object.fromEntries(varieties.map((v) => [v.id, v]));
+  const out = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+  for (const p of packets) {
+    const v = by[p.varietyId]; if (!v) continue;
+    for (const k of Object.keys(out)) out[k] += (Number(v[k]) || 0) * p.n;
+  }
+  return out;
+}
+
+/** "Butter chicken · from home", "Palak paneer + kaali daal · from home",
+ *  "Butter chicken x2 · from home". Carbs shape the macros but aren't named. */
+export function homeLabel(packets = [], varieties = []) {
+  const by = Object.fromEntries(varieties.map((v) => [v.id, v]));
+  const named = packets.filter((p) => p.n > 0 && by[p.varietyId] && by[p.varietyId].kind !== "carb");
+  const parts = named.map((p, i) => {
+    const nm = by[p.varietyId].name;
+    const txt = i === 0 ? nm : nm.charAt(0).toLowerCase() + nm.slice(1);
+    return p.n > 1 ? `${txt} x${p.n}` : txt;
+  });
+  if (!parts.length) { const c = packets.find((p) => by[p.varietyId]); return c ? `${by[c.varietyId].name} · from home` : "From home"; }
+  return `${parts.join(" + ")} · from home`;
+}
+
+// A log row remembers which packets it used, so undo can put them back.
+export const packetsToNote = (packets) => "home:" + JSON.stringify(packets.filter((p) => p.n > 0).map((p) => ({ varietyId: p.varietyId, name: p.name, n: p.n })));
+export function packetsFromNote(note) {
+  if (typeof note !== "string" || !note.startsWith("home:")) return null;
+  try { return JSON.parse(note.slice(5)); } catch { return null; }
+}
+
+// ---- bulk entry --------------------------------------------------------------
+
+/** One variety per line. Accepts "Palak paneer 8", "8 palak paneer", "Kaali daal x6 (daal)",
+ *  "Parathas - 12". Kind comes from a bracketed word, else from the name. */
+export function parseBulk(text = "") {
+  const rows = [];
+  for (let line of String(text).split(/\r?\n/)) {
+    line = line.trim(); if (!line) continue;
+    let kind = null;
+    line = line.replace(/\((main|daal|dal|carb)\)/i, (_, k) => { kind = /^da/i.test(k) ? "daal" : k.toLowerCase(); return ""; }).trim();
+    let count = null;
+    let m = line.match(/^(\d+)\s*[x×]?\s+(.*)$/i);
+    if (m) { count = Number(m[1]); line = m[2]; }
+    else if ((m = line.match(/^(.*?)[\s\-–:,]*[x×]?\s*(\d+)$/i))) { count = Number(m[2]); line = m[1]; }
+    const name = line.replace(/[\s\-–:,]+$/, "").trim();
+    if (!name) continue;
+    if (!kind) kind = /d[a]+l\b|dhal|dahl/i.test(name) ? "daal" : /parath|roti|chapati|naan/i.test(name) ? "carb" : "main";
+    rows.push({ name: name.charAt(0).toUpperCase() + name.slice(1), kind, count: count ?? 0 });
+  }
+  return rows;
 }
