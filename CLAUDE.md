@@ -46,6 +46,8 @@ src/lib/foodDatabase.js        ingredients, macros, `products` (his real Ocado
 src/lib/mealPlanner.js         meal templates + week generation
 src/lib/groceryListGenerator.js  derives the shop from the plan
 src/lib/recipes.js             method + technique notes per template
+src/lib/engine/               v2 pattern meal engine (flavours, methods, parts). Not wired
+                               into the planner yet. `npm run meals` shows what it makes
 src/lib/store.js               every Supabase read/write, with in-memory fallback
 src/lib/assistant.js           AI prompt + action parsing
 src/lib/weeks.js               Mon–Sun week maths
