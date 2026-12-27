@@ -1,4 +1,4 @@
-# hungryvar — setup guide
+# zofood — setup guide
 
 Everything's built. Follow these steps in order and you'll have a live app in about 20 minutes.
 
@@ -7,7 +7,7 @@ Everything's built. Follow these steps in order and you'll have a live app in ab
 ## Step 1 — Supabase (saves your plans and history)
 
 1. Go to **supabase.com** → sign up → **New project**
-2. Name: `hungryvar`, region: **London (eu-west-2)**, set a database password (save it)
+2. Name: `zofood`, region: **London (eu-west-2)**, set a database password (save it)
 3. Wait ~2 min for provisioning
 4. Left sidebar → **SQL Editor** → **New query**
 5. Open `supabase_schema.sql` from this project, paste the whole thing in, click **Run**
@@ -30,16 +30,16 @@ Everything's built. Follow these steps in order and you'll have a live app in ab
 
 ## Step 3 — Put the code on GitHub
 
-1. Go to **github.com** → **New repository** → name it `hungryvar` → **Private** → Create
+1. Go to **github.com** → **New repository** → name it `zofood` → **Private** → Create
 2. On your Mac, open Terminal and run these (replace `YOUR-USERNAME`):
 
 ```bash
-cd ~/Downloads/hungryvar        # wherever you unzipped this
+cd ~/Downloads/zofood        # wherever you unzipped this
 git init
 git add .
-git commit -m "hungryvar initial build"
+git commit -m "zofood initial build"
 git branch -M main
-git remote add origin https://github.com/YOUR-USERNAME/hungryvar.git
+git remote add origin https://github.com/YOUR-USERNAME/zofood.git
 git push -u origin main
 ```
 
@@ -48,7 +48,7 @@ git push -u origin main
 ## Step 4 — Deploy on Netlify
 
 1. Go to **netlify.com** → sign up with GitHub
-2. **Add new site** → **Import an existing project** → **GitHub** → pick `hungryvar`
+2. **Add new site** → **Import an existing project** → **GitHub** → pick `zofood`
 3. Build settings should auto-fill from `netlify.toml`. Confirm:
    - Build command: `npm run build`
    - Publish directory: `dist`
@@ -80,9 +80,9 @@ That's genuinely all you need for daily use. The App Store version below is opti
 Only worth doing if you specifically want it listed on the App Store. The home-screen version above works just as well day to day.
 
 ```bash
-cd ~/Downloads/hungryvar
+cd ~/Downloads/zofood
 npm install @capacitor/core @capacitor/cli @capacitor/ios
-npx cap init hungryvar com.yourname.hungryvar
+npx cap init zofood com.yourname.zofood
 npm run build
 npx cap add ios
 npx cap sync

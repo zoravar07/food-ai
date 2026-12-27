@@ -1,6 +1,6 @@
 {
-  "name": "hungryvar",
-  "short_name": "hungryvar",
+  "name": "zofood",
+  "short_name": "zofood",
   "description": "Meal planning and grocery lists",
   "start_url": "/",
   "scope": "/",

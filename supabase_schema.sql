@@ -1,4 +1,4 @@
--- hungryvar database schema
+-- zofood database schema
 -- Run this in Supabase: SQL Editor -> New Query -> paste -> Run
 
 -- Weekly plans: one row per week, storing the generated plan as JSON

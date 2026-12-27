@@ -1102,7 +1102,7 @@ function App({ session }) {
 
       <div className="wrap" style={{ padding: "0 16px" }}>
         <header style={{ padding: "22px 0 14px" }}>
-          <h1 style={{ fontSize: 25, fontWeight: 700, letterSpacing: "-.03em", margin: 0 }}>hungryvar</h1>
+          <h1 style={{ fontSize: 25, fontWeight: 700, letterSpacing: "-.03em", margin: 0 }}>zofood</h1>
           <div style={{ fontSize: 12.5, color: t.soft, marginTop: 2 }}>
             {targets.targetKcal} kcal · {targets.protein}g protein · £{profile.budget_cap || 68}/wk
           </div>
@@ -1447,7 +1447,7 @@ function App({ session }) {
         {/* ---------- AI ---------- */}
         {tab === "ai" && (
           <div style={{ display: "flex", flexDirection: "column", minHeight: "calc(100dvh - env(safe-area-inset-top) - var(--nav-h) - 140px)" }}>
-            <h2 style={{ fontSize: 21, fontWeight: 700, margin: "0 0 4px" }}>hungryvar ai</h2>
+            <h2 style={{ fontSize: 21, fontWeight: 700, margin: "0 0 4px" }}>zofood ai</h2>
             <p style={{ fontSize: 13.5, color: t.soft, margin: "0 0 16px" }}>It can change your plan, list, pantry and settings — just ask.</p>
 
             {chat.length === 0 && (
@@ -1462,7 +1462,7 @@ function App({ session }) {
               <div className="stack">
                 {chat.map((m, i) => (
                   <div key={i} style={{ background: m.role === "user" ? t.cardHi : t.card, border: `1px solid ${t.line}`, borderRadius: 14, padding: "13px 15px", marginLeft: m.role === "user" ? 28 : 0, marginRight: m.role === "user" ? 0 : 28 }}>
-                    <div style={{ fontSize: 10, fontWeight: 700, color: t.dim, textTransform: "uppercase", letterSpacing: ".08em", marginBottom: 5 }}>{m.role === "user" ? "you" : "hungryvar"}</div>
+                    <div style={{ fontSize: 10, fontWeight: 700, color: t.dim, textTransform: "uppercase", letterSpacing: ".08em", marginBottom: 5 }}>{m.role === "user" ? "you" : "zofood"}</div>
                     <div style={{ fontSize: 14.5, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{m.content}</div>
                   </div>
                 ))}
@@ -1761,7 +1761,7 @@ function SignIn() {
   return (
     <div style={{ background: t.bg, minHeight: "100dvh", color: t.text, fontFamily: "Inter,system-ui,-apple-system,sans-serif", display: "flex", alignItems: "center", justifyContent: "center", padding: "calc(env(safe-area-inset-top) + 24px) 18px calc(env(safe-area-inset-bottom) + 24px)" }}>
       <form onSubmit={go} style={{ width: "100%", maxWidth: 340 }}>
-        <h1 style={{ fontSize: 25, fontWeight: 700, letterSpacing: "-.03em", margin: "0 0 4px" }}>hungryvar</h1>
+        <h1 style={{ fontSize: 25, fontWeight: 700, letterSpacing: "-.03em", margin: "0 0 4px" }}>zofood</h1>
         <p style={{ fontSize: 13.5, color: t.soft, margin: "0 0 22px", lineHeight: 1.5 }}>
           {mode === "up" ? "Create your account. Your plans, pantry and logs stay yours." : "Sign in to reach your plan."}
         </p>

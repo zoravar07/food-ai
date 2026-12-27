@@ -1,4 +1,4 @@
-// hungryvar service worker.
+// zofood service worker.
 //
 // The rule that matters: he deploys constantly and must never be stuck on a
 // stale build. So the HTML is ALWAYS fetched from the network first. Vite gives
@@ -9,7 +9,7 @@
 // Offline is the fallback, never the preference: every strategy here tries the
 // network first and only reaches for the cache when that fails.
 
-const VERSION = "hv-4";
+const VERSION = "zf-1";
 const SHELL = `${VERSION}-shell`;   // index.html
 const ASSETS = `${VERSION}-assets`; // hashed js/css, icons, manifest
 const DATA = `${VERSION}-data`;     // Supabase reads, so the plan opens offline
