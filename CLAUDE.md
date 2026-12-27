@@ -1,4 +1,4 @@
-# hungryvar
+# zofood
 
 Personal meal planning + grocery app for one user (Zoravar). React + Vite frontend,
 Supabase database, Gemini chat via a Vercel serverless function, deployed on Vercel.
@@ -190,6 +190,11 @@ the top-up runs after every trim so swapped days get it too.
 Nutrition at £68: ~31g fibre, ~3,080mg potassium, ~5 portions of fruit and
 veg a day. Saturated fat ~33g, above the ~30g guideline, mostly from the 10%
 yoghurt he's chosen to keep.
+
+## v2 roadmap
+
+The plan for v2 (catalogue tiers, pattern meal engine, no-AI controls, design, motion,
+validation gate) lives in `docs/v2/BUILD_BRIEF.md`. It replaces the list below.
 
 ## Still on the list
 

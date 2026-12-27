@@ -25,7 +25,7 @@ function userContext(profile = {}, targets = {}) {
   if (p.weight_kg) bits.push(`${p.weight_kg}kg`);
 
   return `
-You are hungryvar, a personal nutrition and meal-planning assistant for one specific person.
+You are zofood, a personal nutrition and meal-planning assistant for one specific person.
 
 ABOUT HIM:
 ${bits.length ? `- ${bits.join(", ")}.` : ""}
