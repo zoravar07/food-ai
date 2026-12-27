@@ -118,7 +118,9 @@ export const DEFAULT_PROFILE = {
 // Settings that need a profile column the database may not have yet
 // (eat_out, hob_overrides). They're always kept on this device, and in the
 // profile row too once the column exists; the row wins when it has a value.
-export const DEFAULT_EAT_OUT = ["Sat Dinner", "Wed Lunch"];
+// Retired: eating out is marked per meal now, never as a weekly guess. Kept so
+// old saved profiles that still carry the pref are read without breaking.
+export const DEFAULT_EAT_OUT = [];
 const PREFS = "hv-prefs";
 function localPrefs() {
   try { return JSON.parse(localStorage.getItem(PREFS) || "{}"); } catch { return {}; }

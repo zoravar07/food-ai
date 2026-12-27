@@ -17,7 +17,7 @@ export function Stepper({ t, value, onChange, min = 0, max = 99, big = false }) 
   return (
     <div style={{ display: "inline-flex", alignItems: "center", gap: big ? 12 : 8 }}>
       <button type="button" aria-label="one less" disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))} style={{ ...b, opacity: value <= min ? .35 : 1 }}>−</button>
-      <span style={{ minWidth: 28, textAlign: "center", fontFamily: "'JetBrains Mono',monospace", fontSize: big ? 24 : 18, fontWeight: 700 }}>{value}</span>
+      <span style={{ minWidth: 28, textAlign: "center", fontVariantNumeric: "tabular-nums", fontSize: big ? 24 : 18, fontWeight: 700 }}>{value}</span>
       <button type="button" aria-label="one more" disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))} style={{ ...b, opacity: value >= max ? .35 : 1 }}>+</button>
     </div>
   );
@@ -50,7 +50,7 @@ export function HomeFoodSheet({ ui, title, body, varieties, counts, preselect = 
             </div>
           ))}
         </div>
-        <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 13, color: packets.length ? t.text : t.dim }}>
+        <div style={{ fontVariantNumeric: "tabular-nums", fontSize: 13, color: packets.length ? t.text : t.dim }}>
           {packets.length ? `${Math.round(mac.kcal)} kcal · ${Math.round(mac.protein)}g protein${guess ? " · estimate" : ""}` : "Pick what you had"}
         </div>
         {extra}
@@ -77,7 +77,7 @@ function BulkSheet({ ui, existing, onSave, onClose }) {
       <div style={{ width: "100%", display: "grid", gap: 10 }}>
         {!rows ? (
           <>
-            <div style={{ fontSize: 13.5, color: t.soft, lineHeight: 1.5 }}>One kind per line, with how many. For example:<br /><span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 12.5, color: t.dim }}>Palak paneer 8<br />Kaali daal 6<br />Parathas 12</span></div>
+            <div style={{ fontSize: 13.5, color: t.soft, lineHeight: 1.5 }}>One kind per line, with how many. For example:<br /><span style={{ fontVariantNumeric: "tabular-nums", fontSize: 12.5, color: t.dim }}>Palak paneer 8<br />Kaali daal 6<br />Parathas 12</span></div>
             <textarea autoFocus rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder={"Palak paneer 8\nButter paneer 6\nKaali daal 10 (daal)"} style={{ ...input, lineHeight: 1.5, resize: "vertical" }} />
             <div style={{ display: "flex", gap: 8 }}>
               <Btn kind="primary" size="lg" style={{ flex: 1 }} disabled={!text.trim()} onClick={() => setRows(parseBulk(text))}>Check it</Btn>
@@ -130,13 +130,13 @@ export default function HomeStock({ ui, flash, today, profile, home, reloadHome,
   const [showAll, setShowAll] = useState(false);
   const win = store.prefFrom(profile, "home_window", DEFAULT_WINDOW);
   const input = inputStyle(t);
-  const num = { fontVariantNumeric: "tabular-nums", fontFamily: "'JetBrains Mono',monospace" };
+  const num = { fontVariantNumeric: "tabular-nums" };
 
   if (needsSetup) {
     return (
       <>
         <h2 style={{ fontSize: 21, fontWeight: 700, margin: "0 0 12px" }}>Home meals</h2>
-        <div style={{ background: t.card, border: `1px solid ${t.line}`, borderRadius: 16, padding: "16px 18px", fontSize: 14.5, lineHeight: 1.6, color: t.soft }}>
+        <div style={{ background: t.card, boxShadow: t.shadow, borderRadius: 24, padding: "16px 18px", fontSize: 14.5, lineHeight: 1.6, color: t.soft }}>
           <div style={{ color: t.text, fontWeight: 600, marginBottom: 6 }}>One database step first</div>
           Open the Supabase SQL editor, paste in the file <b style={{ color: t.text }}>docs/v2/home_meals.sql</b>, and run it once. Then reload this page.
         </div>
@@ -154,16 +154,19 @@ export default function HomeStock({ ui, flash, today, profile, home, reloadHome,
 
   return (
     <>
-      <h2 style={{ fontSize: 21, fontWeight: 700, margin: "0 0 4px" }}>Home meals</h2>
+      <h2 style={{ fontSize: 32, fontWeight: 600, letterSpacing: "-.03em", margin: "6px 0 6px" }}>Home meals</h2>
       <p style={{ fontSize: 13.5, color: t.soft, margin: "0 0 16px" }}>Packets in the freezer. {s.phase === "before" ? `Planning with them starts ${fmtDate(win.start)}.` : `Planned from ${fmtDate(win.start)} to ${fmtDate(win.end)}.`}</p>
 
-      <div style={{ background: t.card, border: `1px solid ${t.line}`, borderRadius: 16, padding: "16px 18px", marginBottom: 22 }}>
-        <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-          <span style={{ ...num, fontSize: 40, fontWeight: 700 }}>{s.packetsLeft}</span>
-          <span style={{ fontSize: 14, color: t.soft }}>packets left</span>
-          <span style={{ marginLeft: "auto", fontSize: 13, color: t.dim }}>+ {s.carbPacketsLeft} paratha packets</span>
+      <section className="tile ink" style={{ padding: "20px 20px 22px", marginBottom: 22 }}>
+        {/* Still frost for now. The clearing-on-scroll effect comes with the motion pass. */}
+        <div aria-hidden="true" style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "radial-gradient(80% 60% at 85% 0, rgba(180,200,255,.35), transparent 70%), repeating-linear-gradient(120deg, rgba(255,255,255,.07) 0 1px, transparent 1px 8px)" }} />
+        <div style={{ position: "relative" }}>
+          <div style={{ fontSize: 13, color: t.inkText }}>In the freezer</div>
+          <div style={{ ...num, fontSize: 64, fontWeight: 600, letterSpacing: "-.04em", lineHeight: 1, margin: "4px 0 8px" }}>{s.packetsLeft}</div>
+          <div style={{ fontSize: 14, color: t.inkText }}>packets, plus {s.carbPacketsLeft} paratha packets</div>
+          <div style={{ display: "inline-flex", marginTop: 16, padding: "6px 12px", borderRadius: 100, background: "rgba(255,255,255,.12)", fontSize: 12.5, color: t.inkText, ...num }}>{fmtDate(win.start)} to {fmtDate(win.end)}</div>
         </div>
-      </div>
+      </section>
 
       {loaded && varieties.length === 0 && (
         <div style={{ marginBottom: 14 }}><Empty>Nothing here yet. Add everything you have in one go, or one kind at a time.</Empty></div>
@@ -172,18 +175,20 @@ export default function HomeStock({ ui, flash, today, profile, home, reloadHome,
       {groups.map(([k, list]) => (
         <Section key={k} title={k === "carb" ? "Carbs" : k === "daal" ? "Daals" : "Mains"}
           note={k === "carb" ? "One packet is the carb for one home meal. Never planned as a meal." : k === "daal" ? "Goes beside a main now and then." : null}>
-          {list.map((v) => (
-            <div key={v.id} style={{ display: "flex", alignItems: "center", gap: 10, background: t.card, border: `1px solid ${t.line}`, borderRadius: 14, padding: "12px 14px" }}>
+          <div style={{ background: t.card, boxShadow: t.shadow, borderRadius: 24, overflow: "hidden" }}>
+          {list.map((v, i) => (
+            <div key={v.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 16px", borderTop: i ? `1px solid ${t.line}` : "none" }}>
               <button onClick={() => setEdit(v)} style={{ flex: 1, minWidth: 0, textAlign: "left", background: "none", border: "none", color: t.text, padding: 0 }}>
                 <div style={{ fontSize: 15, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v.name}</div>
                 <div style={{ fontSize: 12, color: t.dim, marginTop: 2 }}>
                   {Math.round(v.kcal)} kcal · {Math.round(v.protein)}g protein{!v.verified && <span style={{ color: t.amber }}> · est.</span>}
                 </div>
               </button>
-              <span style={{ ...num, fontSize: 26, fontWeight: 700, minWidth: 34, textAlign: "right" }}>{s.counts[v.id] || 0}</span>
+              <span style={{ ...num, fontSize: 22, fontWeight: 700, minWidth: 40, height: 40, borderRadius: 20, background: s.counts[v.id] > 0 ? t.cardHi : "#F1F0F7", color: s.counts[v.id] > 0 ? t.peri : t.dim, display: "grid", placeItems: "center" }}>{s.counts[v.id] || 0}</span>
               <Btn size="sm" kind="solid" disabled={!(s.counts[v.id] > 0)} onClick={() => { setAddToLog(true); setAte({ preselect: { [v.id]: 1 } }); }}>I ate</Btn>
             </div>
           ))}
+          </div>
         </Section>
       ))}
 
@@ -194,20 +199,24 @@ export default function HomeStock({ ui, flash, today, profile, home, reloadHome,
 
       <Section title="Where they went" note="Newest first. Removing a line puts the packets back.">
         {ledger.length === 0 && <Empty>No changes yet.</Empty>}
-        {(showAll ? ledger : ledger.slice(0, 12)).map((e) => (
-          <HistoryRow key={e.id} e={e} t={t} onRemove={() => withUndo(() => store.deleteHomeLogEntry(e.id), "Put back")} />
-        ))}
+        {ledger.length > 0 && <div style={{ background: t.card, boxShadow: t.shadow, borderRadius: 24, overflow: "hidden" }}>
+          {(showAll ? ledger : ledger.slice(0, 12)).map((e, i) => (
+            <HistoryRow key={e.id} first={!i} e={e} t={t} onRemove={() => withUndo(() => store.deleteHomeLogEntry(e.id), "Put back")} />
+          ))}
+        </div>}
         {ledger.length > 12 && !showAll && <Btn kind="ghost" size="sm" onClick={() => setShowAll(true)}>Show all {ledger.length}</Btn>}
       </Section>
 
       <Section title="Dates" note="Planning with the stock only happens between these two dates.">
+        <div style={{ background: t.card, boxShadow: t.shadow, borderRadius: 24, overflow: "hidden" }}>
         {["start", "end"].map((k) => (
-          <label key={k} style={{ display: "flex", alignItems: "center", gap: 12, background: t.card, border: `1px solid ${t.line}`, borderRadius: 14, padding: "12px 14px" }}>
+          <label key={k} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px", borderTop: k === "end" ? `1px solid ${t.line}` : "none" }}>
             <span style={{ flex: 1, fontSize: 14.5 }}>{k === "start" ? "First day" : "Last day"}</span>
             <input type="date" value={win[k]} onChange={async (e) => { if (e.target.value) { await store.savePref("home_window", { ...win, [k]: e.target.value }); flash("Dates saved"); } }}
               style={{ ...input, width: 160, textAlign: "right" }} />
           </label>
         ))}
+        </div>
       </Section>
 
       {bulk && <BulkSheet ui={ui} existing={varieties} onClose={() => setBulk(false)}
@@ -234,16 +243,16 @@ export default function HomeStock({ ui, flash, today, profile, home, reloadHome,
   );
 }
 
-function HistoryRow({ e, t, onRemove }) {
+function HistoryRow({ e, t, first, onRemove }) {
   const [sure, setSure] = useState(false);
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 10, background: t.card, border: `1px solid ${t.line}`, borderRadius: 12, padding: "10px 12px" }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 10, background: t.card, padding: "12px 16px", borderTop: first ? "none" : `1px solid ${t.line}` }}>
       <span style={{ fontSize: 12, color: t.dim, width: 50 }}>{fmtDate(e.log_date)}</span>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.variety_name}</div>
         <div style={{ fontSize: 12, color: t.dim }}>{REASONS[e.reason] || e.reason}{e.slot ? ` · ${e.slot.toLowerCase()}` : ""}{e.note ? ` · ${e.note}` : ""}</div>
       </div>
-      <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 15, fontWeight: 700, color: e.delta > 0 ? t.teal : t.soft }}>{e.delta > 0 ? `+${e.delta}` : e.delta}</span>
+      <span style={{ fontVariantNumeric: "tabular-nums", fontSize: 15, fontWeight: 700, color: e.delta > 0 ? t.teal : t.soft }}>{e.delta > 0 ? `+${e.delta}` : e.delta}</span>
       <button onClick={() => (sure ? onRemove() : (setSure(true), setTimeout(() => setSure(false), 2500)))}
         style={{ background: "none", border: "none", color: sure ? t.coral : t.dim, fontSize: sure ? 12 : 18, padding: "0 4px", minWidth: 28 }}>{sure ? "Sure?" : "×"}</button>
     </div>
@@ -307,7 +316,7 @@ function EditSheet({ ui, input, v, count, today, onClose, reloadHome, flash }) {
     try { await store.archiveHomeVariety(v.id); await reloadHome(); onClose(); flash(`Removed ${v.name}. Its history stays.`, async () => { await store.updateHomeVariety(v.id, { archived: false }); await reloadHome(); }); } catch (e) { flash(msg(e)); }
   }
 
-  const label = { fontSize: 11, fontWeight: 700, color: t.soft, textTransform: "uppercase", letterSpacing: ".08em", marginBottom: 4 };
+  const label = { fontSize: 11, fontWeight: 700, color: t.soft, marginBottom: 4 };
   return (
     <Modal title={v.name} body={`${count} in the freezer`} onClose={onClose}>
       <div style={{ width: "100%", display: "grid", gap: 12, maxHeight: "62dvh", overflowY: "auto" }}>
@@ -316,7 +325,7 @@ function EditSheet({ ui, input, v, count, today, onClose, reloadHome, flash }) {
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
             {ADJUST.map((a) => (
               <button key={a.reason} onClick={() => { setReason(a.reason); if (a.sign === 0) setAmount(1); }}
-                style={{ padding: "8px 12px", borderRadius: 100, border: `1px solid ${reason === a.reason ? t.peri : t.line}`, background: reason === a.reason ? "rgba(124,156,255,.15)" : "transparent", color: reason === a.reason ? t.peri : t.soft, fontSize: 13, fontWeight: 600 }}>{a.label}</button>
+                style={{ padding: "8px 12px", borderRadius: 100, border: `1px solid ${reason === a.reason ? t.peri : t.line}`, background: reason === a.reason ? "rgba(109,74,255,.12)" : "transparent", color: reason === a.reason ? t.peri : t.soft, fontSize: 13, fontWeight: 600 }}>{a.label}</button>
             ))}
           </div>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>

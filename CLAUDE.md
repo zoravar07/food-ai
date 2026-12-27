@@ -21,9 +21,9 @@ Environment variables (`.env` locally, Vercel dashboard in production):
 derived, not hardcoded: ~2440 kcal, ~174g protein, high potassium, moderate sodium.
 Cooks fresh in a shared uni kitchen in London, ≤30 min, hates reheating leftovers.
 Budget is set in Settings (£68 works at current offers, £72 at shelf prices).
-Cooks ~90% of meals and eats out 1-2 times a week, so the plan covers 19-20 of
-21 meals: the open slots are set in Settings (`eat_out`, default Sat dinner and
-Wed lunch). Induction hob, numbered 1-9. Goal is Recomp (-8%, 2,554 kcal,
+Cooks ~90% of meals and eats out 1-2 times a week, but the planner plans all 21
+meals. Eating out is marked per meal, never as a weekly setting (see "Eating out"
+below). Induction hob, numbered 1-9. Goal is Recomp (-8%, 2,554 kcal,
 174g protein): he trains 5x a week, is already lean and isn't trying to lose
 weight. A 12% deficit was the third thing underfeeding him, after the old
 top-up stops. Big foodie — lunches and dinners must
@@ -110,7 +110,9 @@ check `pins` and `blocked` survive it.
 12. Eating-out slots (`options.out`, meal `eatOut: true`) stay open through every
     pass: no swap, trim, rebalance or craving may fill one, and they beat a
     standing rule for the same slot. That day's targets come from `dayTargets`,
-    which removes the share the missing meal normally carries.
+    which removes the share the missing meal normally carries. Slots are only
+    ever the ones he marked on a meal card (`planOut` in App.jsx); the default
+    is none.
 13. Swaps keep at least 3 different lunches and dinners when any affordable
     option does; a swap that repeats a meal is the fallback, not the default.
 
@@ -167,6 +169,31 @@ unless the plan ended more than 14 days ago, when nobody knows what was eaten.
 Fresh rows older than their shelf life are removed (`shelfDays`); cupboard rows
 never expire. Stock only ever dropped when he ticked a meal, so six weeks of
 untouched plans once left a fully stocked kitchen on paper and a £15 list.
+
+## Eating out
+
+There is no weekly eating-out setting (the Goals section and the `eat_out` pref are
+gone; old saved values are ignored). Every meal is planned. Two per-meal actions:
+- "Ate out" on a card logs what he had (optional kcal and protein). The meal was
+  not cooked, so `settlePantry` leaves its ingredients in stock and they net off
+  the next shop list.
+- "Eating out" on a coming meal (today or later) swaps it for `EAT_OUT` in that
+  week's saved plan, so its ingredients drop off that week's shop list. Undo and
+  "Put it back on the plan" reverse it. Marks are looked up by DATE
+  (`plannedOutFor`), so rebuilding a week or starting a new one with
+  "I'm shopping today" keeps them.
+`npm run check` plans all 21 meals by default (`OUT=` env var tests open slots).
+
+## UI (Bento, Dec 2026)
+
+Light theme, tokens in `t` at the top of App.jsx (ink navy anchor tiles, violet
+accent). Tab bar: Plan, Shop, centre Log button, Home, Goals; the pantry is the
+"In the kitchen" view inside Shop (`tab === "pantry"`). The app is one fixed frame
+(`.app` position fixed, inset 0) with the page scrolling inside `.scroll`, so no layout
+depends on 100vh or 100dvh. Safe areas use `env(safe-area-inset-*)`; the strip under the iOS
+status bar is navy (`.cap`) because the installed app uses black-translucent.
+Mockups of all three directions: `docs/v2/mockups/` (branch feat/ui-mockups).
+Motion is planned in `docs/v2/MOTION_PLAN.md` and not built yet.
 
 ## Hob settings
 

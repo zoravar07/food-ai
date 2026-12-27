@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { analyseDay, targetsFor, GOALS } from "./lib/macroEngine.js";
-import { generateWeek, templates, interpretRules, excludeDisliked, trimToBudget, weekCost, rebalanceAfterSwap, setMealOnDay, appliedRules, fitsDay, parseOut } from "./lib/mealPlanner.js";
+import { generateWeek, templates, EAT_OUT, interpretRules, excludeDisliked, trimToBudget, weekCost, rebalanceAfterSwap, setMealOnDay, appliedRules, fitsDay, parseOut } from "./lib/mealPlanner.js";
 import { buildGroceryList } from "./lib/groceryListGenerator.js";
 import { allIngredients, kitchenAmount, macrosFor, products } from "./lib/foodDatabase.js";
 import { catalogue } from "./lib/catalogue.js";
@@ -12,24 +12,23 @@ import * as store from "./lib/store.js";
 import { DAY_NAMES, DAY_NAMES_LONG, iso, weekStartFor, dateForDay, weekLabel,
          todayIndex, dayOffsetToday, daysFrom, resolveAnchor } from "./lib/weeks.js";
 import { shopView } from "./lib/shopView.js";
+import { Icon, Illus, mealKind, DayDial } from "./components/Kit.jsx";
 
 const t = {
-  bg: "#0D1117", panel: "#151B24", card: "#1B222D", cardHi: "#232C3A",
-  line: "#2C3644", text: "#F0F3F7", soft: "#8D96A6", dim: "#5F6879",
-  teal: "#4DD4B8", amber: "#F5A962", peri: "#7C9CFF", coral: "#FF7A7A", violet: "#B98CFF",
+  bg: "#EFEEF7", panel: "#FFFFFF", card: "#FFFFFF", cardHi: "#E8E2FF",
+  line: "#E1E0EE", text: "#161838", soft: "#484B6E", dim: "#686B8C",
+  teal: "#1E8F63", amber: "#A8580F", peri: "#6D4AFF", coral: "#C2413B", violet: "#7A4FD6",
+  yolk: "#FFC83D", ink: "#171A4A", ink2: "#232766", inkText: "#C4C6EE", mint: "#2CB67D",
+  shadow: "0 1px 2px rgba(23,26,74,.05), 0 8px 24px rgba(23,26,74,.07)",
 };
+const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif';
 const AISLE = { produce: "Fruit & veg", meat: "Meat & fish", chilled: "Chilled", bakery: "Bakery", frozen: "Frozen", cupboard: "Cupboard" };
 // The AI chat is parked behind a flag, off by default. To bring it back, set
 // VITE_AI_ENABLED=true (Vercel env or .env) and redeploy. Nothing is deleted.
 const AI_ON = import.meta.env.VITE_AI_ENABLED === "true";
-const TABS = [
-  { id: "groceries", label: "Shop", icon: "🛒" },
-  { id: "pantry", label: "Pantry", icon: "🥫" },
-  { id: "plan", label: "Plan", icon: "📅" },
-  { id: "home", label: "Home", icon: "🍛" },
-  ...(AI_ON ? [{ id: "ai", label: "AI", icon: "✦" }] : []),
-  { id: "settings", label: "Goals", icon: "🎯" },
-];
+// Four tabs and a log button. The kitchen (pantry) lives inside Shop as a second view.
+const TABS_L = [{ id: "plan", label: "Plan", icon: "calendar-dots" }, { id: "groceries", label: "Shop", icon: "shopping-bag" }];
+const TABS_R = [{ id: "home", label: "Home", icon: "snowflake" }, { id: "settings", label: "Goals", icon: "target" }];
 
 // A log row holds a REAL estimate once it has macros on it — that only happens
 // when the AI worked them out from what he actually ate. The planned meal's
@@ -42,16 +41,16 @@ const hasEstimate = (log) => log?.status === "ate_out" && Number(log?.kcal) > 0;
 
 /* ---------------- shared bits ---------------- */
 const Btn = ({ children, onClick, kind = "ghost", size = "md", style = {}, ...p }) => {
-  const base = { border: "none", borderRadius: 12, fontWeight: 600, fontFamily: "inherit", cursor: "pointer", whiteSpace: "nowrap" };
+  const base = { border: "none", borderRadius: 999, fontWeight: 600, fontFamily: "inherit", cursor: "pointer", whiteSpace: "nowrap" };
   const kinds = {
-    primary: { background: t.peri, color: t.bg },
-    good: { background: t.teal, color: t.bg },
-    ghost: { background: "transparent", color: t.soft, border: `1px solid ${t.line}` },
-    solid: { background: t.cardHi, color: t.text, border: `1px solid ${t.line}` },
-    danger: { background: "transparent", color: t.coral, border: `1px solid rgba(255,122,122,.4)` },
+    primary: { background: t.peri, color: "#fff" },
+    good: { background: t.peri, color: "#fff" },
+    ghost: { background: "transparent", color: t.soft, boxShadow: `inset 0 0 0 1px ${t.line}` },
+    solid: { background: t.cardHi, color: "#3B22C4" },
+    danger: { background: "transparent", color: t.coral, boxShadow: "inset 0 0 0 1px rgba(194,65,59,.4)" },
   };
-  const sizes = { sm: { padding: "7px 12px", fontSize: 13 }, md: { padding: "11px 16px", fontSize: 14.5 }, lg: { padding: "15px 20px", fontSize: 16 } };
-  return <button onClick={onClick} style={{ ...base, ...kinds[kind], ...sizes[size], ...style }} {...p}>{children}</button>;
+  const sizes = { sm: { padding: "0 14px", minHeight: 40, fontSize: 14 }, md: { padding: "0 18px", minHeight: 46, fontSize: 15 }, lg: { padding: "0 22px", minHeight: 54, fontSize: 17 } };
+  return <button className="press" onClick={onClick} style={{ ...base, ...kinds[kind], ...sizes[size], ...style }} {...p}>{children}</button>;
 };
 
 function MacroBar({ label, value, target, unit, color }) {
@@ -60,7 +59,7 @@ function MacroBar({ label, value, target, unit, color }) {
     <div style={{ flex: "1 1 140px", minWidth: 120 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 5 }}>
         <span style={{ fontSize: 13, fontWeight: 600 }}>{label}</span>
-        <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 12, color: value > target * 1.08 ? t.amber : t.soft }}>
+        <span style={{ fontVariantNumeric: "tabular-nums", fontSize: 12, color: value > target * 1.08 ? t.amber : t.soft }}>
           {Math.round(value)}<span style={{ color: t.dim }}>/{target}{unit}</span>
         </span>
       </div>
@@ -83,14 +82,14 @@ function HobSetting({ k, hob, onHob }) {
   return (
     <span style={{ display: "inline" }}>
       <button onClick={() => { setV(level); setOpen(!open); }}
-        style={{ display: "inline", border: `1px solid ${changed ? t.teal : t.amber}`, background: changed ? "rgba(77,212,184,.12)" : "rgba(245,169,98,.12)", color: changed ? t.teal : t.amber, borderRadius: 7, padding: "0 6px", fontSize: 14.5, fontWeight: 700, fontFamily: "'JetBrains Mono',monospace" }}>
+        style={{ display: "inline", border: `1px solid ${changed ? t.teal : t.amber}`, background: changed ? "rgba(30,143,99,.12)" : "rgba(168,88,15,.12)", color: changed ? t.teal : t.amber, borderRadius: 7, padding: "0 6px", fontSize: 14.5, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
         {level}/9
       </button>
       {open && (
-        <span style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", background: t.card, border: `1px solid ${t.line}`, borderRadius: 12, padding: "10px 12px", margin: "8px 0" }}>
+        <span style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", background: t.card, boxShadow: t.shadow, borderRadius: 12, padding: "10px 12px", margin: "8px 0" }}>
           <span style={{ fontSize: 13, color: t.soft, flexBasis: "100%" }}>{def.label}. My starting guess was {def.level}/9.</span>
           <Btn size="sm" kind="solid" onClick={() => setV(Math.max(1, v - 1))}>−</Btn>
-          <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 17, fontWeight: 700, minWidth: 34, textAlign: "center" }}>{v}/9</span>
+          <span style={{ fontVariantNumeric: "tabular-nums", fontSize: 17, fontWeight: 700, minWidth: 34, textAlign: "center" }}>{v}/9</span>
           <Btn size="sm" kind="solid" onClick={() => setV(Math.min(9, v + 1))}>+</Btn>
           <Btn size="sm" kind="primary" onClick={() => { onHob(k, v); setOpen(false); }}>Use {v} from now on</Btn>
           {changed && <Btn size="sm" kind="ghost" onClick={() => { onHob(k, null); setOpen(false); }}>Reset</Btn>}
@@ -110,71 +109,61 @@ function RecipePage({ meal, onBack, hob = {}, onHob = () => {} }) {
   const r = recipes[meal.id];
   const usesHob = (r?.steps || []).some((s) => /\{\w+\}/.test(s));
   const mac = analyseDay([meal], allIngredients);
+  const tile = { background: t.card, borderRadius: 24, boxShadow: t.shadow };
+  const h = { fontSize: 17, fontWeight: 600, margin: "0 0 4px", letterSpacing: "-.01em" };
   return (
-    <div style={{ position: "fixed", inset: 0, background: t.bg, zIndex: 200, overflowY: "auto", WebkitOverflowScrolling: "touch" }}>
-      <div style={{ position: "sticky", top: 0, background: t.bg, borderBottom: `1px solid ${t.line}`, padding: "14px 18px", paddingTop: "calc(env(safe-area-inset-top) + 14px)", display: "flex", alignItems: "center", gap: 12, zIndex: 2 }}>
-        <Btn onClick={onBack} kind="solid" size="sm" style={{ borderRadius: 10 }}>← Back</Btn>
-        <span style={{ fontSize: 13, color: t.soft, fontWeight: 600, textTransform: "uppercase", letterSpacing: ".06em" }}>{meal.slot}</span>
+    <div style={{ position: "fixed", inset: 0, background: t.bg, zIndex: 200, overflowY: "auto", WebkitOverflowScrolling: "touch", overscrollBehavior: "contain", fontFamily: FONT, color: t.text }}>
+      <div style={{ background: `linear-gradient(160deg,${t.ink2},${t.ink})`, height: "calc(250px + env(safe-area-inset-top))", padding: "calc(env(safe-area-inset-top) + 48px) 70px 0", position: "relative" }}>
+        <button aria-label="Back" onClick={onBack} className="press" style={{ position: "absolute", top: "calc(env(safe-area-inset-top) + 6px)", left: 14, width: 44, height: 44, borderRadius: 22, border: "none", background: "rgba(255,255,255,.14)", color: "#fff", display: "grid", placeItems: "center" }}><Icon name="caret-left" size={22} /></button>
+        <div style={{ height: "100%", filter: "drop-shadow(0 12px 18px rgba(0,0,0,.3))" }}><Illus kind={mealKind(meal)} id="recipe" /></div>
       </div>
 
-      <div style={{ padding: "22px 18px 60px", paddingBottom: "calc(env(safe-area-inset-bottom) + 60px)", maxWidth: 780, margin: "0 auto" }}>
-        <h1 style={{ fontSize: 27, fontWeight: 700, letterSpacing: "-.02em", margin: "0 0 6px", lineHeight: 1.2 }}>{meal.name}</h1>
-        <div style={{ fontSize: 14, color: t.soft, marginBottom: 18 }}>{meal.time} minutes</div>
-        {r?.blurb && <p style={{ fontSize: 16, lineHeight: 1.6, margin: "0 0 22px" }}>{r.blurb}</p>}
+      <div style={{ padding: "18px 16px 0", paddingBottom: "calc(env(safe-area-inset-bottom) + 60px)", maxWidth: 560, margin: "0 auto" }}>
+        <div style={{ fontSize: 14, color: t.soft, marginBottom: 4 }}>{meal.slot}{meal.time ? `, ${meal.time} minutes` : ""}</div>
+        <h1 style={{ fontSize: 27, fontWeight: 600, letterSpacing: "-.025em", margin: "0 0 14px", lineHeight: 1.15, textWrap: "balance" }}>{meal.name}</h1>
+        {r?.blurb && <p style={{ fontSize: 16, lineHeight: 1.55, margin: "0 0 18px", color: t.soft }}>{r.blurb}</p>}
 
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 26 }}>
-          {[["kcal", mac.kcal, ""], ["protein", mac.protein, "g"], ["carbs", mac.carbs, "g"], ["fat", mac.fat, "g"]].map(([k, v, u]) => (
-            <div key={k} style={{ flex: "1 1 70px", background: t.card, border: `1px solid ${t.line}`, borderRadius: 12, padding: "12px 14px", textAlign: "center" }}>
-              <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 18, fontWeight: 600 }}>{v}{u}</div>
-              <div style={{ fontSize: 10.5, color: t.soft, textTransform: "uppercase", letterSpacing: ".05em" }}>{k}</div>
-            </div>
-          ))}
+        <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr 1fr", gap: 10, marginBottom: 12 }}>
+          <div className="tile ink" style={{ padding: 14 }}><div style={{ fontSize: 13, color: t.inkText }}>Energy</div><div style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.03em" }}>{mac.kcal}<span style={{ fontSize: 13, fontWeight: 400 }}> kcal</span></div></div>
+          <div style={{ ...tile, padding: 14 }}><div style={{ fontSize: 13, color: t.soft }}>Protein</div><div style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.03em" }}>{mac.protein}<span style={{ fontSize: 13, fontWeight: 400, color: t.soft }}> g</span></div></div>
+          <div style={{ ...tile, padding: 14 }}><div style={{ fontSize: 13, color: t.soft }}>Carbs, fat</div><div style={{ fontSize: 20, fontWeight: 600, letterSpacing: "-.02em", marginTop: 3 }}>{mac.carbs}, {mac.fat}<span style={{ fontSize: 13, fontWeight: 400, color: t.soft }}> g</span></div></div>
         </div>
 
-        <h2 style={{ fontSize: 12, fontWeight: 700, color: t.soft, textTransform: "uppercase", letterSpacing: ".09em", margin: "0 0 12px" }}>What you need</h2>
-        <div style={{ background: t.card, border: `1px solid ${t.line}`, borderRadius: 14, padding: "4px 16px", marginBottom: 30 }}>
+        <div style={{ ...tile, padding: "14px 18px", marginBottom: 12 }}>
+          <h2 style={h}>What you need</h2>
           {(meal.items || []).map(([id, qty], i) => {
             const ing = allIngredients.find((x) => x.id === id);
             if (!ing) return null;
             const mm = macrosFor(id, qty);
             return (
-              <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, padding: "13px 0", borderBottom: i < meal.items.length - 1 ? `1px solid ${t.line}` : "none" }}>
+              <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, padding: "12px 0", borderTop: i ? `1px solid ${t.line}` : "none" }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 15.5, fontWeight: 600 }}>{kitchenAmount(id, qty)}</div>
-                  <div style={{ fontSize: 13, color: t.soft, marginTop: 1 }}>{ing.name}</div>
+                  <div style={{ fontSize: 16, fontWeight: 600 }}>{kitchenAmount(id, qty)}</div>
+                  <div style={{ fontSize: 13.5, color: t.soft, marginTop: 1 }}>{ing.name}</div>
                 </div>
-                <div style={{ textAlign: "right", flexShrink: 0, fontFamily: "'JetBrains Mono',monospace" }}>
-                  <div style={{ fontSize: 13 }}>{mm.kcal} kcal</div>
-                  <div style={{ fontSize: 12, color: t.coral }}>{mm.protein}g</div>
-                </div>
+                <div style={{ textAlign: "right", flexShrink: 0, fontSize: 13.5, color: t.soft }}>{mm.kcal} kcal, {mm.protein} g</div>
               </div>
             );
           })}
         </div>
 
         {r?.steps && (
-          <>
-            <h2 style={{ fontSize: 12, fontWeight: 700, color: t.soft, textTransform: "uppercase", letterSpacing: ".09em", margin: "0 0 14px" }}>Method</h2>
-            {usesHob && (
-              <div style={{ fontSize: 13, color: t.soft, lineHeight: 1.5, margin: "-4px 0 16px" }}>
-                Hob numbers are for a 1–9 induction hob. They're my estimates, not tested on yours, so treat them as a starting point. If one's too hot or too gentle, tap it and change it; the new number is used in every recipe with that step.
+          <div style={{ ...tile, padding: "14px 18px", marginBottom: 12 }}>
+            <h2 style={h}>Method</h2>
+            {usesHob && <div style={{ fontSize: 13.5, color: t.soft, lineHeight: 1.5, margin: "2px 0 8px" }}>Hob numbers are for a 1 to 9 induction hob. They're my estimates, not tested on yours. If one is too hot or too gentle, tap it and change it; the new number is used in every recipe with that step.</div>}
+            {r.steps.map((st, i) => (
+              <div key={i} style={{ display: "grid", gridTemplateColumns: "36px 1fr", gap: 12, padding: "14px 0", borderTop: i ? `1px solid ${t.line}` : "none" }}>
+                <div style={{ width: 36, height: 36, borderRadius: 12, background: t.ink, color: "#fff", display: "grid", placeItems: "center", fontWeight: 600 }}>{i + 1}</div>
+                <div style={{ fontSize: 16, lineHeight: 1.55, paddingTop: 5 }}><Step text={st} hob={hob} onHob={onHob} /></div>
               </div>
-            )}
-            <div style={{ marginBottom: 26 }}>
-              {r.steps.map((s, i) => (
-                <div key={i} style={{ display: "flex", gap: 14, marginBottom: 16 }}>
-                  <div style={{ flexShrink: 0, width: 28, height: 28, borderRadius: 9, background: t.cardHi, color: t.peri, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 700, fontFamily: "'JetBrains Mono',monospace" }}>{i + 1}</div>
-                  <div style={{ fontSize: 15.5, lineHeight: 1.62, paddingTop: 3 }}><Step text={s} hob={hob} onHob={onHob} /></div>
-                </div>
-              ))}
-            </div>
-          </>
+            ))}
+          </div>
         )}
 
         {r?.tip && (
-          <div style={{ background: "rgba(245,169,98,.09)", border: "1px solid rgba(245,169,98,.3)", borderRadius: 14, padding: "16px 18px" }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: t.amber, textTransform: "uppercase", letterSpacing: ".06em", marginBottom: 6 }}>Worth knowing</div>
-            <div style={{ fontSize: 15, lineHeight: 1.6 }}>{r.tip}</div>
+          <div style={{ background: "rgba(168,88,15,.09)", borderRadius: 24, padding: "16px 18px" }}>
+            <div style={{ fontSize: 14, fontWeight: 600, color: t.amber, marginBottom: 6 }}>Worth knowing</div>
+            <div style={{ fontSize: 15.5, lineHeight: 1.55 }}>{r.tip}</div>
           </div>
         )}
       </div>
@@ -183,23 +172,31 @@ function RecipePage({ meal, onBack, hob = {}, onHob = () => {} }) {
 }
 
 /* ---------------- meal card ---------------- */
-function MealCard({ meal, log, onOpen, onMark, onReplace, onHome, readOnly, missing = [] }) {
+const tileStyle = { background: t.card, borderRadius: 24, boxShadow: t.shadow, padding: "14px 16px 14px" };
+const chipBtn = { flex: "0 0 auto", padding: "0 14px", minHeight: 40 };
+
+function MealCard({ meal, log, onOpen, onMark, onReplace, onHome, onPlanOut, onPlanBack, readOnly, missing = [] }) {
   if (meal.eatOut) {
-    // Left open on purpose: nothing was bought for it. Logging what he had
-    // is the useful thing here, or putting a meal back if plans change.
+    // Left open on purpose: nothing is bought for it. If he logs what he had,
+    // it counts; if plans change he can put the meal back.
     const logged = log?.status === "ate_out";
     return (
-      <div style={{ background: "transparent", border: `1px dashed ${t.line}`, borderRadius: 16, padding: "14px 16px 12px" }}>
-        <div style={{ fontSize: 10.5, fontWeight: 700, color: t.soft, textTransform: "uppercase", letterSpacing: ".07em", marginBottom: 3 }}>{meal.slot}</div>
-        <div style={{ fontSize: 16.5, fontWeight: 600, color: logged ? t.text : t.soft }}>{logged && log?.meal_name ? log.meal_name : "Eating out"}</div>
-        <div style={{ fontSize: 12.5, color: t.dim, marginTop: 4 }}>
-          {logged ? `${Math.round(log?.kcal || 0)} kcal · ${Math.round(log?.protein || 0)}g protein` : "Nothing bought for this one. Log what you had when you're back."}
+      <div style={{ ...tileStyle, boxShadow: "inset 0 0 0 1.5px #D5D2EA", background: "transparent" }}>
+        <div style={{ fontSize: 13, fontWeight: 600, color: t.soft, marginBottom: 3 }}>{meal.slot}</div>
+        <div style={{ fontSize: 17, fontWeight: 600, color: logged ? t.text : t.soft }}>{logged && log?.meal_name ? log.meal_name : "Eating out"}</div>
+        <div style={{ fontSize: 13, color: t.dim, marginTop: 4, fontVariantNumeric: "tabular-nums" }}>
+          {logged ? `${Math.round(log?.kcal || 0)} kcal, ${Math.round(log?.protein || 0)} g protein` : "Nothing is bought for this one. Its ingredients stay off the list."}
         </div>
         {!readOnly && (
-          <div style={{ display: "flex", gap: 6, marginTop: 11 }}>
-            <Btn size="sm" kind="solid" style={{ flex: 1, padding: "8px 6px", color: t.amber }} onClick={() => onMark(meal, "ate_out")}>{logged ? "Edit" : "Log what I had"}</Btn>
-            {onReplace && <Btn size="sm" kind="solid" style={{ flex: 1, padding: "8px 6px", color: t.violet }} onClick={() => onReplace(meal)}>Cook instead</Btn>}
-            {onHome && <Btn size="sm" kind="solid" style={{ flex: 1, padding: "8px 6px", color: t.teal }} onClick={() => onHome(meal)}>Home food</Btn>}
+          <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+            <Btn size="sm" kind="solid" style={chipBtn} onClick={() => onMark(meal, "ate_out")}>{logged ? "Edit" : "Log what I had"}</Btn>
+            {onHome && <Btn size="sm" kind="solid" style={chipBtn} onClick={() => onHome(meal)}>Home food</Btn>}
+          </div>
+        )}
+        {(onPlanBack || onReplace) && (
+          <div style={{ display: "flex", gap: 8, marginTop: readOnly ? 12 : 8, flexWrap: "wrap" }}>
+            {onPlanBack && !logged && <Btn size="sm" kind="ghost" style={chipBtn} onClick={() => onPlanBack(meal)}>Put it back on the plan</Btn>}
+            {onReplace && !readOnly && <Btn size="sm" kind="ghost" style={chipBtn} onClick={() => onReplace(meal)}>Cook instead</Btn>}
           </div>
         )}
       </div>
@@ -210,53 +207,38 @@ function MealCard({ meal, log, onOpen, onMark, onReplace, onHome, readOnly, miss
   const kcal = Math.round(out ? (log?.kcal || 0) : meal.kcal);
   const protein = Math.round(out ? (log?.protein || 0) : meal.protein);
   return (
-    <div style={{ background: t.card, border: `1px solid ${done ? "rgba(77,212,184,.35)" : missing.length ? "rgba(255,122,122,.35)" : t.line}`, borderRadius: 16, display: "flex", alignItems: "flex-start", gap: 2, opacity: log?.status === "skipped" ? .5 : 1, padding: "14px 14px 12px" }}>
-      <button onClick={() => !readOnly && onMark(meal, done ? null : "eaten")}
-        style={{ background: "none", border: "none", padding: "2px 10px 0 0", flexShrink: 0 }}>
-        <div style={{ width: 26, height: 26, borderRadius: 8, border: `2px solid ${done ? t.teal : t.line}`, background: done ? t.teal : "transparent", color: t.bg, fontSize: 15, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" }}>{done ? "✓" : ""}</div>
-      </button>
-
-      <div style={{ flex: 1, minWidth: 0 }}>
-        {/* Slot and time only. Four things on one line can't be made to fit a
-            360px phone deterministically, and "usually fits" means it wraps
-            badly some of the time. */}
-        <div style={{ fontSize: 10.5, fontWeight: 700, color: t.soft, textTransform: "uppercase", letterSpacing: ".07em", marginBottom: 3 }}>
-          {meal.slot}{meal.time ? ` · ${meal.time} min` : ""}
-        </div>
-
-        <div onClick={() => onOpen(meal)} style={{ fontSize: 16.5, fontWeight: 600, lineHeight: 1.25, cursor: "pointer" }}>
-          {out && log?.meal_name ? log.meal_name : meal.name}
-        </div>
-
-        {/* Macros get their own line so they never wrap, and keep the weighting
-            that makes them read as the numbers that matter. */}
-        <div style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap", marginTop: 4 }}>
-          <span style={{ fontSize: 12.5, color: t.text, fontWeight: 600, fontFamily: "'JetBrains Mono',monospace" }}>
-            {kcal} kcal · {protein}g protein
-          </span>
-          {ateOutNow && <span style={{ fontSize: 11.5, color: t.amber, fontWeight: 600 }}>ate out</span>}
-          {home && <span style={{ fontSize: 11, color: t.teal, fontWeight: 700, border: `1px solid rgba(77,212,184,.4)`, borderRadius: 100, padding: "1px 8px" }}>home</span>}
-          {missing.length > 0 && !out && (
-            <span style={{ fontSize: 11.5, color: t.coral, fontWeight: 600 }}>out of {missing.join(" & ").toLowerCase()}</span>
-          )}
-        </div>
-
-        {!readOnly && (
-          <div style={{ display: "flex", gap: 6, marginTop: 11 }}>
-            {!out && <Btn size="sm" kind="solid" style={{ flex: 1, padding: "8px 6px" }} onClick={() => onOpen(meal)}>Recipe</Btn>}
-            {!out && onReplace && <Btn size="sm" kind="solid" style={{ flex: 1, padding: "8px 6px", color: t.violet }} onClick={() => onReplace(meal)}>Replace</Btn>}
-            {/* Was a fixed-width vertical strip down the side of every card,
-                stealing ~44px from the content and squeezing itself. */}
-            <Btn size="sm" kind="solid" style={{ flex: 1, padding: "8px 6px", color: out ? t.amber : t.soft, background: out ? "rgba(245,169,98,.15)" : t.cardHi }}
-              onClick={() => onMark(meal, ateOutNow && !hasEstimate(log) ? null : "ate_out")}>
-              {ateOutNow ? "Edit" : "Ate out"}
-            </Btn>
-            {onHome && !ateOutNow && <Btn size="sm" kind="solid" style={{ flex: 1, padding: "8px 6px", color: t.teal }} onClick={() => onHome(meal)}>{home ? "Change" : "Home food"}</Btn>}
-            {!ateOutNow && !home && !done && <Btn size="sm" kind="solid" style={{ flex: "0 0 auto", padding: "8px 10px", color: t.dim }} onClick={() => onMark(meal, log?.status === "skipped" ? null : "skipped")}>{log?.status === "skipped" ? "Unskip" : "Skip"}</Btn>}
-            {(ateOutNow || home) && <Btn size="sm" kind="solid" style={{ flex: "0 0 auto", padding: "8px 10px", color: t.dim }} onClick={() => onMark(meal, null)}>Clear</Btn>}
+    <div style={{ ...tileStyle, opacity: log?.status === "skipped" ? .55 : 1, boxShadow: missing.length && !out ? `inset 0 0 0 1.5px rgba(194,65,59,.45), ${t.shadow}` : t.shadow }}>
+      <div style={{ display: "flex", alignItems: "flex-start", gap: 4 }}>
+        <button aria-label={done ? "Eaten, tap to undo" : "Mark as eaten"} onClick={() => !readOnly && onMark(meal, done ? null : "eaten")}
+          style={{ background: "none", border: "none", padding: 0, margin: "-8px 2px -8px -8px", width: 48, height: 48, flexShrink: 0, display: "grid", placeItems: "center", opacity: readOnly ? .4 : 1 }}>
+          <span style={{ width: 28, height: 28, borderRadius: 14, border: `2px solid ${done ? t.mint : "#B9B8D4"}`, background: done ? t.mint : "transparent", color: "#fff", fontSize: 15, fontWeight: 700, display: "grid", placeItems: "center" }}>{done ? "✓" : ""}</span>
+        </button>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 13, fontWeight: 600, color: t.soft, marginBottom: 2 }}>{meal.slot}{meal.time ? `, ${meal.time} min` : ""}</div>
+          <div onClick={() => onOpen(meal)} style={{ fontSize: 17, fontWeight: 600, lineHeight: 1.25, cursor: "pointer", textWrap: "balance" }}>
+            {out && log?.meal_name ? log.meal_name : meal.name}
           </div>
-        )}
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 5 }}>
+            <span style={{ fontSize: 13.5, color: t.text, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{kcal} kcal, {protein} g protein</span>
+            {ateOutNow && <span style={{ fontSize: 12.5, color: t.amber, fontWeight: 600 }}>ate out</span>}
+            {home && <span style={{ fontSize: 12, color: t.teal, fontWeight: 700, background: "rgba(30,143,99,.12)", borderRadius: 100, padding: "2px 9px" }}>home</span>}
+            {missing.length > 0 && !out && <span style={{ fontSize: 12.5, color: t.coral, fontWeight: 600 }}>out of {missing.join(" & ").toLowerCase()}</span>}
+          </div>
+        </div>
       </div>
+
+      {(!readOnly || onPlanOut) && (
+        <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+          {!out && <Btn size="sm" kind="solid" style={chipBtn} onClick={() => onOpen(meal)}>Recipe</Btn>}
+          {!out && onReplace && !readOnly && <Btn size="sm" kind="solid" style={chipBtn} onClick={() => onReplace(meal)}>Replace</Btn>}
+          {!readOnly && <Btn size="sm" kind="solid" style={{ ...chipBtn, color: out ? t.amber : "#3B22C4" }}
+            onClick={() => onMark(meal, ateOutNow && !hasEstimate(log) ? null : "ate_out")}>{ateOutNow ? "Edit" : "Ate out"}</Btn>}
+          {!readOnly && onHome && !ateOutNow && <Btn size="sm" kind="solid" style={chipBtn} onClick={() => onHome(meal)}>{home ? "Change" : "Home food"}</Btn>}
+          {onPlanOut && !out && !done && <Btn size="sm" kind="ghost" style={chipBtn} onClick={() => onPlanOut(meal)}>Eating out</Btn>}
+          {!readOnly && !ateOutNow && !home && !done && <Btn size="sm" kind="ghost" style={chipBtn} onClick={() => onMark(meal, log?.status === "skipped" ? null : "skipped")}>{log?.status === "skipped" ? "Unskip" : "Skip"}</Btn>}
+          {!readOnly && (ateOutNow || home) && <Btn size="sm" kind="ghost" style={chipBtn} onClick={() => onMark(meal, null)}>Clear</Btn>}
+        </div>
+      )}
     </div>
   );
 }
@@ -293,6 +275,7 @@ function App({ session }) {
   const [home, setHome] = useState({ varieties: [], ledger: [], loaded: false, needsSetup: false });
   const [homeSheet, setHomeSheet] = useState(null);   // { meal, date, mode } picking packets from a plan card
   const [manualSheet, setManualSheet] = useState(null); // { date } log something else
+  const [logSheet, setLogSheet] = useState(false);       // the centre + button
   const [ateOutNum, setAteOutNum] = useState({ kcal: "", protein: "" });
   const [undoStack, setUndoStack] = useState([]);   // most recent undoable action first
   const undoRef = useRef([]);                      // same list, readable synchronously
@@ -306,6 +289,7 @@ function App({ session }) {
   const startingShop = useRef(false);
   const [confirmShop, setConfirmShop] = useState(null);
   const chatEnd = useRef(null);
+  useEffect(() => { document.querySelector(".scroll")?.scrollTo(0, 0); }, [tab]);
   const pendingLog = useRef(null);   // where an AI macro estimate must land
   const autoPlanned = useRef(new Set());  // weeks already auto-generated this session
   const shopping = useRef(false);        // guards a double-tap stocking twice
@@ -318,7 +302,6 @@ function App({ session }) {
     lastShopDate: shopped[0]?.week_start,
   });
   const DAYS = daysFrom(anchor);              // e.g. a Tuesday shop -> Tue…Mon
-  const eatOut = store.prefFrom(profile, "eat_out", store.DEFAULT_EAT_OUT);
   const pins = store.prefFrom(profile, "target_override", {});
   const autoTargets = targetsFor(profile, {});
   const hob = store.prefFrom(profile, "hob_overrides", {});
@@ -565,7 +548,6 @@ function App({ session }) {
     rules.filter((r) => r.kind === "standing").map((r) => r.text).sort(),
     [...(profile.dislikes || [])].sort(),
     profile.budget_cap,
-    [...store.prefFrom(profile, "eat_out", store.DEFAULT_EAT_OUT)].sort(),
     // The targets themselves: a new goal or weight changes what a plan has to
     // hit, so the draft is rebuilt rather than left on the old numbers.
     profile.goal, profile.weight_kg, profile.training_days, store.prefFrom(profile, "target_override", {}),
@@ -584,6 +566,51 @@ function App({ session }) {
     /* eslint-disable-next-line */
   }, [settingsSig, booted]);
 
+  /** Meals he has already marked as eating out, looked up by DATE so they
+   *  survive a rebuild or a new week starting on a different day. Everything
+   *  else is planned: there is no weekly guess any more. */
+  function plannedOutFor(startKey) {
+    const names = daysFrom(startKey), out = [];
+    for (let i = 0; i < 7; i++) {
+      const date = iso(dateForDay(0, i, startKey));
+      for (const [wk, w] of Object.entries(weeks)) {
+        (w || []).forEach((d, j) => {
+          if (iso(dateForDay(0, j, wk)) !== date) return;
+          d.meals.forEach((m) => { if (m.eatOut && ["Breakfast", "Lunch", "Dinner"].includes(m.slot) && !out.some((o) => o.day === names[i] && o.slot === m.slot)) out.push({ day: names[i], slot: m.slot }); });
+        });
+      }
+    }
+    return out;
+  }
+
+  /** Mark a coming meal as eating out. It leaves the plan, so its ingredients
+   *  come off that week's shop list. Nothing is pre-shrunk: only this meal. */
+  async function planOut(meal, offset = weekOffset, di = dayIdx) {
+    const key = weekStartFor(offset, anchor);
+    const wk = weeks[key]; if (!wk) return;
+    const before = wk;
+    const next = wk.map((d, i) => (i !== di ? d : setMealOnDay(d, meal.slot, { ...EAT_OUT, was: { id: meal.id, name: meal.name } }, targets)));
+    await applyPlanFor(key, next);
+    flash(`${DAYS[di]} ${meal.slot.toLowerCase()} left off the plan. Its ingredients come off the list.`, () => applyPlanFor(key, before));
+  }
+  /** Put an eating-out meal back on the plan. */
+  async function planBack(meal, offset = weekOffset, di = dayIdx) {
+    const key = weekStartFor(offset, anchor);
+    const wk = weeks[key]; if (!wk) return;
+    const slotKey = meal.slot.toLowerCase();
+    const list = templates[slotKey] || [];
+    const tpl = list.find((x) => x.id === meal.was?.id) || list.find((x) => fitsDay(wk, di, meal.slot, x)) || list[0];
+    if (!tpl) return flash("Couldn't put that back");
+    const before = wk;
+    await applyPlanFor(key, wk.map((d, i) => (i !== di ? d : setMealOnDay(d, meal.slot, tpl, targets))));
+    flash(`${DAYS[di]} ${slotKey} back on the plan: ${tpl.name}`, () => applyPlanFor(key, before));
+  }
+  async function applyPlanFor(key, next) {
+    const fixed = next.map((d) => ({ ...d, totals: d.meals.reduce((a, m) => ({ kcal: Math.round(a.kcal + m.kcal), protein: Math.round(a.protein + m.protein) }), { kcal: 0, protein: 0 }) }));
+    setWeeks((w) => ({ ...w, [key]: fixed }));
+    try { await store.saveWeek(key, fixed, targets, profile.budget_cap || 68); } catch {}
+  }
+
   async function makePlan(offset = weekOffset, prof = profile, { quiet = false, rules: rulesArg } = {}) {
     setBusy(true); setConfirmNew(false);
     const tg = calculateTargets(prof);
@@ -591,7 +618,7 @@ function App({ session }) {
     // render, and generating without it would silently drop what he just asked for.
     const rs = rulesArg || rules;
     const opts = { ...interpretRules(rs), blocked: excludeDisliked(prof.dislikes || []), days: daysFrom(weekStartFor(offset, anchor)),
-      out: parseOut(store.prefFrom(prof, "eat_out", store.DEFAULT_EAT_OUT)) };
+      out: plannedOutFor(weekStartFor(offset, anchor)) };
     const p = generateWeek(tg, prof.budget_cap || 68, 60, opts);
     const key = weekStartFor(offset, anchor);
     setWeeks((w) => ({ ...w, [key]: p }));
@@ -624,7 +651,7 @@ function App({ session }) {
     try {
       const tg = calculateTargets(profile);
       const cap = profile.budget_cap || 68;
-      const opts = { ...interpretRules(rules), blocked: excludeDisliked(profile.dislikes || []), days: daysFrom(todayKey), out: parseOut(eatOut) };
+      const opts = { ...interpretRules(rules), blocked: excludeDisliked(profile.dislikes || []), days: daysFrom(todayKey), out: plannedOutFor(todayKey) };
       const p = generateWeek(tg, cap, 60, opts);
       await store.startWeek(todayKey, p, tg, cap);
       const spent = appliedRules(p, opts.matched).filter((m) => m.kind === "craving" && m.id);
@@ -1120,7 +1147,7 @@ function App({ session }) {
 
   if (bootError) {
     return (
-      <div style={{ background: t.bg, minHeight: "100dvh", color: t.text, fontFamily: "Inter,system-ui,-apple-system,sans-serif", display: "flex", alignItems: "center", justifyContent: "center", padding: "calc(env(safe-area-inset-top) + 24px) 22px calc(env(safe-area-inset-bottom) + 24px)", textAlign: "center" }}>
+      <div style={{ background: t.bg, minHeight: "100dvh", color: t.text, fontFamily: FONT, display: "flex", alignItems: "center", justifyContent: "center", padding: "calc(env(safe-area-inset-top) + 24px) 22px calc(env(safe-area-inset-bottom) + 24px)", textAlign: "center" }}>
         <div style={{ maxWidth: 320 }}>
           <div style={{ fontSize: 17, fontWeight: 600, marginBottom: 8 }}>Couldn't load your plan</div>
           <div style={{ fontSize: 14, color: t.soft, lineHeight: 1.5, marginBottom: 20 }}>
@@ -1137,23 +1164,52 @@ function App({ session }) {
   // same safe-area inset the bottom nav already has, or the title sits behind
   // the clock.
   return (
-    <div style={{ background: t.bg, minHeight: "100dvh", color: t.text, fontFamily: "Inter,system-ui,-apple-system,sans-serif", paddingTop: "env(safe-area-inset-top)", paddingBottom: "calc(var(--nav-h) + 16px)" }}>
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
-        *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;overscroll-behavior-y:none}
-        button{font-family:inherit}input,select,textarea{font-family:inherit;outline:none;font-size:16px}
-        ::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:${t.line};border-radius:3px}
+    <div className="app" style={{ color: t.text, fontFamily: FONT }}>
+      <style>{`
+        *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+        html,body,#root{height:100%}
+        body{margin:0;background:${t.bg};overscroll-behavior:none;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+        button{font-family:inherit;touch-action:manipulation}input,select,textarea{font-family:inherit;font-size:16px}
+        input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid ${t.peri};outline-offset:2px}
+        input,select,textarea{outline:none}
+        h1,h2,h3{text-wrap:balance}
         .row{display:flex}.col{display:flex;flex-direction:column}
-        .stack>*+*{margin-top:10px}
-        @media(min-width:900px){.wrap{max-width:860px;margin:0 auto}}
-        /* One measurement for the tab bar, used everywhere that has to clear
-           it. Pages used to pad a fixed 78px while the bar is 51px plus the
-           home-indicator inset (34px on an iPhone), so the bottom of every
-           page sat behind it, and the chat box was pinned 84px up, under it. */
-        :root{--nav-h:calc(51px + env(safe-area-inset-bottom))}`}</style>
+        .stack>*+*{margin-top:12px}
+        @media(min-width:900px){.wrap{max-width:560px;margin:0 auto}}
+        :root{
+          --bar-gap:max(calc(env(safe-area-inset-bottom) - 8px),12px);
+          --il-ghost:#E2DEF7;--il-line:#A9A6D0;--il-surface:#fff;--il-fill:#D6D2EE;--il-fill-soft:#EAE6FA;--il-stroke-soft:#8F8CB8;--il-accent:#6D4AFF;--il-accent-soft:#DDD6FF;--il-shadow-c:#171A4A;--il-shadow-o:.16;
+          --ease:cubic-bezier(.23,1,.32,1);
+        }
+        /* The app is one fixed frame the size of the screen. The page scrolls
+           INSIDE it, and the tab bar is pinned to that frame. Nothing depends on
+           100vh or 100dvh, which iOS reports differently in Safari and on the
+           home screen, and that was what pushed the bottom off the screen. */
+        .app{position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden;background:${t.bg}}
+        .scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+          padding-top:calc(env(safe-area-inset-top) + 8px);padding-bottom:calc(68px + var(--bar-gap) + 36px)}
+        /* iOS draws white clock text over the page when installed (black-translucent),
+           so the strip under the status bar is navy. It only exists on a notched phone. */
+        .cap{position:absolute;top:0;left:0;right:0;height:env(safe-area-inset-top);background:${t.ink};z-index:140;pointer-events:none}
+        .tile{background:${t.card};border-radius:24px;box-shadow:${t.shadow};padding:16px;position:relative;overflow:hidden}
+        .tile.ink{background:linear-gradient(160deg,${t.ink2},${t.ink});color:#fff}
+        .bar{position:absolute;left:14px;right:14px;bottom:var(--bar-gap);height:68px;border-radius:34px;background:rgba(255,255,255,.88);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);box-shadow:0 0 0 1px rgba(23,26,74,.05),0 16px 40px rgba(23,26,74,.18);display:grid;grid-template-columns:1fr 1fr 76px 1fr 1fr;align-items:center;z-index:150;padding:0 6px}
+        .bar button.tab{background:none;border:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:56px;font-size:11px;font-weight:600;color:${t.dim};position:relative}
+        .bar button.tab[aria-current]{color:${t.peri}}
+        .bar button.tab[aria-current]:after{content:"";position:absolute;bottom:2px;width:5px;height:5px;border-radius:3px;background:${t.peri}}
+        .bar button.logbtn{width:64px;height:64px;border-radius:32px;border:none;background:${t.yolk};color:${t.ink};display:grid;place-items:center;margin:-22px auto 0;box-shadow:0 10px 24px rgba(200,140,0,.4),0 0 0 6px ${t.bg}}
+        .press{transition:transform .16s var(--ease),background-color .16s}.press:active{transform:scale(.97)}
+        .bar button.logbtn:active{transform:scale(.94)}
+        .seg{display:grid;grid-template-columns:1fr 1fr;padding:3px;background:#E3E1F0;border-radius:14px;margin:0 0 14px}
+        .seg button{height:38px;border:none;border-radius:11px;background:none;font-size:15px;font-weight:600;color:${t.soft}}
+        .seg button[aria-pressed="true"]{background:#fff;color:${t.text};box-shadow:0 1px 3px rgba(23,26,74,.14)}
+        .il{display:block;width:100%;height:100%}
+        @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}`}</style>
+      <div className="cap" aria-hidden="true" />
 
       {toast && (
         <div style={{ position: "fixed", top: "calc(env(safe-area-inset-top) + 12px)", left: 12, right: 12, zIndex: 300, display: "flex", justifyContent: "center" }}>
-          <div style={{ background: t.cardHi, border: `1px solid ${t.line}`, color: t.text, padding: "11px 16px", borderRadius: 14, fontSize: 14, fontWeight: 600, display: "flex", alignItems: "center", gap: 14, boxShadow: "0 8px 24px rgba(0,0,0,.4)" }}>
+          <div style={{ background: t.cardHi, border: `1px solid ${t.line}`, color: t.text, padding: "11px 16px", borderRadius: 20, fontSize: 14, fontWeight: 600, display: "flex", alignItems: "center", gap: 14, boxShadow: "0 12px 32px rgba(23,26,74,.22)" }}>
             {toast.msg}
             {toast.undo && <button onClick={runUndo}
               style={{ background: "none", border: "none", color: t.peri, fontWeight: 700, fontSize: 14 }}>Undo</button>}
@@ -1210,6 +1266,18 @@ function App({ session }) {
           buttons={[{ label: homeSheet.mode === "instead" ? "Log it instead" : "Log it", onClick: (packets) => { const hs = homeSheet; setHomeSheet(null); logHomeFood({ packets, mode: hs.mode, meal: hs.meal, date: hs.date }); } }]}
           onClose={() => setHomeSheet(null)} />
       )}
+      {logSheet && (
+        <Modal title="Log something" body="Counts toward today. Nothing here changes the shop list." onClose={() => setLogSheet(false)}>
+          <div style={{ width: "100%", display: "grid", gap: 10 }}>
+            <Btn kind="primary" size="lg" onClick={() => { setLogSheet(false); setManualSheet({ date: iso(new Date()) }); }}>Something I ate, with numbers</Btn>
+            {Object.values(homeCounts).some((n) => n > 0) && (
+              <Btn kind="solid" size="lg" onClick={() => { setLogSheet(false); setHomeSheet({ date: iso(new Date()), mode: "extra" }); }}>A home packet</Btn>
+            )}
+            <div style={{ fontSize: 13, color: t.soft, textAlign: "center", lineHeight: 1.45 }}>To log eating out for a planned meal, tap Ate out on its card.</div>
+            <Btn size="lg" kind="ghost" onClick={() => setLogSheet(false)}>Cancel</Btn>
+          </div>
+        </Modal>
+      )}
       {manualSheet && <ManualSheet date={manualSheet.date} onClose={() => setManualSheet(null)} onSave={(f) => { setManualSheet(null); logManual({ date: manualSheet.date, ...f }); }} />}
 
       {ateOut && (
@@ -1225,7 +1293,7 @@ function App({ session }) {
               {[["kcal", "kcal"], ["protein", "protein g"]].map(([k, l]) => (
                 <label key={k} style={{ fontSize: 11, color: t.dim }}>{l}
                   <input type="number" inputMode="decimal" value={ateOutNum[k]} onChange={(e) => setAteOutNum({ ...ateOutNum, [k]: e.target.value })}
-                    style={{ width: "100%", padding: "11px 12px", borderRadius: 10, background: t.card, border: `1px solid ${t.line}`, color: t.text, marginTop: 3, fontFamily: "'JetBrains Mono',monospace" }} />
+                    style={{ width: "100%", padding: "11px 12px", borderRadius: 10, background: t.card, border: `1px solid ${t.line}`, color: t.text, marginTop: 3, fontVariantNumeric: "tabular-nums" }} />
                 </label>
               ))}
             </div>
@@ -1242,18 +1310,22 @@ function App({ session }) {
         </Modal>
       )}
 
-      <div className="wrap" style={{ padding: "0 16px" }}>
-        <header style={{ padding: "22px 0 14px" }}>
-          <h1 style={{ fontSize: 25, fontWeight: 700, letterSpacing: "-.03em", margin: 0 }}>zofood</h1>
-          <div style={{ fontSize: 12.5, color: t.soft, marginTop: 2 }}>
-            {targets.targetKcal} kcal · {targets.protein}g protein · £{profile.budget_cap || 68}/wk
-          </div>
-        </header>
+      <main className="scroll"><div className="wrap" style={{ padding: "0 16px" }}>
+        {tab === "plan" && (
+          <header style={{ padding: "6px 0 14px" }}>
+            <div style={{ fontSize: 14, color: t.soft, marginBottom: 2 }}>
+              {dateForDay(weekOffset, dayIdx, anchor).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
+            </div>
+            <h1 style={{ fontSize: 32, fontWeight: 600, letterSpacing: "-.03em", margin: 0, textWrap: "balance" }}>
+              {iso(dateForDay(weekOffset, dayIdx, anchor)) === iso(new Date()) ? "Today" : DAYS[dayIdx] ? DAY_NAMES_LONG[DAY_NAMES.indexOf(DAYS[dayIdx])] || DAYS[dayIdx] : "Plan"}
+            </h1>
+          </header>
+        )}
 
         {/* ---------- PLAN ---------- */}
         {tab === "plan" && (
           <>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 16, background: t.card, border: `1px solid ${t.line}`, borderRadius: 14, padding: 6 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 16, background: t.card, boxShadow: t.shadow, borderRadius: 20, padding: 6 }}>
               <Btn size="sm" kind="ghost" style={{ border: "none", opacity: weekOffset <= -8 ? .3 : 1 }}
                 onClick={() => { if (weekOffset > -8) { setWeekOffset((o) => o - 1); loadWeekIfNeeded(weekOffset - 1); } }}>←</Btn>
               <div style={{ textAlign: "center", flex: 1 }}>
@@ -1267,11 +1339,11 @@ function App({ session }) {
             </div>
 
             {!plan && !booted ? (
-              <div style={{ background: t.card, border: `1px solid ${t.line}`, borderRadius: 16, padding: "36px 22px", textAlign: "center", fontSize: 14, color: t.soft }}>
+              <div style={{ background: t.card, boxShadow: t.shadow, borderRadius: 24, padding: "36px 22px", textAlign: "center", fontSize: 14, color: t.soft }}>
                 Loading your plan…
               </div>
             ) : !plan ? (
-              <div style={{ background: t.card, border: `1px solid ${t.line}`, borderRadius: 16, padding: "36px 22px", textAlign: "center" }}>
+              <div style={{ background: t.card, boxShadow: t.shadow, borderRadius: 24, padding: "36px 22px", textAlign: "center" }}>
                 <div style={{ fontSize: 17, fontWeight: 600, marginBottom: 6 }}>Not generated yet</div>
                 <div style={{ fontSize: 14, color: t.soft, marginBottom: 20, lineHeight: 1.5 }}>There's no plan for {labelFor(weekOffset).toLowerCase()}.</div>
                 <Btn kind="primary" size="lg" onClick={() => makePlan(weekOffset)} disabled={busy}>{busy ? "Generating…" : "Generate now"}</Btn>
@@ -1283,32 +1355,63 @@ function App({ session }) {
                     const on = i === dayIdx, isToday = weekOffset === 0 && i === sinceShop;
                     return (
                       <button key={d} onClick={() => setDayIdx(i)}
-                        style={{ flex: "1 0 60px", background: on ? t.cardHi : "transparent", border: `1px solid ${on ? t.peri : t.line}`, borderRadius: 13, padding: "10px 4px", display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
-                        <span style={{ fontSize: 11, fontWeight: 700, color: isToday ? t.peri : t.soft, textTransform: "uppercase" }}>{d}</span>
-                        <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 16, fontWeight: 600, color: t.text }}>{dateForDay(weekOffset, i, anchor).getDate()}</span>
+                        style={{ flex: "1 0 60px", background: on ? t.cardHi : "transparent", border: `1px solid ${on ? t.peri : t.line}`, borderRadius: 18, padding: "10px 4px", display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
+                        <span style={{ fontSize: 11, fontWeight: 700, color: isToday ? t.peri : t.soft }}>{d}</span>
+                        <span style={{ fontVariantNumeric: "tabular-nums", fontSize: 16, fontWeight: 600, color: t.text }}>{dateForDay(weekOffset, i, anchor).getDate()}</span>
                       </button>
                     );
                   })}
                 </div>
 
-                <div style={{ background: t.card, border: `1px solid ${t.line}`, borderRadius: 16, padding: "18px 18px 20px", marginBottom: 16 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 14, flexWrap: "wrap", gap: 6 }}>
-                    <span style={{ fontSize: 14.5, fontWeight: 700 }}>Eaten so far</span>
-                    <span style={{ fontSize: 11.5, color: t.dim }}>full plan = {planned.kcal} kcal · {planned.protein}g</span>
-                  </div>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
-                    <MacroBar label="Calories" value={consumed.kcal} target={targets.targetKcal} unit="" color={t.amber} />
-                    <MacroBar label="Protein" value={consumed.protein} target={targets.protein} unit="g" color={t.coral} />
-                    <MacroBar label="Carbs" value={consumed.carbs} target={targets.carbs} unit="g" color={t.peri} />
-                    <MacroBar label="Fat" value={consumed.fat} target={targets.fat} unit="g" color={t.violet} />
-                    <MacroBar label="Fibre" value={consumed.fibre} target={targets.fiber} unit="g" color={t.teal} />
-                    <MacroBar label="Potassium" value={consumed.potassium} target={targets.potassium} unit="mg" color={t.teal} />
-                  </div>
-                </div>
+                {(() => {
+                  const dateIso = iso(dateForDay(weekOffset, dayIdx, anchor));
+                  const nextMeal = day.meals.find((m) => !m.eatOut && !dayLog(m.slot));
+                  const bar = (label, value, target, unit, color) => (
+                    <div key={label} className="tile" style={{ padding: "14px 16px" }}>
+                      <div style={{ fontSize: 13, color: t.soft }}>{label}</div>
+                      <div style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.03em", marginTop: 2 }}>{Math.round(value)}<span style={{ fontSize: 14, fontWeight: 400, color: t.soft }}> {unit}</span></div>
+                      <div style={{ height: 6, borderRadius: 3, background: t.line, marginTop: 10, overflow: "hidden" }}>
+                        <div style={{ height: "100%", width: `${Math.min(100, (value / target) * 100)}%`, background: color, borderRadius: 3 }} />
+                      </div>
+                      <div style={{ fontSize: 13, color: t.soft, marginTop: 6 }}>of {Math.round(target)} {unit}</div>
+                    </div>
+                  );
+                  return (
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 16 }}>
+                      <div style={{ gridColumn: "1 / -1" }}>
+                        <DayDial eaten={consumed.kcal} target={targets.targetKcal} proteinEaten={consumed.protein} proteinTarget={targets.protein} />
+                      </div>
+                      {nextMeal && weekOffset === 0 && dateIso === iso(new Date()) && (
+                        <section className="tile" style={{ gridColumn: "1 / -1", display: "grid", gridTemplateColumns: "1fr 92px", gap: 10, padding: 18 }}>
+                          <div>
+                            <span style={{ display: "inline-flex", height: 26, alignItems: "center", padding: "0 10px", borderRadius: 13, background: t.cardHi, color: "#3B22C4", fontSize: 13, fontWeight: 600 }}>Cook next, {nextMeal.slot.toLowerCase()}</span>
+                            <h2 style={{ fontSize: 20, lineHeight: 1.2, fontWeight: 600, letterSpacing: "-.015em", margin: "8px 0 4px" }}>{nextMeal.name}</h2>
+                            <div style={{ fontSize: 13.5, color: t.soft, marginBottom: 12 }}>{nextMeal.time ? `${nextMeal.time} min, ` : ""}{Math.round(nextMeal.kcal)} kcal, {Math.round(nextMeal.protein)} g protein</div>
+                            <Btn kind="primary" size="md" onClick={() => setOpenMeal(nextMeal)} style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><Icon name="play" size={18} />Start cooking</Btn>
+                          </div>
+                          <div style={{ width: 92, height: 92, alignSelf: "end" }}><Illus kind={mealKind(nextMeal)} id="next" /></div>
+                        </section>
+                      )}
+                      {bar("Carbs", consumed.carbs, targets.carbs, "g", t.peri)}
+                      {bar("Fat", consumed.fat, targets.fat, "g", "#E39B2B")}
+                      <div className="tile" style={{ gridColumn: "1 / -1", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18, padding: "14px 16px" }}>
+                        {[["Fibre", consumed.fibre, targets.fiber, "g"], ["Potassium", consumed.potassium, targets.potassium, "mg"]].map(([l, v, tg, u]) => (
+                          <div key={l}>
+                            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: t.soft }}><span>{l}</span><span>{Math.round(v)} of {Math.round(tg)} {u}</span></div>
+                            <div style={{ height: 6, borderRadius: 3, background: t.line, marginTop: 10, overflow: "hidden" }}><div style={{ height: "100%", width: `${Math.min(100, (v / tg) * 100)}%`, background: t.mint, borderRadius: 3 }} /></div>
+                          </div>
+                        ))}
+                      </div>
+                      <div style={{ gridColumn: "1 / -1", fontSize: 13, color: t.dim, textAlign: "center" }}>Full plan for the day: {planned.kcal} kcal, {planned.protein} g protein</div>
+                    </div>
+                  );
+                })()}
 
                 <div className="stack" style={{ marginBottom: 18 }}>
                   {day.meals.map((m, i) => (
                     <MealCard key={i} meal={m} log={dayLog(m.slot)} onOpen={setOpenMeal} onMark={mark} onReplace={AI_ON ? replaceMeal : null} readOnly={weekOffset !== 0} missing={missingFor(m, weekOffset, dayIdx)}
+                      onPlanOut={!m.eatOut && ["Breakfast", "Lunch", "Dinner"].includes(m.slot) && !dayLog(m.slot) && iso(dateForDay(weekOffset, dayIdx, anchor)) >= iso(new Date()) ? (mm) => planOut(mm) : null}
+                      onPlanBack={m.eatOut && !dayLog(m.slot) && iso(dateForDay(weekOffset, dayIdx, anchor)) >= iso(new Date()) ? (mm) => planBack(mm) : null}
                       onHome={Object.values(homeCounts).some((n) => n > 0) ? (mm) => setHomeSheet({ meal: mm, date: iso(dateForDay(weekOffset, dayIdx, anchor)), mode: "instead" }) : null} />
                   ))}
                 </div>
@@ -1318,13 +1421,13 @@ function App({ session }) {
                   const ex = extrasOn(date);
                   return (
                     <div style={{ marginBottom: 18 }}>
-                      {ex.length > 0 && <div style={{ fontSize: 11, fontWeight: 700, color: t.soft, textTransform: "uppercase", letterSpacing: ".1em", margin: "2px 0 8px" }}>Also had</div>}
+                      {ex.length > 0 && <div style={{ fontSize: 11, fontWeight: 700, color: t.soft, margin: "2px 0 8px" }}>Also had</div>}
                       <div className="stack" style={{ marginBottom: 10 }}>
                         {ex.map((l) => (
-                          <div key={l.slot} style={{ display: "flex", alignItems: "center", gap: 10, background: t.card, border: `1px solid ${t.line}`, borderRadius: 14, padding: "11px 14px" }}>
+                          <div key={l.slot} style={{ display: "flex", alignItems: "center", gap: 10, background: t.card, boxShadow: t.shadow, borderRadius: 20, padding: "11px 14px" }}>
                             <div style={{ flex: 1, minWidth: 0 }}>
                               <div style={{ fontSize: 15, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l.meal_name}</div>
-                              <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 12.5, color: t.soft }}>{Math.round(l.kcal)} kcal · {Math.round(l.protein)}g protein</div>
+                              <div style={{ fontVariantNumeric: "tabular-nums", fontSize: 12.5, color: t.soft }}>{Math.round(l.kcal)} kcal · {Math.round(l.protein)}g protein</div>
                             </div>
                             <button aria-label="remove" onClick={() => removeExtra(l)} style={{ background: "none", border: "none", color: t.dim, fontSize: 20, padding: "4px 8px" }}>×</button>
                           </div>
@@ -1348,7 +1451,7 @@ function App({ session }) {
 
         {/* ---------- GROCERIES ---------- */}
         {overdue && (tab === "plan" || tab === "groceries") && (
-          <div style={{ background: "rgba(245,169,98,.08)", border: `1px solid rgba(245,169,98,.35)`, borderRadius: 14, padding: "13px 15px", marginBottom: 14 }}>
+          <div style={{ background: "rgba(168,88,15,.08)", border: `1px solid rgba(168,88,15,.35)`, borderRadius: 20, padding: "13px 15px", marginBottom: 14 }}>
             <div style={{ fontSize: 14.5, fontWeight: 600, marginBottom: 4 }}>
               You're {sinceShop - 6} day{sinceShop - 6 === 1 ? "" : "s"} past this plan
             </div>
@@ -1363,8 +1466,18 @@ function App({ session }) {
           </div>
         )}
 
+        {(tab === "groceries" || tab === "pantry") && (
+          <>
+            <h1 style={{ fontSize: 32, fontWeight: 600, letterSpacing: "-.03em", margin: "6px 0 14px" }}>Shop</h1>
+            <div className="seg" role="group" aria-label="Shop view">
+              <button aria-pressed={tab === "groceries"} onClick={() => setTab("groceries")}>To buy</button>
+              <button aria-pressed={tab === "pantry"} onClick={() => setTab("pantry")}>In the kitchen</button>
+            </div>
+          </>
+        )}
+
         {tab === "groceries" && staleShop && (
-          <div style={{ background: "rgba(245,169,98,.08)", border: `1px solid rgba(245,169,98,.35)`, borderRadius: 14, padding: "13px 15px", marginBottom: 14 }}>
+          <div style={{ background: "rgba(168,88,15,.08)", border: `1px solid rgba(168,88,15,.35)`, borderRadius: 20, padding: "13px 15px", marginBottom: 14 }}>
             <div style={{ fontSize: 14.5, fontWeight: 600, marginBottom: 4 }}>Did you shop this week?</div>
             <div style={{ fontSize: 13, color: t.soft, lineHeight: 1.5, marginBottom: 11 }}>
               This week still reads as not bought. If you went and didn't tap “Groceries done”,
@@ -1398,7 +1511,7 @@ function App({ session }) {
               </div>
             )}
 
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 14, background: t.card, border: `1px solid ${t.line}`, borderRadius: 14, padding: 6 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 14, background: t.card, boxShadow: t.shadow, borderRadius: 20, padding: 6 }}>
               <Btn size="sm" kind="ghost" style={{ border: "none", opacity: shopOffset <= -8 ? .3 : 1 }}
                 onClick={() => { if (shopOffset > -8) { setShopOffset(shopOffset - 1); setChecked({}); } }}>←</Btn>
               <div style={{ textAlign: "center", flex: 1, minWidth: 0 }}>
@@ -1414,7 +1527,7 @@ function App({ session }) {
         )}
 
         {tab === "groceries" && !view.showList && (
-          <div style={{ background: t.card, border: `1px solid ${t.line}`, borderRadius: 16, padding: "36px 22px", textAlign: "center" }}>
+          <div style={{ background: t.card, boxShadow: t.shadow, borderRadius: 24, padding: "36px 22px", textAlign: "center" }}>
             <div style={{ fontSize: 17, fontWeight: 600, marginBottom: 6 }}>
               {busy ? "Building the list…"
                 : view.empty === "nothing-left" ? "Nothing left to buy"
@@ -1434,7 +1547,7 @@ function App({ session }) {
 
         {tab === "groceries" && view.showList && grocery && (
           <>
-            <h2 style={{ fontSize: 21, fontWeight: 700, margin: "0 0 12px" }}>{view.readOnly ? "What you bought" : "Shopping list"}</h2>
+            <h2 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-.02em", margin: "0 0 12px" }}>{view.readOnly ? "What you bought" : "Shopping list"}</h2>
             {/* Two numbers, because they answer different questions. The till
                 is what this order costs today. Per week spreads things that
                 last several weeks (oil, rigatoni, sauces) over those weeks, and
@@ -1445,39 +1558,42 @@ function App({ session }) {
               const longer = grocery.items.filter((i) => i.estCost - i.weeklyCost > 0.05);
               const diff = grocery.estimatedTotal - grocery.weeklyCost;
               return (
-                <div style={{ background: t.card, border: `1px solid ${t.line}`, borderRadius: 14, padding: "12px 14px", marginBottom: 14 }}>
-                  <div style={{ display: "flex", gap: 12 }}>
+                <div style={{ background: t.ink, color: "#fff", borderRadius: 28, padding: "20px 20px 18px", marginBottom: 14, boxShadow: t.shadow }}>
+                  <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
                     <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: 11, fontWeight: 700, color: t.soft, textTransform: "uppercase", letterSpacing: ".06em" }}>At the till</div>
-                      <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 22, fontWeight: 600 }}>£{grocery.estimatedTotal.toFixed(2)}</div>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: t.inkText }}>At the till</div>
+                      <div style={{ fontVariantNumeric: "tabular-nums", fontSize: 38, fontWeight: 600, letterSpacing: "-.03em", lineHeight: 1.1 }}>£{grocery.estimatedTotal.toFixed(2)}</div>
                     </div>
                     <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: 11, fontWeight: 700, color: t.soft, textTransform: "uppercase", letterSpacing: ".06em" }}>Per week</div>
-                      <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 22, fontWeight: 600, color: grocery.weeklyCost <= cap ? t.teal : t.coral }}>£{grocery.weeklyCost.toFixed(2)}</div>
-                      <div style={{ fontSize: 11.5, color: t.dim }}>budget £{cap}</div>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: t.inkText }}>Per week</div>
+                      <div style={{ fontVariantNumeric: "tabular-nums", fontSize: 38, fontWeight: 600, letterSpacing: "-.03em", lineHeight: 1.1, color: grocery.weeklyCost <= cap ? t.mint : "#FF8A80" }}>£{grocery.weeklyCost.toFixed(2)}</div>
                     </div>
                   </div>
+                  <div style={{ height: 6, borderRadius: 3, background: "rgba(255,255,255,.14)", margin: "14px 0 6px", overflow: "hidden" }} aria-hidden="true">
+                    <div style={{ height: "100%", width: `${Math.min(100, grocery.weeklyCost / cap * 100)}%`, borderRadius: 3, background: grocery.weeklyCost <= cap ? t.mint : "#FF8A80" }} />
+                  </div>
+                  <div style={{ fontSize: 12.5, color: t.inkText, fontVariantNumeric: "tabular-nums" }}>budget £{cap} a week</div>
                   {diff > 0.5 && longer.length > 0 && (
-                    <div style={{ fontSize: 12.5, color: t.soft, marginTop: 8, lineHeight: 1.45 }}>
+                    <div style={{ fontSize: 13, color: t.inkText, marginTop: 12, lineHeight: 1.5 }}>
                       The till is £{diff.toFixed(2)} more because {longer.length > 3 ? `${longer.length} items (${longer.slice(0, 3).map((i) => i.name.toLowerCase()).join(", ")} and more)` : longer.map((i) => i.name.toLowerCase()).join(", ")} {longer.length === 1 ? "lasts" : "last"} more than a week, so only a share counts against this week.
                     </div>
                   )}
                   {diff < -0.5 && (
-                    <div style={{ fontSize: 12.5, color: t.soft, marginTop: 8, lineHeight: 1.45 }}>
+                    <div style={{ fontSize: 13, color: t.inkText, marginTop: 12, lineHeight: 1.5 }}>
                       The till is £{(-diff).toFixed(2)} less because some of this week's food is already in your kitchen.
                     </div>
                   )}
-                  <div style={{ fontSize: 11.5, color: t.dim, marginTop: 8 }}>
+                  <div style={{ fontSize: 12, color: "rgba(196,198,238,.7)", marginTop: 10 }}>
                     Prices from {new Date(catalogue.scannedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}. Offers change, so the till can differ.
                   </div>
                 </div>
               );
             })()}
-            <p style={{ fontSize: 13.5, color: t.soft, margin: "0 0 14px" }}>
-              {grocery.items.length} items
-              {view.canEditItems && ` · ${Object.values(checked).filter(Boolean).length} in basket`}
-              {view.bought && !view.readOnly && <span style={{ color: t.teal }}> · already shopped, this is what's still missing</span>}
-            </p>
+            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", margin: "0 0 14px" }}>
+              <span style={{ fontSize: 13, fontWeight: 600, background: t.card, boxShadow: t.shadow, borderRadius: 100, padding: "6px 12px", fontVariantNumeric: "tabular-nums" }}>{grocery.items.length} items</span>
+              {view.canEditItems && <span className="basketpill" style={{ fontSize: 13, fontWeight: 600, background: Object.values(checked).some(Boolean) ? t.mint : t.card, color: Object.values(checked).some(Boolean) ? "#fff" : t.soft, boxShadow: t.shadow, borderRadius: 100, padding: "6px 12px", fontVariantNumeric: "tabular-nums" }}>{Object.values(checked).filter(Boolean).length} in basket</span>}
+              {view.bought && !view.readOnly && <span style={{ fontSize: 13, color: t.teal }}>Already shopped, this is what's still missing</span>}
+            </div>
 
             {view.canMarkShopped && (
               <div style={{ display: "flex", gap: 8, marginBottom: 18 }}>
@@ -1491,20 +1607,22 @@ function App({ session }) {
             )}
 
             {grocery.byAisle.map((sec) => (
-              <div key={sec.aisle} style={{ marginBottom: 22 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: t.soft, textTransform: "uppercase", letterSpacing: ".1em", marginBottom: 9 }}>{AISLE[sec.aisle]}</div>
-                <div className="stack">
-                  {sec.items.map((it) => (
-                    <div key={it.id} style={{ background: t.card, border: `1px solid ${t.line}`, borderRadius: 14, overflow: "hidden", opacity: checked[it.id] ? .5 : 1 }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "13px 14px" }}>
-                        <button onClick={() => view.canEditItems && setChecked((p) => ({ ...p, [it.id]: !p[it.id] }))}
-                          style={{ width: 26, height: 26, borderRadius: 8, border: `2px solid ${checked[it.id] ? t.teal : t.line}`, background: checked[it.id] ? t.teal : "transparent", color: t.bg, fontWeight: 700, fontSize: 15, flexShrink: 0, opacity: view.canEditItems ? 1 : .4 }}>
-                          {checked[it.id] ? "✓" : ""}
+              <div key={sec.aisle} style={{ marginBottom: 14 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", margin: "0 4px 8px" }}>
+                  <span style={{ fontSize: 17, fontWeight: 600, letterSpacing: "-.01em" }}>{AISLE[sec.aisle]}</span>
+                  <span style={{ fontSize: 13, color: t.dim, fontVariantNumeric: "tabular-nums" }}>{sec.items.filter((i) => checked[i.id]).length}/{sec.items.length}</span>
+                </div>
+                <div style={{ background: t.card, boxShadow: t.shadow, borderRadius: 24, overflow: "hidden" }}>
+                  {sec.items.map((it, ri) => (
+                    <div key={it.id} style={{ borderTop: ri ? `1px solid ${t.line}` : "none" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", opacity: checked[it.id] ? .5 : 1 }}>
+                        <button className="tick" aria-label={checked[it.id] ? `Untick ${it.name}` : `Tick ${it.name}`} aria-pressed={!!checked[it.id]} onClick={() => view.canEditItems && setChecked((p) => ({ ...p, [it.id]: !p[it.id] }))}
+                          style={{ width: 30, height: 30, borderRadius: 15, border: `2px solid ${checked[it.id] ? t.mint : "#C9C8DE"}`, background: checked[it.id] ? t.mint : "transparent", color: "#fff", display: "grid", placeItems: "center", flexShrink: 0, opacity: view.canEditItems ? 1 : .4 }}>
+                          {checked[it.id] ? <Icon name="check" size={16} /> : null}
                         </button>
                         <div style={{ flex: 1, minWidth: 0 }} onClick={() => setGuide((g) => ({ ...g, [it.id]: !g[it.id] }))}>
-                          <div style={{ fontSize: 15.5, fontWeight: 600, textDecoration: checked[it.id] ? "line-through" : "none" }}>
-                            <span style={{ color: t.peri, fontFamily: "'JetBrains Mono',monospace", marginRight: 7 }}>{it.display}</span>{it.name}
-                          </div>
+                          <div style={{ fontSize: 16.5, fontWeight: 600, textDecoration: checked[it.id] ? "line-through" : "none" }}>{it.name}</div>
+                          <div style={{ fontSize: 14, color: t.peri, fontWeight: 600, marginTop: 1 }}>{it.display}</div>
                           <div style={{ fontSize: 12, color: t.dim, marginTop: 2 }}>
                             {it.product ? `${it.product} · ` : ""}£{it.estCost.toFixed(2)}{it.note ? ` · ${it.note}` : it.longLife ? " · lasts weeks" : ""}
                             {it.usedIn?.length ? ` · for ${it.usedIn.length} meal${it.usedIn.length === 1 ? "" : "s"}` : ""}
@@ -1514,17 +1632,17 @@ function App({ session }) {
                             existed for items that had shopping guidance and only
                             after you tapped. It's the row's second real action. */}
                         {view.canEditItems && (
-                          <Btn size="sm" kind="solid" style={{ flexShrink: 0 }}
+                          <Btn size="sm" kind="ghost" aria-label={`I have enough ${it.name}`} style={{ flexShrink: 0, color: t.soft }}
                             onClick={(e) => { e.stopPropagation(); toggleEnough(it.id, true); }}>
-                            Have enough
+                            Have it
                           </Btn>
                         )}
                       </div>
                       {guide[it.id] && (it.usedIn?.length > 0 || it.guide) && (
-                        <div style={{ padding: "12px 14px 14px 52px", borderTop: `1px solid ${t.line}` }}>
+                        <div style={{ padding: "4px 16px 16px 58px" }}>
                           {it.usedIn?.length > 0 && (
                             <>
-                              <div style={{ fontSize: 10.5, fontWeight: 700, color: t.peri, textTransform: "uppercase", letterSpacing: ".06em", marginBottom: 6 }}>What it's for</div>
+                              <div style={{ fontSize: 10.5, fontWeight: 700, color: t.peri, marginBottom: 6 }}>What it's for</div>
                               <div style={{ marginBottom: it.guide ? 14 : 0 }}>
                                 {it.usedIn.map((u, i) => (
                                   <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, padding: "4px 0" }}>
@@ -1534,7 +1652,7 @@ function App({ session }) {
                                     </div>
                                     {/* Grams mean nothing at the shelf; this is the
                                         same kitchen wording the recipe uses. */}
-                                    <span style={{ fontSize: 12.5, color: t.dim, fontFamily: "'JetBrains Mono',monospace", flexShrink: 0 }}>{kitchenAmount(it.id, u.qty)}</span>
+                                    <span style={{ fontSize: 12.5, color: t.dim, fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>{kitchenAmount(it.id, u.qty)}</span>
                                   </div>
                                 ))}
                               </div>
@@ -1542,9 +1660,9 @@ function App({ session }) {
                           )}
                           {it.guide && (
                             <>
-                              <div style={{ fontSize: 10.5, fontWeight: 700, color: t.teal, textTransform: "uppercase", letterSpacing: ".06em", marginBottom: 4 }}>Go for</div>
+                              <div style={{ fontSize: 10.5, fontWeight: 700, color: t.teal, marginBottom: 4 }}>Go for</div>
                               <div style={{ fontSize: 14, lineHeight: 1.55, marginBottom: 10 }}>{it.guide.pick}</div>
-                              <div style={{ fontSize: 10.5, fontWeight: 700, color: t.coral, textTransform: "uppercase", letterSpacing: ".06em", marginBottom: 4 }}>Avoid</div>
+                              <div style={{ fontSize: 10.5, fontWeight: 700, color: t.coral, marginBottom: 4 }}>Avoid</div>
                               <div style={{ fontSize: 14, lineHeight: 1.55 }}>{it.guide.avoid}</div>
                             </>
                           )}
@@ -1558,7 +1676,7 @@ function App({ session }) {
 
             {haveEnough.length > 0 && view.canEditItems && (
               <div style={{ marginBottom: 20 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: t.soft, textTransform: "uppercase", letterSpacing: ".1em", marginBottom: 9 }}>Skipping — you said you have enough</div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: t.soft, marginBottom: 9 }}>Skipping — you said you have enough</div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
                   {haveEnough.map((id) => {
                     const ing = allIngredients.find((x) => x.id === id);
@@ -1572,7 +1690,7 @@ function App({ session }) {
             {custom.length > 0 && (
               <div className="stack" style={{ marginTop: 14 }}>
                 {custom.map((c) => (
-                  <div key={c.id} style={{ display: "flex", alignItems: "center", gap: 10, background: t.card, border: `1px solid ${t.line}`, borderRadius: 14, padding: "13px 14px" }}>
+                  <div key={c.id} style={{ display: "flex", alignItems: "center", gap: 10, background: t.card, boxShadow: t.shadow, borderRadius: 20, padding: "13px 14px" }}>
                     <span style={{ flex: 1, fontSize: 15 }}>{c.name}</span>
                     <span style={{ fontSize: 13, color: t.soft }}>{c.quantity}</span>
                     <button onClick={async () => { await store.deleteCustomItem(c.id); setCustom(await store.getCustomItems()); }} style={{ background: "none", border: "none", color: t.dim, fontSize: 20 }}>×</button>
@@ -1586,19 +1704,19 @@ function App({ session }) {
         {/* ---------- PANTRY ---------- */}
         {tab === "pantry" && (
           <>
-            <h2 style={{ fontSize: 21, fontWeight: 700, margin: "0 0 4px" }}>Your kitchen</h2>
+            <h2 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-.02em", margin: "0 0 4px" }}>Your kitchen</h2>
             <p style={{ fontSize: 13.5, color: t.soft, margin: "0 0 18px" }}>
               {pantry.length ? "The shopping list checks this first, so you don't buy things twice." : "Empty for now — tick things off in Shop and hit \u201cGroceries done\u201d to fill it."}
             </p>
             {pantrySections.map((sec) => sec.items.length > 0 && (
               <div key={sec.key} style={{ marginBottom: 24 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: sec.key === "low" ? t.coral : t.soft, textTransform: "uppercase", letterSpacing: ".1em", marginBottom: 9 }}>{sec.label}</div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: sec.key === "low" ? t.coral : t.soft, marginBottom: 9 }}>{sec.label}</div>
                 <div className="stack">
                   {sec.items.map((it) => (
-                    <div key={it.ingredient_id} style={{ background: t.card, border: `1px solid ${sec.key === "low" ? "rgba(255,122,122,.3)" : t.line}`, borderRadius: 14, padding: "13px 14px" }}>
+                    <div key={it.ingredient_id} style={{ background: t.card, border: `1px solid ${sec.key === "low" ? "rgba(194,65,59,.3)" : t.line}`, borderRadius: 20, padding: "13px 14px" }}>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, marginBottom: 10 }}>
                         <span style={{ fontSize: 15.5, fontWeight: 600 }}>{it.name}</span>
-                        <span style={{ fontSize: 13.5, color: t.soft, fontFamily: "'JetBrains Mono',monospace" }}>
+                        <span style={{ fontSize: 13.5, color: t.soft, fontVariantNumeric: "tabular-nums" }}>
                           {Number(it.quantity) > 0 ? kitchenAmount(it.ingredient_id, Math.round(Number(it.quantity))) : "none left"}
                         </span>
                       </div>
@@ -1618,13 +1736,14 @@ function App({ session }) {
         {/* ---------- AI ---------- */}
         {tab === "ai" && (
           <div style={{ display: "flex", flexDirection: "column", minHeight: "calc(100dvh - env(safe-area-inset-top) - var(--nav-h) - 140px)" }}>
-            <h2 style={{ fontSize: 21, fontWeight: 700, margin: "0 0 4px" }}>zofood ai</h2>
+            <Btn size="sm" kind="ghost" onClick={() => setTab("plan")} style={{ marginBottom: 10 }}>Back</Btn>
+            <h2 style={{ fontSize: 28, fontWeight: 600, letterSpacing: "-.025em", margin: "6px 0 6px" }}>zofood ai</h2>
             <p style={{ fontSize: 13.5, color: t.soft, margin: "0 0 16px" }}>It can change your plan, list, pantry and settings — just ask.</p>
 
             {chat.length === 0 && (
               <div className="stack" style={{ marginBottom: 16 }}>
                 {["swap tomorrow's dinner", "I always want a burger on Fridays", "I'm out of rice", "no avocado in the shop, what else?", "I fancy Thai food this week"].map((s) => (
-                  <button key={s} onClick={() => setInput(s)} style={{ width: "100%", textAlign: "left", background: t.card, border: `1px solid ${t.line}`, borderRadius: 13, padding: "13px 15px", fontSize: 14, color: t.soft }}>{s}</button>
+                  <button key={s} onClick={() => setInput(s)} style={{ width: "100%", textAlign: "left", background: t.card, boxShadow: t.shadow, borderRadius: 18, padding: "13px 15px", fontSize: 14, color: t.soft }}>{s}</button>
                 ))}
               </div>
             )}
@@ -1632,8 +1751,8 @@ function App({ session }) {
             <div style={{ flex: 1 }}>
               <div className="stack">
                 {chat.map((m, i) => (
-                  <div key={i} style={{ background: m.role === "user" ? t.cardHi : t.card, border: `1px solid ${t.line}`, borderRadius: 14, padding: "13px 15px", marginLeft: m.role === "user" ? 28 : 0, marginRight: m.role === "user" ? 0 : 28 }}>
-                    <div style={{ fontSize: 10, fontWeight: 700, color: t.dim, textTransform: "uppercase", letterSpacing: ".08em", marginBottom: 5 }}>{m.role === "user" ? "you" : "zofood"}</div>
+                  <div key={i} style={{ background: m.role === "user" ? t.cardHi : t.card, border: `1px solid ${t.line}`, borderRadius: 20, padding: "13px 15px", marginLeft: m.role === "user" ? 28 : 0, marginRight: m.role === "user" ? 0 : 28 }}>
+                    <div style={{ fontSize: 10, fontWeight: 700, color: t.dim, marginBottom: 5 }}>{m.role === "user" ? "you" : "zofood"}</div>
                     <div style={{ fontSize: 14.5, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{m.content}</div>
                   </div>
                 ))}
@@ -1645,7 +1764,7 @@ function App({ session }) {
             <div style={{ position: "sticky", bottom: "calc(var(--nav-h) + 8px)", background: t.bg, paddingTop: 12, display: "flex", gap: 8 }}>
               <input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()}
                 placeholder="ask anything…"
-                style={{ flex: 1, background: t.card, border: `1px solid ${t.line}`, borderRadius: 13, padding: "14px 15px", color: t.text }} />
+                style={{ flex: 1, background: t.card, border: `1px solid ${t.line}`, borderRadius: 18, padding: "14px 15px", color: t.text }} />
               <Btn kind="primary" size="lg" onClick={send} disabled={thinking} style={{ padding: "0 18px" }}>→</Btn>
             </div>
           </div>
@@ -1659,18 +1778,23 @@ function App({ session }) {
         {/* ---------- SETTINGS ---------- */}
         {tab === "settings" && (
           <>
-            <h2 style={{ fontSize: 21, fontWeight: 700, margin: "0 0 4px" }}>Goals</h2>
+            <h2 style={{ fontSize: 28, fontWeight: 600, letterSpacing: "-.025em", margin: "6px 0 6px" }}>Goals</h2>
             <p style={{ fontSize: 13.5, color: t.soft, margin: "0 0 18px", lineHeight: 1.5 }}>Change anything here and your targets update straight away. The next plan you haven't shopped for rebuilds around it.</p>
 
-            <div style={{ background: t.card, border: `1px solid ${t.line}`, borderRadius: 16, padding: "16px 18px", marginBottom: 22 }}>
-              <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-                <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 34, fontWeight: 700 }}>{targets.targetKcal}</span>
-                <span style={{ fontSize: 14, color: t.soft }}>kcal a day</span>
-                <span style={{ marginLeft: "auto", fontSize: 11.5, color: pins.kcal || pins.protein ? t.amber : t.dim }}>{pins.kcal || pins.protein ? "some numbers pinned by you" : "worked out for you"}</span>
+            <section className="tile ink" style={{ padding: 20, marginBottom: 22 }}>
+              <div style={{ fontSize: 13, color: t.inkText }}>{pins.kcal || pins.protein ? "Some numbers pinned by you" : "Worked out for you"}</div>
+              <div style={{ fontSize: 44, fontWeight: 600, letterSpacing: "-.03em", margin: "4px 0 14px" }}>{targets.targetKcal}<span style={{ fontSize: 16, fontWeight: 400, color: t.inkText }}> kcal a day</span></div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 8 }}>
+                {[["Protein", targets.protein], ["Carbs", targets.carbs], ["Fat", targets.fat]].map(([n, v]) => (
+                  <div key={n} style={{ background: "rgba(255,255,255,.1)", borderRadius: 16, padding: 12 }}>
+                    <div style={{ fontSize: 13, color: t.inkText }}>{n}</div>
+                    <b style={{ fontSize: 20, fontWeight: 600 }}>{v} g</b>
+                  </div>
+                ))}
               </div>
-              <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 13, color: t.soft, marginTop: 6 }}>{targets.protein}g protein · {targets.carbs}g carbs · {targets.fat}g fat</div>
-            </div>
+            </section>
 
+            {AI_ON && <Btn kind="solid" size="md" style={{ width: "100%", marginBottom: 20 }} onClick={() => setTab("ai")}>Open the assistant</Btn>}
             <Section title="You">
               <Field label="Weight (kg)" type="number" value={profile.weight_kg} onSave={(v) => saveField("weight_kg", +v)} />
               <Field label="Training days per week" type="number" value={profile.training_days} onSave={(v) => saveField("training_days", +v)} />
@@ -1680,7 +1804,7 @@ function App({ session }) {
               <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
                 {GOALS.map(([id, label]) => (
                   <button key={id} onClick={() => profile.goal !== id && saveField("goal", id)}
-                    style={{ padding: "10px 14px", borderRadius: 100, border: `1px solid ${profile.goal === id ? t.peri : t.line}`, background: profile.goal === id ? "rgba(124,156,255,.15)" : "transparent", color: profile.goal === id ? t.peri : t.soft, fontSize: 14, fontWeight: 600 }}>{label}</button>
+                    className="press" style={{ padding: "0 18px", minHeight: 44, borderRadius: 100, border: "none", boxShadow: profile.goal === id ? "none" : t.shadow, background: profile.goal === id ? t.ink : t.card, color: profile.goal === id ? "#fff" : t.soft, fontSize: 15, fontWeight: 600 }}>{label}</button>
                 ))}
               </div>
             </Section>
@@ -1696,25 +1820,6 @@ function App({ session }) {
               <Field label="Max cook time (min)" type="number" value={profile.max_cook_minutes} onSave={(v) => saveField("max_cook_minutes", +v)} />
             </Section>
 
-            <Section title="Eating out" note={`Meals left off the plan each week, so nothing is bought for them. ${21 - eatOut.length} of 21 meals planned.`}>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, alignItems: "center" }}>
-                {DAY_ORDER_NAMES.map((d) => (
-                  <React.Fragment key={d}>
-                    <div style={{ fontSize: 13.5, color: t.soft }}>{d}</div>
-                    {["Lunch", "Dinner"].map((slot) => {
-                      const key = `${d} ${slot}`, on = eatOut.includes(key);
-                      return (
-                        <button key={slot} onClick={() => toggleEatOut(key)}
-                          style={{ padding: "8px 0", borderRadius: 10, border: `1px solid ${on ? t.amber : t.line}`, background: on ? "rgba(245,169,98,.15)" : "transparent", color: on ? t.amber : t.dim, fontSize: 13, fontWeight: 600 }}>
-                          {on ? `Out · ${slot.toLowerCase()}` : slot.toLowerCase()}
-                        </button>
-                      );
-                    })}
-                  </React.Fragment>
-                ))}
-              </div>
-            </Section>
-
             {AI_ON && <>
             <Section title="What you're going for" note="Describe it however you like — the AI reads this when planning.">
               <TextBox value={profile.goal_notes || ""} placeholder="e.g. lean and athletic, V-taper, want to lose the last bit of belly and face fat while keeping my lifts going"
@@ -1728,11 +1833,11 @@ function App({ session }) {
                     three tabs he uses constantly. The arrows browse; Undo rewinds to
                     wherever they're parked. */}
                 {undoStack.length > 0 && (
-              <div style={{ background: t.card, border: `1px solid ${t.line}`, borderRadius: 14, padding: "10px 12px 12px", marginBottom: 14 }}>
+              <div style={{ background: t.card, boxShadow: t.shadow, borderRadius: 20, padding: "10px 12px 12px", marginBottom: 14 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                  <span style={{ fontSize: 10.5, fontWeight: 700, color: t.soft, textTransform: "uppercase", letterSpacing: ".1em" }}>Changes</span>
+                  <span style={{ fontSize: 10.5, fontWeight: 700, color: t.soft }}>Changes</span>
                   {undoStack.length > 1 && (
-                    <span style={{ fontSize: 11.5, color: t.dim, fontFamily: "'JetBrains Mono',monospace" }}>{undoIdx + 1} of {undoStack.length}</span>
+                    <span style={{ fontSize: 11.5, color: t.dim, fontVariantNumeric: "tabular-nums" }}>{undoIdx + 1} of {undoStack.length}</span>
                   )}
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -1757,7 +1862,7 @@ function App({ session }) {
             <Section title="Won't eat" note="Never planned. Add anything you don't want to see.">
               <div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginBottom: (profile.dislikes || []).length ? 10 : 0 }}>
                 {(profile.dislikes || []).map((d) => (
-                  <span key={d} style={{ background: t.card, border: `1px solid ${t.line}`, borderRadius: 100, padding: "8px 8px 8px 14px", fontSize: 13.5, display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <span key={d} style={{ background: t.card, boxShadow: t.shadow, borderRadius: 100, padding: "8px 8px 8px 14px", fontSize: 13.5, display: "inline-flex", alignItems: "center", gap: 6 }}>
                     {d}
                     <button onClick={async () => { const p = await store.removeDislike(d); setProfile(p); flash(`${d} allowed again`); }}
                       style={{ background: "none", border: "none", color: t.dim, fontSize: 17, padding: "0 4px", lineHeight: 1 }}>×</button>
@@ -1770,9 +1875,9 @@ function App({ session }) {
             {(AI_ON || rules.length > 0) && <Section title="Other rules" note="Standing rules and cravings the planner is following. Remove any here.">
               {rules.length === 0 && <Empty>Nothing yet.</Empty>}
               {rules.map((r) => (
-                <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 10, background: t.card, border: `1px solid ${t.line}`, borderRadius: 14, padding: "13px 14px" }}>
+                <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 10, background: t.card, boxShadow: t.shadow, borderRadius: 20, padding: "13px 14px" }}>
                   <span style={{ flex: 1, fontSize: 15 }}>{r.text}</span>
-                  <span style={{ fontSize: 10.5, fontWeight: 700, color: r.kind === "craving" ? t.amber : t.teal, textTransform: "uppercase", letterSpacing: ".05em" }}>
+                  <span style={{ fontSize: 10.5, fontWeight: 700, color: r.kind === "craving" ? t.amber : t.teal }}>
                     {r.kind === "craving" ? "this week" : "always"}
                   </span>
                   <button onClick={async () => { await store.removeRule(r.id); await loadRules(); flash("Removed"); }}
@@ -1802,16 +1907,17 @@ function App({ session }) {
             )}
           </>
         )}
-      </div>
+      </div></main>
 
       {/* bottom tab bar */}
-      <nav style={{ position: "fixed", bottom: 0, left: 0, right: 0, background: t.panel, borderTop: `1px solid ${t.line}`, display: "flex", paddingBottom: "env(safe-area-inset-bottom)", zIndex: 150 }}>
-        {TABS.map((x) => (
-          <button key={x.id} onClick={() => setTab(x.id)}
-            style={{ flex: 1, height: 50, background: "none", border: "none", padding: "7px 0 5px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, color: tab === x.id ? t.peri : t.dim }}>
-            <span style={{ fontSize: 18, lineHeight: 1 }}>{x.icon}</span>
-            <span style={{ fontSize: 10.5, fontWeight: 600 }}>{x.label}</span>
+      <nav className="bar" aria-label="Main">
+        {[...TABS_L, null, ...TABS_R].map((x, i) => x ? (
+          <button key={x.id} className="tab" onClick={() => setTab(x.id)}
+            aria-current={(tab === x.id || (x.id === "groceries" && tab === "pantry")) ? "page" : undefined}>
+            <Icon name={x.icon} size={24} /><span>{x.label}</span>
           </button>
+        ) : (
+          <button key="log" className="logbtn" aria-label="Log something" onClick={() => setLogSheet(true)}><Icon name="plus" size={30} /></button>
         ))}
       </nav>
     </div>
@@ -1829,14 +1935,6 @@ function App({ session }) {
     setProfile((p) => ({ ...p, hob_overrides: next }));
     await store.savePref("hob_overrides", next);
     flash(level === null ? `${HOB[k].label}: back to ${HOB[k].level}/9` : `${HOB[k].label}: ${level}/9 from now on`);
-  }
-
-  async function toggleEatOut(key) {
-    const next = eatOut.includes(key) ? eatOut.filter((k) => k !== key) : [...eatOut, key];
-    // Into the profile state too, so the draft week rebuilds around it.
-    setProfile((p) => ({ ...p, eat_out: next }));
-    await store.savePref("eat_out", next);
-    flash(eatOut.includes(key) ? `${key} back on the plan` : `${key} left open for eating out`);
   }
 
   async function saveField(field, value) {
@@ -1873,10 +1971,10 @@ function App({ session }) {
 /* ---------------- small components ---------------- */
 function Modal({ title, body, children, onClose }) {
   return (
-    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.75)", zIndex: 250, display: "flex", alignItems: "flex-end", justifyContent: "center", padding: "calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px)" }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ background: t.panel, border: `1px solid ${t.line}`, borderRadius: 20, padding: 24, width: "100%", maxWidth: 440, marginBottom: 8 }}>
-        <h3 style={{ margin: "0 0 8px", fontSize: 19, fontWeight: 700 }}>{title}</h3>
-        {body && <p style={{ fontSize: 14.5, color: t.soft, margin: "0 0 20px", lineHeight: 1.55 }}>{body}</p>}
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(23,26,74,.45)", zIndex: 250, display: "flex", alignItems: "flex-end", justifyContent: "center", padding: "0 10px max(calc(env(safe-area-inset-bottom) - 4px), 10px)" }}>
+      <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} style={{ background: t.panel, borderRadius: 32, padding: "22px 22px 22px", width: "100%", maxWidth: 440, maxHeight: "88%", overflowY: "auto", boxShadow: "0 24px 60px rgba(23,26,74,.3)" }}>
+        <h3 style={{ margin: "0 0 8px", fontSize: 21, fontWeight: 600, letterSpacing: "-.015em" }}>{title}</h3>
+        {body && <p style={{ fontSize: 15, color: t.soft, margin: "0 0 18px", lineHeight: 1.5 }}>{body}</p>}
         <div style={{ display: "flex", gap: 8 }}>{children}</div>
       </div>
     </div>
@@ -1886,7 +1984,7 @@ function Modal({ title, body, children, onClose }) {
 function ManualSheet({ date, onClose, onSave }) {
   const [f, setF] = useState({ name: "", kcal: "", protein: "", carbs: "", fat: "" });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  const box = { width: "100%", padding: "11px 12px", borderRadius: 10, background: t.card, border: `1px solid ${t.line}`, color: t.text, marginTop: 3, fontFamily: "'JetBrains Mono',monospace" };
+  const box = { width: "100%", padding: "11px 12px", borderRadius: 10, background: t.card, border: `1px solid ${t.line}`, color: t.text, marginTop: 3, fontVariantNumeric: "tabular-nums" };
   return (
     <Modal title="Log something else" body="Type the numbers you know. No estimating." onClose={onClose}>
       <div style={{ width: "100%" }}>
@@ -1909,8 +2007,8 @@ function ManualSheet({ date, onClose, onSave }) {
 
 const Section = ({ title, note, children }) => (
   <div style={{ marginBottom: 26 }}>
-    <div style={{ fontSize: 11, fontWeight: 700, color: t.soft, textTransform: "uppercase", letterSpacing: ".1em", marginBottom: 4 }}>{title}</div>
-    {note && <div style={{ fontSize: 12.5, color: t.dim, marginBottom: 10 }}>{note}</div>}
+    <div style={{ fontSize: 17, fontWeight: 600, color: t.text, marginBottom: 4 }}>{title}</div>
+    {note && <div style={{ fontSize: 13.5, color: t.soft, marginBottom: 10, lineHeight: 1.45 }}>{note}</div>}
     <div className="stack">{children}</div>
   </div>
 );
@@ -1918,7 +2016,7 @@ const Section = ({ title, note, children }) => (
 const Empty = ({ children }) => <div style={{ fontSize: 14, color: t.dim, lineHeight: 1.5, padding: "4px 0" }}>{children}</div>;
 
 const RuleRow = ({ text, onRemove }) => (
-  <div style={{ display: "flex", alignItems: "center", gap: 10, background: t.card, border: `1px solid ${t.line}`, borderRadius: 14, padding: "13px 14px" }}>
+  <div style={{ display: "flex", alignItems: "center", gap: 10, background: t.card, boxShadow: t.shadow, borderRadius: 20, padding: "13px 14px" }}>
     <span style={{ flex: 1, fontSize: 15 }}>{text}</span>
     <button onClick={onRemove} style={{ background: "none", border: "none", color: t.dim, fontSize: 20 }}>×</button>
   </div>
@@ -1929,7 +2027,7 @@ function Field({ label, value, type = "text", options, onSave }) {
   useEffect(() => setV(value ?? ""), [value]);
   const commit = () => { if (String(v) !== String(value)) onSave(v); };
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 12, background: t.card, border: `1px solid ${t.line}`, borderRadius: 14, padding: "12px 14px" }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 12, background: t.card, boxShadow: t.shadow, borderRadius: 20, padding: "12px 14px" }}>
       <label style={{ flex: 1, fontSize: 14.5 }}>{label}</label>
       {type === "select" ? (
         <select value={v} onChange={(e) => { setV(e.target.value); onSave(e.target.value); }}
@@ -1940,7 +2038,7 @@ function Field({ label, value, type = "text", options, onSave }) {
         <input type={type} value={v}
           onChange={(e) => { setV(e.target.value); if (type === "date") onSave(e.target.value); }}
           onBlur={commit} onKeyDown={(e) => e.key === "Enter" && e.target.blur()}
-          style={{ width: type === "date" ? 160 : 88, background: t.cardHi, color: t.text, border: `1px solid ${t.line}`, borderRadius: 10, padding: "9px 11px", textAlign: "right", fontFamily: "'JetBrains Mono',monospace" }} />
+          style={{ width: type === "date" ? 160 : 88, background: t.cardHi, color: t.text, border: `1px solid ${t.line}`, borderRadius: 10, padding: "9px 11px", textAlign: "right", fontVariantNumeric: "tabular-nums" }} />
       )}
     </div>
   );
@@ -1953,7 +2051,7 @@ function TextBox({ value, placeholder, onSave }) {
   return (
     <div>
       <textarea value={v} onChange={(e) => { setV(e.target.value); setDirty(true); }} placeholder={placeholder} rows={3}
-        style={{ width: "100%", background: t.card, border: `1px solid ${t.line}`, borderRadius: 14, padding: "13px 14px", color: t.text, resize: "vertical", lineHeight: 1.5 }} />
+        style={{ width: "100%", background: t.card, border: `1px solid ${t.line}`, borderRadius: 20, padding: "13px 14px", color: t.text, resize: "vertical", lineHeight: 1.5 }} />
       {dirty && <Btn kind="primary" size="sm" style={{ marginTop: 8 }} onClick={() => { onSave(v); setDirty(false); }}>Save</Btn>}
     </div>
   );
@@ -1965,7 +2063,7 @@ function QuickAdd({ placeholder, onAdd }) {
   return (
     <div style={{ display: "flex", gap: 8 }}>
       <input value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} placeholder={placeholder}
-        style={{ flex: 1, background: t.card, border: `1px solid ${t.line}`, borderRadius: 13, padding: "13px 15px", color: t.text }} />
+        style={{ flex: 1, background: t.card, border: `1px solid ${t.line}`, borderRadius: 18, padding: "13px 15px", color: t.text }} />
       <Btn kind="solid" size="md" onClick={go}>Add</Btn>
     </div>
   );
@@ -1977,9 +2075,9 @@ function AddItem({ onAdd }) {
   return (
     <div style={{ display: "flex", gap: 8 }}>
       <input value={n} onChange={(e) => setN(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} placeholder="add your own item…"
-        style={{ flex: 1, background: t.card, border: `1px solid ${t.line}`, borderRadius: 13, padding: "13px 15px", color: t.text }} />
+        style={{ flex: 1, background: t.card, border: `1px solid ${t.line}`, borderRadius: 18, padding: "13px 15px", color: t.text }} />
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="qty"
-        style={{ width: 76, background: t.card, border: `1px solid ${t.line}`, borderRadius: 13, padding: "13px 12px", color: t.text }} />
+        style={{ width: 76, background: t.card, border: `1px solid ${t.line}`, borderRadius: 18, padding: "13px 12px", color: t.text }} />
       <Btn kind="solid" size="md" onClick={go}>Add</Btn>
     </div>
   );
@@ -2016,7 +2114,7 @@ function SignIn() {
 
   const field = { width: "100%", padding: "13px 14px", borderRadius: 12, background: t.card, border: `1px solid ${t.line}`, color: t.text, marginBottom: 10 };
   return (
-    <div style={{ background: t.bg, minHeight: "100dvh", color: t.text, fontFamily: "Inter,system-ui,-apple-system,sans-serif", display: "flex", alignItems: "center", justifyContent: "center", padding: "calc(env(safe-area-inset-top) + 24px) 18px calc(env(safe-area-inset-bottom) + 24px)" }}>
+    <div style={{ background: t.bg, minHeight: "100dvh", color: t.text, fontFamily: FONT, display: "flex", alignItems: "center", justifyContent: "center", padding: "calc(env(safe-area-inset-top) + 24px) 18px calc(env(safe-area-inset-bottom) + 24px)" }}>
       <form onSubmit={go} style={{ width: "100%", maxWidth: 340 }}>
         <h1 style={{ fontSize: 25, fontWeight: 700, letterSpacing: "-.03em", margin: "0 0 4px" }}>zofood</h1>
         <p style={{ fontSize: 13.5, color: t.soft, margin: "0 0 22px", lineHeight: 1.5 }}>
@@ -2085,7 +2183,7 @@ export default function Root() {
   }
   if (session === "retry") {
     return (
-      <div style={{ background: t.bg, minHeight: "100dvh", color: t.soft, fontFamily: "Inter,system-ui,-apple-system,sans-serif", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center", fontSize: 14, lineHeight: 1.5 }}>
+      <div style={{ background: t.bg, minHeight: "100dvh", color: t.soft, fontFamily: FONT, display: "flex", alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center", fontSize: 14, lineHeight: 1.5 }}>
         <div>Can't reach the database right now.<br />You're still signed in. Retrying…</div>
       </div>
     );
