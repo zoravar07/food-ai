@@ -46,6 +46,8 @@ src/lib/foodDatabase.js        ingredients, macros, `products` (his real Ocado
 src/lib/mealPlanner.js         meal templates + week generation
 src/lib/groceryListGenerator.js  derives the shop from the plan
 src/lib/recipes.js             method + technique notes per template
+src/lib/homeStock.js           freezer stock of home-cooked packets: counts, pace, rules
+src/components/HomeStock.jsx   the Home tab
 src/lib/engine/               v2 pattern meal engine (flavours, methods, parts). Not wired
                                into the planner yet. `npm run meals` shows what it makes
 src/lib/store.js               every Supabase read/write, with in-memory fallback
@@ -131,7 +133,7 @@ for (let i = 0; i < 100; i++) {
 }
 ```
 
-Today `npm run check` runs that matrix (default £68): `CAP=72`, `ANCHOR=2026-09-22`,
+Today `npm run check` also runs `scripts/home-check.mjs` and `scripts/home-store-check.mjs`. It runs that matrix (default £68): `CAP=72`, `ANCHOR=2026-09-22`,
 `DISLIKES=corn,avocado` and `PRICES=regular` (shelf prices, offers ended) are
 the variants. 100+ iterations is the bar. Randomised generation hides bugs at low sample sizes —
 several issues here only appeared 3 times in 40 runs.
@@ -192,6 +194,21 @@ the top-up runs after every trim so swapped days get it too.
 Nutrition at £68: ~31g fibre, ~3,080mg potassium, ~5 portions of fruit and
 veg a day. Saturated fat ~33g, above the ~30g guideline, mostly from the 10%
 yoghurt he's chosen to keep.
+
+## Home meals
+
+From 11 Jan to 31 Mar 2027 he eats packets of home-cooked food from the freezer.
+A variety's count is the SUM of its ledger rows (`home_stock_log`), never a
+stored number. Kinds: main, daal, carb (parathas). Parathas are stock but never
+a meal and never count toward the home-meal rate. Tables come from
+`docs/v2/home_meals.sql`, which he pastes into Supabase. The Home tab shows a
+setup card until that has been run. Not planned yet: the planner doesn't use
+the stock until the planner step of the v2 build.
+
+## AI chat
+
+Parked behind `VITE_AI_ENABLED=true`, off by default. The tab, the "Replace"
+button and the ate-out estimate all disappear with it off. Nothing was deleted.
 
 ## v2 roadmap
 

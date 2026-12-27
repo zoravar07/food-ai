@@ -85,7 +85,7 @@ export async function signOut() {
   } catch {}
 }
 
-const OWNED = ["profile", "weeks", "meal_logs", "pantry", "grocery_shops", "custom_items", "rules", "have_enough"];
+const OWNED = ["profile", "weeks", "meal_logs", "pantry", "grocery_shops", "custom_items", "rules", "have_enough"];   // home_* tables are new: they never have orphan rows
 
 /** Rows written before there were accounts have a null user_id. The transitional
  *  policy lets the signed-in user see and claim them; this runs once on first
@@ -101,11 +101,12 @@ export async function adoptOrphanRows(userId) {
 }
 
 // In-memory fallback so the UI works before Supabase is wired up
-const memory = { weeks: [], logs: [], shops: [], pantry: [], custom: [], supplements: [], staples: [], haveEnough: [], rules: [], profile: null };
+const memory = { homeVarieties: [], homeLog: [], weeks: [], logs: [], shops: [], pantry: [], custom: [], supplements: [], staples: [], haveEnough: [], rules: [], profile: null };
 
 // Weeks start on the day of the last shop; weeks.js owns that definition and
 // App resolves the anchor. Nothing in the store needs to know it.
 import { iso } from "./weeks.js";
+import { newVariety, checkAdjust, countsOf, eatenEntries, alreadyEaten } from "./homeStock.js";
 
 // ---------- Profile (editable settings) ----------
 export const DEFAULT_PROFILE = {
@@ -687,4 +688,95 @@ export async function settlePantry({ plan, anchorDate, daysSince, logs, allIngre
     }
   }
   return result;
+}
+
+
+// ---------- Home meals (freezer stock) ----------
+// The count is the sum of the ledger; see homeStock.js.
+export async function getHomeVarieties() {
+  if (!supabase) return memory.homeVarieties.filter((v) => !v.archived);
+  const { data, error } = await supabase.from("home_varieties").select("*").eq("archived", false).order("sort").order("created_at");
+  if (error) throw error;
+  return data || [];
+}
+
+export async function getHomeLog(limit = 500) {
+  if (!supabase) return [...memory.homeLog].sort((a, b) => (b.created_at || "").localeCompare(a.created_at || "")).slice(0, limit);
+  const { data, error } = await supabase.from("home_stock_log").select("*").order("created_at", { ascending: false }).limit(limit);
+  if (error) throw error;
+  return data || [];
+}
+
+/** New variety, optionally with a starting count. */
+export async function addHomeVariety({ name, kind = "main", count = 0, date }) {
+  if (!String(name || "").trim()) throw new Error("Give it a name.");
+  const row = newVariety({ name, kind });
+  let v;
+  if (!supabase) {
+    v = { ...row, id: crypto.randomUUID(), created_at: new Date().toISOString() };
+    memory.homeVarieties.push(v);
+  } else {
+    const { data, error } = await supabase.from("home_varieties").insert({ ...row, sort: Date.now() % 1e9 }).select().single();
+    if (error) throw error;
+    v = data;
+  }
+  if (count > 0) await adjustHomeStock({ variety: v, delta: Math.round(count), reason: "start", date });
+  return v;
+}
+
+export async function updateHomeVariety(id, fields) {
+  const allowed = ["name", "kind", "kcal", "protein", "carbs", "fat", "verified"];
+  const patch = Object.fromEntries(Object.entries(fields).filter(([k]) => allowed.includes(k)));
+  if (!supabase) {
+    memory.homeVarieties = memory.homeVarieties.map((v) => (v.id === id ? { ...v, ...patch } : v));
+    return;
+  }
+  const { error } = await supabase.from("home_varieties").update(patch).eq("id", id);
+  if (error) throw error;
+}
+
+/** "Delete": hidden from the screen, history kept. */
+export async function archiveHomeVariety(id) {
+  if (!supabase) { memory.homeVarieties = memory.homeVarieties.map((v) => (v.id === id ? { ...v, archived: true } : v)); return; }
+  const { error } = await supabase.from("home_varieties").update({ archived: true }).eq("id", id);
+  if (error) throw error;
+}
+
+/** One ledger row. Refuses to take a variety below zero. */
+export async function adjustHomeStock({ variety, delta, reason, note = null, date = iso(new Date()), slot = null }) {
+  const ledger = await getHomeLog(5000);
+  checkAdjust(countsOf(ledger), variety.id, delta);
+  const row = { variety_id: variety.id, variety_name: variety.name, delta, reason, log_date: date, slot, note };
+  if (!supabase) {
+    const r = { ...row, id: crypto.randomUUID(), created_at: new Date().toISOString() };
+    memory.homeLog.push(r);
+    return r;
+  }
+  const { data, error } = await supabase.from("home_stock_log").insert(row).select().single();
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteHomeLogEntry(id) {
+  if (!supabase) { memory.homeLog = memory.homeLog.filter((e) => e.id !== id); return; }
+  const { error } = await supabase.from("home_stock_log").delete().eq("id", id);
+  if (error) throw error;
+}
+
+/** A planned home meal logged as eaten. Same date and slot twice does nothing. */
+export async function recordHomeMeal({ date, slot, packets }) {
+  const ledger = await getHomeLog(5000);
+  if (alreadyEaten(ledger, date, slot)) return [];
+  const rows = eatenEntries({ date, slot, packets });
+  const out = [];
+  for (const r of rows) out.push(await adjustHomeStock({ variety: { id: r.variety_id, name: r.variety_name }, delta: r.delta, reason: "eaten", date, slot }));
+  return out;
+}
+
+/** Logging a home meal as eaten, undone: puts its packets back. */
+export async function unrecordHomeMeal({ date, slot }) {
+  const ledger = await getHomeLog(5000);
+  const mine = ledger.filter((e) => e.reason === "eaten" && e.log_date === date && e.slot === slot);
+  for (const e of mine) await deleteHomeLogEntry(e.id);
+  return mine.length;
 }

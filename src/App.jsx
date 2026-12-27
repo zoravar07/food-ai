@@ -3,7 +3,9 @@ import { calculateTargets, analyseDay } from "./lib/macroEngine.js";
 import { generateWeek, templates, interpretRules, excludeDisliked, trimToBudget, weekCost, rebalanceAfterSwap, setMealOnDay, appliedRules, fitsDay, parseOut } from "./lib/mealPlanner.js";
 import { buildGroceryList } from "./lib/groceryListGenerator.js";
 import { allIngredients, kitchenAmount, macrosFor, products } from "./lib/foodDatabase.js";
-import { catalogue } from "./lib/catalogue.js";import { recipes, HOB } from "./lib/recipes.js";
+import { catalogue } from "./lib/catalogue.js";
+import { recipes, HOB } from "./lib/recipes.js";
+import HomeStock from "./components/HomeStock.jsx";
 import { askAssistant } from "./lib/assistant.js";
 import * as store from "./lib/store.js";
 import { DAY_NAMES, DAY_NAMES_LONG, iso, weekStartFor, dateForDay, weekLabel,
@@ -16,11 +18,15 @@ const t = {
   teal: "#4DD4B8", amber: "#F5A962", peri: "#7C9CFF", coral: "#FF7A7A", violet: "#B98CFF",
 };
 const AISLE = { produce: "Fruit & veg", meat: "Meat & fish", chilled: "Chilled", bakery: "Bakery", frozen: "Frozen", cupboard: "Cupboard" };
+// The AI chat is parked behind a flag, off by default. To bring it back, set
+// VITE_AI_ENABLED=true (Vercel env or .env) and redeploy. Nothing is deleted.
+const AI_ON = import.meta.env.VITE_AI_ENABLED === "true";
 const TABS = [
   { id: "groceries", label: "Shop", icon: "🛒" },
   { id: "pantry", label: "Pantry", icon: "🥫" },
   { id: "plan", label: "Plan", icon: "📅" },
-  { id: "ai", label: "AI", icon: "✦" },
+  { id: "home", label: "Home", icon: "🍛" },
+  ...(AI_ON ? [{ id: "ai", label: "AI", icon: "✦" }] : []),
   { id: "settings", label: "You", icon: "⚙" },
 ];
 
@@ -188,7 +194,7 @@ function MealCard({ meal, log, onOpen, onMark, onReplace, readOnly, missing = []
         {!readOnly && (
           <div style={{ display: "flex", gap: 6, marginTop: 11 }}>
             <Btn size="sm" kind="solid" style={{ flex: 1, padding: "8px 6px", color: t.amber }} onClick={() => onMark(meal, "ate_out")}>{logged ? "Edit" : "Log what I had"}</Btn>
-            <Btn size="sm" kind="solid" style={{ flex: 1, padding: "8px 6px", color: t.violet }} onClick={() => onReplace(meal)}>Cook instead</Btn>
+            {onReplace && <Btn size="sm" kind="solid" style={{ flex: 1, padding: "8px 6px", color: t.violet }} onClick={() => onReplace(meal)}>Cook instead</Btn>}
           </div>
         )}
       </div>
@@ -231,7 +237,7 @@ function MealCard({ meal, log, onOpen, onMark, onReplace, readOnly, missing = []
         {!readOnly && (
           <div style={{ display: "flex", gap: 6, marginTop: 11 }}>
             {!out && <Btn size="sm" kind="solid" style={{ flex: 1, padding: "8px 6px" }} onClick={() => onOpen(meal)}>Recipe</Btn>}
-            {!out && <Btn size="sm" kind="solid" style={{ flex: 1, padding: "8px 6px", color: t.violet }} onClick={() => onReplace(meal)}>Replace</Btn>}
+            {!out && onReplace && <Btn size="sm" kind="solid" style={{ flex: 1, padding: "8px 6px", color: t.violet }} onClick={() => onReplace(meal)}>Replace</Btn>}
             {/* Was a fixed-width vertical strip down the side of every card,
                 stealing ~44px from the content and squeezing itself. */}
             <Btn size="sm" kind="solid" style={{ flex: 1, padding: "8px 6px", color: out ? t.amber : t.soft, background: out ? "rgba(245,169,98,.15)" : t.cardHi }}
@@ -725,7 +731,7 @@ function App({ session }) {
     setLogs((p) => ({ ...p, [`${date}|${meal.slot}`]: { log_date: date, slot: meal.slot, status: "ate_out", meal_name: name, note, ...mac } }));
     try { await store.logMeal({ date, slot: meal.slot, status: "ate_out", mealName: name, note, ...mac }); } catch {}
 
-    if (text) {
+    if (text && AI_ON) {
       // Pin where the estimate must land. Without this the model's own choice of
       // day decides, and a mismatch writes the macros to a second row while the
       // placeholder sits on the day he actually tapped.
@@ -1082,7 +1088,7 @@ function App({ session }) {
           title={hasEstimate(ateOut.existing) ? "Change what you ate?" : "What did you eat?"}
           body={hasEstimate(ateOut.existing)
             ? `Currently logged as ${Math.round(ateOut.existing.kcal)} kcal, ${Math.round(ateOut.existing.protein)}g protein. Edit the description to re-estimate it.`
-            : "Rough description is fine — I'll estimate the macros and add them to today's total."}>
+            : (AI_ON ? "Rough description is fine — I'll estimate the macros and add them to today's total." : "Add a note about what you had, if you like. It's kept on the day.")}>
           <div style={{ width: "100%" }}>
             <input autoFocus value={ateOutText} onChange={(e) => setAteOutText(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && confirmAteOut(ateOutText)}
@@ -1166,7 +1172,7 @@ function App({ session }) {
 
                 <div className="stack" style={{ marginBottom: 18 }}>
                   {day.meals.map((m, i) => (
-                    <MealCard key={i} meal={m} log={dayLog(m.slot)} onOpen={setOpenMeal} onMark={mark} onReplace={replaceMeal} readOnly={weekOffset !== 0} missing={missingFor(m, weekOffset, dayIdx)} />
+                    <MealCard key={i} meal={m} log={dayLog(m.slot)} onOpen={setOpenMeal} onMark={mark} onReplace={AI_ON ? replaceMeal : null} readOnly={weekOffset !== 0} missing={missingFor(m, weekOffset, dayIdx)} />
                   ))}
                 </div>
 
@@ -1481,6 +1487,11 @@ function App({ session }) {
               <Btn kind="primary" size="lg" onClick={send} disabled={thinking} style={{ padding: "0 18px" }}>→</Btn>
             </div>
           </div>
+        )}
+
+        {/* ---------- HOME MEALS ---------- */}
+        {tab === "home" && (
+          <HomeStock ui={{ t, Btn, Modal, Section, Empty }} flash={flash} today={iso(new Date())} profile={profile} />
         )}
 
         {/* ---------- SETTINGS ---------- */}
