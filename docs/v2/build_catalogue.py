@@ -196,8 +196,52 @@ add("cheddar_light", "light cheddar grated", "Cathedral City High Protein Half F
 add("guacamole", "guacamole", "Ocado Guacamole", "per_plan", (150,1.5,5,14), (7,2), ["mexican"], "£1.40 vs £2.50 Holy Moly.", [("guacamole","Holy Moly Guacamole Jalapeno","His usual — £1.10 more")])
 add("pepperoni", "sliced pepperoni", "Ocado Sliced Spicy Pepperoni", "per_plan", (450,22,1,40), (30,5), ["snack"], "Snack, not a meal ingredient. 130g for £2.35 vs Properoni 80g £2.70.", [("sliced pepperoni","Properoni Classic","His usual")])
 
+
+# ---- merge in what the Ocado product pages say (run parse_nutrition.py first) -------------
+# Macros, list price, offer, Ocado's guaranteed life and freezing come from the page itself.
+# Anything a page doesn't print (spices carry no nutrition table) keeps its estimate and is
+# marked macros_source = "estimate_unverified" so the app and the gate can see it.
+import os
+CHECKED = "2026-12-27"
+if os.path.exists("nutrition_scraped.json"):
+    SC = json.load(open("nutrition_scraped.json"))
+    for k, it in C.items():
+        s = SC.get(k)
+        if not s: continue
+        n = s.get("nutrition") or {}
+        est = it["macros_per_100"]
+        if n.get("kcal") is not None and None not in (n.get("protein"), n.get("carbs"), n.get("fat")):
+            new = {"kcal": round(n["kcal"]), "protein": n["protein"], "carbs": n["carbs"], "fat": n["fat"]}
+            for extra in ("fibre", "sat", "salt"):
+                if n.get(extra) is not None: new[extra] = n[extra]
+            if new != {x: est.get(x) for x in new}: it["macros_estimate"] = est
+            it["macros_per_100"] = new
+            it["macros_source"] = "ocado_label"
+            basis = n.get("basis", "")
+            if "cook" in basis.lower() and "uncooked" not in basis.lower(): it["macros_basis"] = "cooked (label gives no as-sold column)"
+            if "100" not in basis: it["macros_basis"] = "as sold, per-100 not stated on label"
+        elif k == "bananas" and n.get("kj"):
+            it["macros_estimate"] = est
+            it["macros_per_100"] = {"kcal": round(n["kj"] / 4.184), "protein": n["protein"], "carbs": n["carbs"], "fat": n["fat"], "fibre": n.get("fibre")}
+            it["macros_source"] = "ocado_label"; it["macros_basis"] = "kcal derived from kJ"
+        else:
+            it["macros_source"] = "estimate_unverified"
+        pk = it["pick"]
+        pk["price_checked_at"] = CHECKED
+        if s.get("price") is not None:
+            if abs(s["price"] - pk["price"]) > 0.005: pk["price_in_catalogue"] = pk["price"]
+            pk["price"] = s["price"]
+            pk["regular_price"] = s.get("was_price", s["price"])
+            if s.get("was_price"):
+                pk["offer_ends"] = s.get("offer_ends")
+        if s.get("smart_pass_price"): pk["smart_pass_price"] = s["smart_pass_price"]
+        if s.get("life_days") is not None: it["shelf_days"]["ocado_guaranteed"] = s["life_days"]
+        if s.get("opened_days") is not None: it["shelf_days"]["ocado_opened"] = s["opened_days"]
+        it["freezable"] = bool(s.get("freezable"))
+        it["ocado_url"] = s["url"]
+
 out = {"generated_from": "Ocado scan, " + json.load(open("zofood_ocado_scan.json"))["scanned_at"][:10],
-       "notes": "Macros and shelf lives are estimates — verify against each Ocado product page before relying on them.",
+       "notes": "Macros, prices and Ocado shelf life are read from each product page (macros_source: ocado_label). Items marked estimate_unverified have no nutrition table on Ocado. shelf_days.unopened/opened are the working figures; ocado_guaranteed/ocado_opened are what Ocado prints. price_checked_at is the scan date, and offer prices lapse on offer_ends.",
        "tiers": {"cupboard": "always kept, restock when empty",
                  "freezer": "frozen staple, restock when low",
                  "weekly": "perishable core, bought most weeks",

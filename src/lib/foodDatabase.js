@@ -3,6 +3,8 @@
 // storageDays = { fridge, freezer } — used to power the "what's in the larder" feature.
 // Corn intentionally excluded (disliked). No allergies on file.
 
+import { catalogue } from "./catalogue.js";
+
 export const proteins = [
   { id: "chicken_breast", name: "Chicken breast", kcal: 165, protein: 31, carbs: 0, fat: 3.6, potassium: 256, storageDays: { fridge: 2, freezer: 270 }, tags: ["versatile"] },
   { id: "chicken_thigh", name: "Chicken thigh", kcal: 209, protein: 26, carbs: 0, fat: 10.9, potassium: 229, storageDays: { fridge: 2, freezer: 270 }, tags: ["versatile", "juicy"] },
@@ -118,6 +120,33 @@ export const fats = [
 ];
 
 export const allIngredients = [...proteins, ...carbs, ...veg, ...fruit, ...dairy, ...pantry, ...fats, ...cookingSauces];
+
+// Macros read off the Ocado product pages (docs/v2/ingredient_catalogue.json,
+// macros_source "ocado_label") replace the generic table values. The map is
+// app id -> catalogue key. Left out on purpose:
+//   pasta         the app counts cooked weight, the label is dry weight.
+//   sweet_potato  the M&S frozen label says 42 kcal / 7g carbs per 100g, which
+//                 isn't sweet potato; check the pack before trusting it.
+const VERIFIED = {
+  chicken_breast: "chicken_breast", beef_mince_5: "beef_mince_5", eggs: "eggs", qp_burger: "beef_burgers",
+  pepperoni: "pepperoni", rice: "rice_pouch", oats: "oats", sourdough: "sourdough", naan: "naan",
+  burger_bun: "burger_buns", tortilla: "wraps", granola: "protein_granola", broccoli: "broccoli_frozen",
+  peas: "peas_frozen", spinach: "spinach_frozen", edamame: "edamame", chickpeas: "chickpeas",
+  kidney_beans: "kidney_beans", guacamole: "guacamole", berries: "berries_frozen", mango: "mango_frozen",
+  milk: "milk", coconut_water: "coconut_water", greek_yoghurt: "greek_yoghurt", peri_sauce: "peri_peri",
+  peanut_butter_g: "peanut_butter", peppers: "peppers_frozen",
+};
+for (const [id, key] of Object.entries(VERIFIED)) {
+  const ing = allIngredients.find((x) => x.id === id);
+  const m = catalogue.items[key]?.macros_per_100;
+  if (!ing || !m || catalogue.items[key].macros_source !== "ocado_label") continue;
+  Object.assign(ing, { kcal: m.kcal, protein: m.protein, carbs: m.carbs, fat: m.fat });
+  if (m.fibre != null) ing.fibre = m.fibre;
+  if (ing.unit === "each" && ing.gPerUnit) {
+    ing.kcalPerUnit = Math.round((m.kcal * ing.gPerUnit) / 100);
+    ing.proteinPerUnit = Math.round((m.protein * ing.gPerUnit) / 10) / 10;
+  }
+}
 
 
 
@@ -311,7 +340,7 @@ export const priceEach = { eggs: 0.28 };
 //   checked     false where the price or macros came from a web lookup rather
 //               than one of his receipts or a label — worth a look on Ocado.
 export const products = {
-  chicken_breast: { fixed: true, life: 2, freezable: true, packs: [{ name: "Ocado British Chicken Breast Fillets", size: 650, price: 4.90, label: "650g pack" }] },
+  chicken_breast: { fixed: true, life: 2, freezable: true, packs: [{ name: "Ocado British Chicken Breast Fillets", size: 650, price: 4.95, label: "650g pack" }] },
   beef_mince_5:   { fixed: true, life: 7, packs: [{ name: "Ocado Fresher For Longer Lean Beef Steak Mince 5%", size: 500, price: 5.05, label: "500g pack" }] },
   eggs:           { fixed: true, packs: [{ name: "Ocado Medium Free Range Eggs", size: 12, price: 2.95, label: "box of 12" }] },
   qp_burger:      { fixed: true, life: 5, freezable: true, packs: [{ name: "Ocado 4 Quarter Pounder Beef Burgers", size: 4, price: 4.15, label: "pack of 4" }] },
@@ -324,17 +353,17 @@ export const products = {
   // Frozen and tinned keep for weeks, so like a cupboard staple they're costed
   // by what's used rather than the whole bag.
   broccoli:       { fixed: true, staple: true, packs: [{ name: "Ocado Frozen Broccoli Florets", size: 1000, price: 1.30, label: "1kg bag" }] },
-  peas:           { fixed: true, staple: true, packs: [{ name: "Ocado Frozen Garden Peas", size: 910, price: 1.55, label: "910g bag" }] },
+  peas:           { fixed: true, staple: true, packs: [{ name: "Ocado Frozen Garden Peas", size: 910, price: 1.60, label: "910g bag" }] },
   spinach:        { fixed: true, staple: true, packs: [{ name: "Ocado Frozen Leaf Spinach", size: 900, price: 1.70, label: "900g bag" }] },
   edamame:        { fixed: true, staple: true, packs: [{ name: "Ocado Frozen Edamame Beans", size: 600, price: 2.80, label: "600g bag" }] },
   mango:          { fixed: true, staple: true, packs: [{ name: "Ocado Frozen Mango Chunks", size: 500, price: 3.10, label: "500g bag" }] },
   // An opened tin of beans keeps a couple of days in the fridge, so these
   // are bought per use.
-  chickpeas:      { fixed: true, opened: 2, packs: [{ name: "Ocado Chickpeas in Water", size: 240, price: 0.42, label: "400g tin" }] },
+  chickpeas:      { fixed: true, opened: 2, packs: [{ name: "Ocado Chickpeas in Water", size: 240, price: 0.45, label: "400g tin" }] },
   kidney_beans:   { fixed: true, opened: 2, packs: [{ name: "Ocado Red Kidney Beans in Water", size: 240, price: 0.39, label: "400g tin" }] },
   sweet_potato:   { fixed: true, life: 4, packs: [{ name: "Ocado Diced Sweet Potato", size: 350, price: 1.70, label: "350g pack" }] },
   berries:        { fixed: true, staple: true, packs: [{ name: "Ocado Frozen Strawberries", size: 350, price: 3.10, label: "350g bag" }] },
-  olive_oil_g:    { fixed: true, lastsWeeks: 3, packs: [{ name: "Filippo Berio Extra Virgin Olive Oil Spray", size: 200, price: 5.00, label: "200ml spray" }] },
+  olive_oil_g:    { fixed: true, lastsWeeks: 3, packs: [{ name: "Filippo Berio Extra Virgin Olive Oil Spray", size: 200, price: 2.50, regular: 5.00, offerEnds: "2026-12-29", label: "200ml spray" }] },
   peri_rub:       { fixed: true, lastsWeeks: 1.5, packs: [{ name: "Nando's Hot Seasoning Rub", size: 25, price: 1.00, label: "25g sachet" }] },
 
   milk: { default: 1, packs: [
@@ -345,11 +374,11 @@ export const products = {
   // price, so a week costs about £2 more when the offer ends.
   // Opened, a carton keeps about 3 days (the usual label; not checked).
   coconut_water: { default: 0, opened: 2, packs: [
-    { name: "Innocent Coconut Water 1L", size: 1000, price: 2.15, regular: 4.30, label: "1L carton" },
+    { name: "Innocent Coconut Water 1L", size: 1000, price: 2.50, regular: 4.30, offerEnds: "2026-12-29", label: "1L carton" },
     { name: "Vita Coco Coconut Water 1L", size: 1000, price: 4.00, label: "1L carton" },
   ] },
   greek_yoghurt: { default: 0, life: 7, packs: [
-    { name: "The Estate Dairy 10% Greek Style Natural Yoghurt", size: 1000, price: 3.85, regular: 4.50, label: "1kg tub" },
+    { name: "The Estate Dairy 10% Greek Style Natural Yoghurt", size: 1000, price: 4.50, label: "1kg tub" },
     { name: "Odysea Organic Greek Yoghurt 2%", size: 1000, price: 5.00, label: "1kg tub" },
   ] },
   burger_bun: { default: 0, life: 7, freezable: true, packs: [{ name: "Warburtons 4 Seeded Brioche Burger Buns", size: 4, price: 2.00, regular: 2.85, label: "pack of 4" }] },
@@ -359,7 +388,7 @@ export const products = {
   // Ocado guarantees 3 days; he finds a loaf lasts about 5. Not marked
   // freezable on purpose: he wants it eaten fresh, not a loaf spread over
   // ten days.
-  sourdough: { default: 0, life: 4, packs: [{ name: "Jason's The Great White Sourdough", size: 7, price: 2.20, label: "450g loaf" }] },
+  sourdough: { default: 0, life: 4, packs: [{ name: "Jason's The Great White Sourdough", size: 7, price: 1.90, regular: 2.20, offerEnds: "2026-12-29", label: "450g loaf" }] },
   naan: { default: 0, checked: false, life: 5, freezable: true, packs: [{ name: "Ocado 2 Plain Naans", size: 2, price: 1.45, label: "pack of 2" }] },
 
   // Sauces: he gets through one every week or two, so bottles are spread
@@ -369,19 +398,29 @@ export const products = {
   tikka_sauce:    { default: 0, opened: 3, packs: [{ name: "Patak's Tikka Masala Curry Sauce", size: 450, price: 2.65, label: "450g jar" }] },
   pasta_sauce:    { default: 0, opened: 3, packs: [{ name: "Dolmio Bolognese Smooth Tomato Sauce", size: 450, price: 2.60, label: "450g jar" }] },
   teriyaki_sauce: { default: 0, lastsWeeks: 1.5, packs: [{ name: "Kikkoman Toasted Sesame Teriyaki Sauce", size: 250, price: 3.65, label: "250ml bottle" }] },
-  peri_sauce:     { default: 0, lastsWeeks: 1.5, packs: [{ name: "Nando's Peri-Peri Sauce Medium", size: 500, price: 4.50, label: "500g bottle" }] },
+  peri_sauce:     { default: 0, lastsWeeks: 1.5, packs: [{ name: "Nando's Peri-Peri Sauce Medium", size: 500, price: 3.50, regular: 4.50, offerEnds: "2026-12-29", label: "500g bottle" }] },
 };
 
 /** Plan at shelf prices instead of current offers. Used by the validation
  *  sweep to show the cap still holds when an offer ends. */
 export const pricing = { regular: false };
 
+/** Date prices are judged against. Overridable so the sweep can test both sides of an offer. */
+export const pricingClock = { today: () => new Date().toISOString().slice(0, 10) };
+
+/** Offer prices lapse on their own: after `offerEnds` the shelf price applies. */
+function livePrice(pk) {
+  if (pricing.regular) return pk.regular ?? pk.price;
+  if (pk.offerEnds && pk.regular != null && pricingClock.today() > pk.offerEnds) return pk.regular;
+  return pk.price;
+}
+
 /** The product for an ingredient. Anything he has never bought is built from
  *  the old estimate tables, so the whole app prices through one path. */
 export function productFor(id) {
   if (products[id]) {
     const p = { default: 0, ...products[id] };
-    return pricing.regular ? { ...p, packs: p.packs.map((pk) => ({ ...pk, price: pk.regular ?? pk.price })) } : p;
+    return { ...p, packs: p.packs.map((pk) => ({ ...pk, price: livePrice(pk) })) };
   }
   const ing = allIngredients.find((x) => x.id === id);
   if (!ing || id === "whey") return null;
