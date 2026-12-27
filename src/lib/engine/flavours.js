@@ -39,7 +39,7 @@ export const FLAVOURS = {
       stirfry:  X(["chicken", "mince", "egg"], ["rice", "noodles"]),
       traybake: X(["chicken"], ["sweetpot", "wedges"]),
       assembly: X(["chicken", "mince"], ["wrap"]),
-      simmer:   X(["chicken", "mince"], ["gnocchi"]),
+      simmer:   [...X(["chicken", "mince"], ["gnocchi"]), "chicken.rice"],
     },
   },
 
@@ -83,8 +83,8 @@ export const FLAVOURS = {
     allow: {
       panfry:   X(["mince", "egg"], ["wedges", "sweetpot"]),
       traybake: X(["chicken"], ["sweetpot", "wedges"]),
-      assembly: X(["chicken", "mince", "egg"], ["rice", "wrap"]),
-      simmer:   [...X(["mince", "chicken"], ["rice", "sweetpot", "pasta"]), "mince.wedges", "egg.sourdough"],
+      assembly: [...X(["chicken", "mince"], ["rice", "wrap"]), "egg.rice"],
+      simmer:   [...X(["mince", "chicken"], ["rice", "sweetpot", "pasta"]), "mince.wedges", "chicken.wedges", "egg.sourdough"],
     },
   },
 
@@ -106,7 +106,7 @@ export const FLAVOURS = {
     finishStep: { pot: "Take the pan off the heat and stir in the yoghurt and garam masala, so the yoghurt doesn't split." },
     names: { "simmer.chicken": "chicken tikka masala", "simmer.mince": "keema curry", "simmer.egg": "egg curry", "assembly.mince": "keema", "assembly.chicken": "chicken tikka", "assembly.egg": "masala egg", "traybake.chicken": "tandoori-style chicken" },
     allow: {
-      simmer:   [...X(["chicken"], ["rice", "naan", "pasta", "sweetpot"]), ...X(["mince"], ["rice", "naan", "sweetpot"]), ...X(["egg"], ["rice", "naan"])],
+      simmer:   [...X(["chicken"], ["rice", "naan", "sweetpot"]), ...X(["mince"], ["rice", "naan", "sweetpot"]), ...X(["egg"], ["rice", "naan"])],
       panfry:   X(["chicken"], ["rice", "naan"]),
       traybake: X(["chicken"], ["sweetpot"]),
       assembly: [...X(["chicken"], ["wrap"]), ...X(["mince", "egg"], ["wrap", "naan"])],
@@ -132,7 +132,7 @@ export const FLAVOURS = {
       simmer:   [...X(["chicken", "mince"], ["pasta", "gnocchi"]), "egg.sourdough"],
       panfry:   ["egg.sourdough"],
       traybake: X(["chicken", "mince"], ["gnocchi", "naan"]),
-      assembly: ["chicken.sourdough", "chicken.wrap", "chicken.naan", "egg.wrap"],
+      assembly: ["chicken.sourdough", "chicken.wrap", "chicken.naan"],
     },
   },
 
@@ -217,12 +217,12 @@ export const FLAVOURS = {
       fry: "Stir the garlic and a pinch of oregano into the yoghurt with the lemon juice. Coat the protein in half of it, 10 minutes if you have it, and keep the rest as a cool sauce.",
       tray: "Coat everything on the tray in the lemon juice, oregano and garlic, and serve with the yoghurt spooned alongside.",
     },
-    names: { "panfry.mince": "Greek meatballs", "assembly.chicken": "chicken souvlaki", "assembly.mince": "gyros-style beef", "assembly.egg": "garlic yoghurt eggs", "traybake.mince": "Greek beef", "traybake.chicken": "lemon & oregano chicken", "simmer.mince": "Greek beef & tomato stew" },
+    names: { "panfry.mince": "Greek meatballs", "assembly.chicken": "chicken souvlaki", "assembly.mince": "gyros-style beef", "assembly.egg": "garlic yoghurt eggs", "traybake.mince": "Greek beef", "traybake.chicken": "lemon & oregano chicken", "simmer.mince": "Greek beef & tomato stew", "simmer.chicken": "Greek lemon chicken stew" },
     allow: {
       traybake: X(["chicken", "mince"], ["sweetpot", "wedges"]),
       panfry:   X(["chicken", "mince"], ["rice"]),
       assembly: ["chicken.wrap", "mince.wrap", "chicken.sourdough", "egg.sourdough"],
-      simmer:   ["mince.rice", "mince.pasta"],
+      simmer:   ["mince.rice", "mince.pasta", "chicken.rice"],
     },
   },
 
