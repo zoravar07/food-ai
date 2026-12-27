@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { calculateTargets, analyseDay } from "./lib/macroEngine.js";
+import { analyseDay, targetsFor, GOALS } from "./lib/macroEngine.js";
 import { generateWeek, templates, interpretRules, excludeDisliked, trimToBudget, weekCost, rebalanceAfterSwap, setMealOnDay, appliedRules, fitsDay, parseOut } from "./lib/mealPlanner.js";
 import { buildGroceryList } from "./lib/groceryListGenerator.js";
 import { allIngredients, kitchenAmount, macrosFor, products } from "./lib/foodDatabase.js";
 import { catalogue } from "./lib/catalogue.js";
 import { recipes, HOB } from "./lib/recipes.js";
-import HomeStock from "./components/HomeStock.jsx";
+import HomeStock, { HomeFoodSheet, Stepper } from "./components/HomeStock.jsx";
+import { packetMacros, homeLabel, packetsToNote, packetsFromNote, summarise as summariseHome, DEFAULT_WINDOW as HOME_WINDOW } from "./lib/homeStock.js";
 import { askAssistant } from "./lib/assistant.js";
 import * as store from "./lib/store.js";
 import { DAY_NAMES, DAY_NAMES_LONG, iso, weekStartFor, dateForDay, weekLabel,
@@ -27,13 +28,16 @@ const TABS = [
   { id: "plan", label: "Plan", icon: "📅" },
   { id: "home", label: "Home", icon: "🍛" },
   ...(AI_ON ? [{ id: "ai", label: "AI", icon: "✦" }] : []),
-  { id: "settings", label: "You", icon: "⚙" },
+  { id: "settings", label: "Goals", icon: "🎯" },
 ];
 
 // A log row holds a REAL estimate once it has macros on it — that only happens
 // when the AI worked them out from what he actually ate. The planned meal's
 // numbers must never quietly replace those, so both meal-card buttons check
 // this before writing. See mark() and confirmAteOut().
+// The one place targets come from: stats and goal, then any numbers he pinned.
+const calculateTargets = (p) => targetsFor(p, store.prefFrom(p, "target_override", {}));
+
 const hasEstimate = (log) => log?.status === "ate_out" && Number(log?.kcal) > 0;
 
 /* ---------------- shared bits ---------------- */
@@ -179,7 +183,7 @@ function RecipePage({ meal, onBack, hob = {}, onHob = () => {} }) {
 }
 
 /* ---------------- meal card ---------------- */
-function MealCard({ meal, log, onOpen, onMark, onReplace, readOnly, missing = [] }) {
+function MealCard({ meal, log, onOpen, onMark, onReplace, onHome, readOnly, missing = [] }) {
   if (meal.eatOut) {
     // Left open on purpose: nothing was bought for it. Logging what he had
     // is the useful thing here, or putting a meal back if plans change.
@@ -195,12 +199,14 @@ function MealCard({ meal, log, onOpen, onMark, onReplace, readOnly, missing = []
           <div style={{ display: "flex", gap: 6, marginTop: 11 }}>
             <Btn size="sm" kind="solid" style={{ flex: 1, padding: "8px 6px", color: t.amber }} onClick={() => onMark(meal, "ate_out")}>{logged ? "Edit" : "Log what I had"}</Btn>
             {onReplace && <Btn size="sm" kind="solid" style={{ flex: 1, padding: "8px 6px", color: t.violet }} onClick={() => onReplace(meal)}>Cook instead</Btn>}
+            {onHome && <Btn size="sm" kind="solid" style={{ flex: 1, padding: "8px 6px", color: t.teal }} onClick={() => onHome(meal)}>Home food</Btn>}
           </div>
         )}
       </div>
     );
   }
-  const done = log?.status === "eaten", out = log?.status === "ate_out";
+  const done = log?.status === "eaten", ateOutNow = log?.status === "ate_out", home = log?.status === "swapped";
+  const out = ateOutNow || home;   // the log holds what was really eaten, not the plan
   const kcal = Math.round(out ? (log?.kcal || 0) : meal.kcal);
   const protein = Math.round(out ? (log?.protein || 0) : meal.protein);
   return (
@@ -228,7 +234,8 @@ function MealCard({ meal, log, onOpen, onMark, onReplace, readOnly, missing = []
           <span style={{ fontSize: 12.5, color: t.text, fontWeight: 600, fontFamily: "'JetBrains Mono',monospace" }}>
             {kcal} kcal · {protein}g protein
           </span>
-          {out && <span style={{ fontSize: 11.5, color: t.amber, fontWeight: 600 }}>ate out</span>}
+          {ateOutNow && <span style={{ fontSize: 11.5, color: t.amber, fontWeight: 600 }}>ate out</span>}
+          {home && <span style={{ fontSize: 11, color: t.teal, fontWeight: 700, border: `1px solid rgba(77,212,184,.4)`, borderRadius: 100, padding: "1px 8px" }}>home</span>}
           {missing.length > 0 && !out && (
             <span style={{ fontSize: 11.5, color: t.coral, fontWeight: 600 }}>out of {missing.join(" & ").toLowerCase()}</span>
           )}
@@ -241,9 +248,12 @@ function MealCard({ meal, log, onOpen, onMark, onReplace, readOnly, missing = []
             {/* Was a fixed-width vertical strip down the side of every card,
                 stealing ~44px from the content and squeezing itself. */}
             <Btn size="sm" kind="solid" style={{ flex: 1, padding: "8px 6px", color: out ? t.amber : t.soft, background: out ? "rgba(245,169,98,.15)" : t.cardHi }}
-              onClick={() => onMark(meal, out && !hasEstimate(log) ? null : "ate_out")}>
-              {out ? "Edit" : "Ate out"}
+              onClick={() => onMark(meal, ateOutNow && !hasEstimate(log) ? null : "ate_out")}>
+              {ateOutNow ? "Edit" : "Ate out"}
             </Btn>
+            {onHome && !ateOutNow && <Btn size="sm" kind="solid" style={{ flex: 1, padding: "8px 6px", color: t.teal }} onClick={() => onHome(meal)}>{home ? "Change" : "Home food"}</Btn>}
+            {!ateOutNow && !home && !done && <Btn size="sm" kind="solid" style={{ flex: "0 0 auto", padding: "8px 10px", color: t.dim }} onClick={() => onMark(meal, log?.status === "skipped" ? null : "skipped")}>{log?.status === "skipped" ? "Unskip" : "Skip"}</Btn>}
+            {(ateOutNow || home) && <Btn size="sm" kind="solid" style={{ flex: "0 0 auto", padding: "8px 10px", color: t.dim }} onClick={() => onMark(meal, null)}>Clear</Btn>}
           </div>
         )}
       </div>
@@ -280,6 +290,10 @@ function App({ session }) {
   const [ateOut, setAteOut] = useState(null);
   const [ateOutText, setAteOutText] = useState("");
   const [overwrite, setOverwrite] = useState(null);
+  const [home, setHome] = useState({ varieties: [], ledger: [], loaded: false, needsSetup: false });
+  const [homeSheet, setHomeSheet] = useState(null);   // { meal, date, mode } picking packets from a plan card
+  const [manualSheet, setManualSheet] = useState(null); // { date } log something else
+  const [ateOutNum, setAteOutNum] = useState({ kcal: "", protein: "" });
   const [undoStack, setUndoStack] = useState([]);   // most recent undoable action first
   const undoRef = useRef([]);                      // same list, readable synchronously
   const [undoIdx, setUndoIdx] = useState(0);       // which change the arrows are parked on
@@ -305,6 +319,8 @@ function App({ session }) {
   });
   const DAYS = daysFrom(anchor);              // e.g. a Tuesday shop -> Tue…Mon
   const eatOut = store.prefFrom(profile, "eat_out", store.DEFAULT_EAT_OUT);
+  const pins = store.prefFrom(profile, "target_override", {});
+  const autoTargets = targetsFor(profile, {});
   const hob = store.prefFrom(profile, "hob_overrides", {});
   const DAY_ORDER_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const sinceShop = dayOffsetToday(anchor);   // <0 not started, 0-6 in plan, >6 overdue
@@ -440,7 +456,7 @@ function App({ session }) {
       setWeeks((w) => ({ ...w, ...(cur?.plan ? { [curKey]: cur.plan } : {}), ...(prev?.plan ? { [prevKey]: prev.plan } : {}) }));
       // Open on the shop you still owe. Once this week is bought, that's next week.
       setShopOffset(done.some((r) => r.week_start === curKey && r.shopped_at) ? 1 : 0);
-      await Promise.all([loadPantry(), loadRules(), loadLogs(a), loadExtras()]);
+      await Promise.all([loadPantry(), loadRules(), loadLogs(a), loadExtras(), loadHome()]);
       // A missing plan for the week is built after this, by ensureShopPlan,
       // which runs once the dates above are in state.
       setBooted(true);
@@ -460,6 +476,16 @@ function App({ session }) {
     if (session?.user?.id && !done) store.adoptOrphanRows(session.user.id).then(() => { try { localStorage.setItem(adopted, "1"); } catch {} }).catch(() => {});
   }
 
+  const loadHome = async () => {
+    try {
+      const [v, l] = await Promise.all([store.getHomeVarieties(), store.getHomeLog(2000)]);
+      setHome({ varieties: v, ledger: l, loaded: true, needsSetup: false });
+    } catch (e) {
+      // Tables come from docs/v2/home_meals.sql. Until that is run it is a setup step, not a fault.
+      const setup = /home_varieties|home_stock_log|42P01|schema cache/i.test(`${e?.code} ${e?.message}`);
+      setHome((h) => ({ ...h, loaded: true, needsSetup: setup }));
+    }
+  };
   const loadPantry = async () => { try { setPantry(await store.getPantry()); } catch {} };
   const loadShopped = async () => { try { setShopped(await store.getShoppedWeeks()); } catch {} };
   const loadRules = async () => { try { setRules(await store.getRules()); } catch {} };
@@ -542,7 +568,7 @@ function App({ session }) {
     [...store.prefFrom(profile, "eat_out", store.DEFAULT_EAT_OUT)].sort(),
     // The targets themselves: a new goal or weight changes what a plan has to
     // hit, so the draft is rebuilt rather than left on the old numbers.
-    profile.goal, profile.weight_kg, profile.training_days,
+    profile.goal, profile.weight_kg, profile.training_days, store.prefFrom(profile, "target_override", {}),
   ]);
   useEffect(() => {
     if (!booted) return;
@@ -651,7 +677,19 @@ function App({ session }) {
       if (prev) await store.logMeal({ date, slot, status: prev.status, mealName: prev.meal_name, kcal: prev.kcal, protein: prev.protein, carbs: prev.carbs, fat: prev.fat, note: prev.note });
       else await store.clearMeal(date, slot);
       await settlePantry(meal, applied === "eaten", prev?.status === "eaten");
+      // A home meal that was logged here comes back with its packets.
+      const pk = packetsFromNote(prev?.note);
+      if (pk) { await store.recordHomeMeal({ date, slot, packets: pk }); await loadHome(); }
     } catch {}
+  }
+
+  /** When a log row that used freezer packets is replaced or cleared, the
+   *  packets go back on the count. Returns what was freed (restoreLog re-takes it on undo). */
+  async function freeHome(date, slot, prev) {
+    const pk = packetsFromNote(prev?.note);
+    if (!pk) return null;
+    try { await store.unrecordHomeMeal({ date, slot }); await loadHome(); } catch {}
+    return pk;
   }
 
   async function mark(meal, status) {
@@ -661,6 +699,7 @@ function App({ session }) {
     if (status === "ate_out") {
       // Editing an existing estimate, not starting a fresh one — prefill it.
       setAteOutText(hasEstimate(prev) ? (prev.note || prev.meal_name || "") : "");
+      setAteOutNum(hasEstimate(prev) ? { kcal: String(Math.round(prev.kcal)), protein: String(Math.round(prev.protein || 0)) } : { kcal: "", protein: "" });
       setAteOut({ meal, date, existing: prev });
       return;
     }
@@ -669,6 +708,7 @@ function App({ session }) {
     // overwrite that made the burger revert to the planned wrap.
     if (status === "eaten" && hasEstimate(prev)) { setOverwrite({ meal, date, existing: prev }); return; }
 
+    await freeHome(date, meal.slot, prev);
     const mac = analyseDay([meal], allIngredients);
     setLogs((p) => {
       const n = { ...p };
@@ -694,6 +734,7 @@ function App({ session }) {
   /** Go ahead and log the planned meal over an estimate, after confirming. */
   async function confirmOverwrite() {
     const { meal, date, existing } = overwrite; setOverwrite(null);
+    await freeHome(date, meal.slot, existing);
     const mac = analyseDay([meal], allIngredients);
     setLogs((p) => ({ ...p, [`${date}|${meal.slot}`]: { log_date: date, slot: meal.slot, status: "eaten", meal_name: meal.name, ...mac } }));
     try {
@@ -706,6 +747,7 @@ function App({ session }) {
 
   async function clearAteOut() {
     const { meal, date, existing } = ateOut; setAteOut(null);
+    await freeHome(date, meal.slot, existing);
     setLogs((p) => { const n = { ...p }; delete n[`${date}|${meal.slot}`]; return n; });
     try {
       await store.clearMeal(date, meal.slot);
@@ -715,31 +757,107 @@ function App({ session }) {
       () => restoreLog(meal, date, existing, null));
   }
 
-  async function confirmAteOut(desc) {
+  async function confirmAteOut(desc, manual = {}) {
     const { meal, date, existing } = ateOut; setAteOut(null);
     const text = desc?.trim();
     const keep = hasEstimate(existing);
-    // Hold on to the macros already on the row while the AI works out new ones.
-    // Writing zeroes first made the day's totals drop to nothing and jump back,
-    // and lost the estimate entirely if the request failed.
-    const mac = keep
-      ? { kcal: existing.kcal, protein: existing.protein, carbs: existing.carbs, fat: existing.fat }
-      : { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+    const typedKcal = Number(manual.kcal) > 0 ? Number(manual.kcal) : 0;
+    const typedProtein = Number(manual.protein) > 0 ? Number(manual.protein) : 0;
+    await freeHome(date, meal.slot, existing);
+    // Numbers he typed win. Otherwise hold on to the macros already on the row
+    // while the AI (if it is on) works out new ones; writing zeroes first made
+    // the day's totals drop to nothing and jump back.
+    let mac;
+    if (typedKcal) {
+      // Carbs and fat aren't asked for: a typical split of what's left after protein.
+      const fat = Math.round(typedKcal * 0.3 / 9);
+      mac = { kcal: typedKcal, protein: typedProtein, fat, carbs: Math.max(0, Math.round((typedKcal - typedProtein * 4 - fat * 9) / 4)) };
+    } else if (keep) mac = { kcal: existing.kcal, protein: existing.protein, carbs: existing.carbs, fat: existing.fat };
+    else mac = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
     const name = text || (keep ? existing.meal_name : "ate out");
     const note = text || existing?.note;
 
     setLogs((p) => ({ ...p, [`${date}|${meal.slot}`]: { log_date: date, slot: meal.slot, status: "ate_out", meal_name: name, note, ...mac } }));
     try { await store.logMeal({ date, slot: meal.slot, status: "ate_out", mealName: name, note, ...mac }); } catch {}
 
-    if (text && AI_ON) {
-      // Pin where the estimate must land. Without this the model's own choice of
-      // day decides, and a mismatch writes the macros to a second row while the
-      // placeholder sits on the day he actually tapped.
+    if (text && AI_ON && !typedKcal) {
+      // Pin where the estimate must land, or the model's own choice of day decides.
       pendingLog.current = { date, slot: meal.slot };
       setTab("ai");
       await sendMessage(`I ate out for ${meal.slot.toLowerCase()} instead of ${meal.name}. I had: ${text}. Estimate the macros and log it.`);
       pendingLog.current = null;
-    } else flash(`Logged ${dayName(weekOffset, dayIdx)} ${slotOf(meal)} as eaten out`);
+    } else flash(`Logged ${dayName(weekOffset, dayIdx)} ${slotOf(meal)} as eaten out${mac.kcal ? `, ${Math.round(mac.kcal)} kcal` : ""}`,
+      () => restoreLog(meal, date, existing, "ate_out"));
+  }
+
+  /* ------- home food and extras ------- */
+  const homeCounts = summariseHome({ varieties: home.varieties, ledger: home.ledger, today: iso(new Date()), window: store.prefFrom(profile, "home_window", HOME_WINDOW) }).counts;
+  const extrasOn = (date) => Object.values(logs).filter((l) => l.log_date === date && /^Extra/.test(l.slot)).sort((x, y) => x.slot.localeCompare(y.slot, undefined, { numeric: true }));
+  const nextExtraSlot = (date) => { let n = 1; while (logs[`${date}|Extra ${n}`]) n++; return `Extra ${n}`; };
+
+  /** Home packets eaten. mode "stock": only the count drops. "extra": also an
+   *  extra row on that day, so the macros count. "instead": replaces a planned
+   *  meal (its ingredients stay in the kitchen, so the shop shrinks). */
+  async function logHomeFood({ packets, mode, meal = null, date = iso(new Date()) }) {
+    const named = packets.map((x) => ({ varietyId: x.varietyId, name: x.name, n: x.n }));
+    const label = homeLabel(named, home.varieties);
+    const mac = packetMacros(named, home.varieties);
+    const total = named.reduce((s2, x) => s2 + x.n, 0);
+    const failMsg = (e) => flash((e && e.message) || "Couldn't save that. Try again.");
+
+    if (mode === "stock") {
+      const rows = [];
+      try { for (const x of named) rows.push(await store.adjustHomeStock({ variety: { id: x.varietyId, name: x.name }, delta: -x.n, reason: "eaten", date })); }
+      catch (e) { for (const r of rows) await store.deleteHomeLogEntry(r.id).catch(() => {}); await loadHome(); return failMsg(e); }
+      await loadHome();
+      flash(`${total} packet${total === 1 ? "" : "s"} off the count`, async () => { for (const r of rows) await store.deleteHomeLogEntry(r.id); await loadHome(); });
+      return;
+    }
+
+    const slot = mode === "instead" ? meal.slot : nextExtraSlot(date);
+    const prev = logs[`${date}|${slot}`];
+    const status = mode === "instead" ? "swapped" : "eaten";
+    await freeHome(date, slot, prev);
+    try { await store.recordHomeMeal({ date, slot, packets: named }); }
+    catch (e) { await store.unrecordHomeMeal({ date, slot }).catch(() => {}); await freeHomeBack(date, slot, prev); await loadHome(); return failMsg(e); }
+    const row = { log_date: date, slot, status, meal_name: label, ...mac, note: packetsToNote(named) };
+    setLogs((p) => ({ ...p, [`${date}|${slot}`]: row }));
+    try { await store.logMeal({ date, slot, status, mealName: label, kcal: mac.kcal, protein: mac.protein, carbs: mac.carbs, fat: mac.fat, note: row.note }); } catch {}
+    if (mode === "instead") await settlePantry(meal, prev?.status === "eaten", false);
+    await loadHome();
+    flash(`${label}, ${Math.round(mac.kcal)} kcal`, async () => {
+      await store.unrecordHomeMeal({ date, slot });
+      if (mode === "instead") await restoreLog(meal, date, prev, "swapped");
+      else { setLogs((p) => { const n = { ...p }; delete n[`${date}|${slot}`]; return n; }); try { await store.clearMeal(date, slot); } catch {} }
+      await loadHome();
+    });
+  }
+  async function freeHomeBack(date, slot, prev) {
+    const pk = packetsFromNote(prev?.note);
+    if (pk) { try { await store.recordHomeMeal({ date, slot, packets: pk }); } catch {} }
+  }
+
+  /** Something eaten that isn't on the plan and isn't from the freezer. Numbers typed, no AI. */
+  async function logManual({ date, name, kcal, protein, carbs, fat }) {
+    const slot = nextExtraSlot(date);
+    const k = Number(kcal) || 0, pr = Number(protein) || 0;
+    const f = fat === "" || fat == null ? Math.round(k * 0.3 / 9) : Number(fat) || 0;
+    const c = carbs === "" || carbs == null ? Math.max(0, Math.round((k - pr * 4 - f * 9) / 4)) : Number(carbs) || 0;
+    const row = { log_date: date, slot, status: "eaten", meal_name: name?.trim() || "Something else", kcal: k, protein: pr, carbs: c, fat: f };
+    setLogs((p) => ({ ...p, [`${date}|${slot}`]: row }));
+    try { await store.logMeal({ date, slot, status: "eaten", mealName: row.meal_name, kcal: k, protein: pr, carbs: c, fat: f }); } catch {}
+    flash(`${row.meal_name}, ${Math.round(k)} kcal`, async () => { setLogs((p) => { const n = { ...p }; delete n[`${date}|${slot}`]; return n; }); try { await store.clearMeal(date, slot); } catch {} });
+  }
+
+  async function removeExtra(log) {
+    const { log_date: date, slot } = log;
+    const pk = packetsFromNote(log.note);
+    setLogs((p) => { const n = { ...p }; delete n[`${date}|${slot}`]; return n; });
+    try { await store.clearMeal(date, slot); if (pk) { await store.unrecordHomeMeal({ date, slot }); await loadHome(); } } catch {}
+    flash(`Removed ${log.meal_name}`, async () => {
+      setLogs((p) => ({ ...p, [`${date}|${slot}`]: log }));
+      try { await store.logMeal({ date, slot, status: log.status, mealName: log.meal_name, kcal: log.kcal, protein: log.protein, carbs: log.carbs, fat: log.fat, note: log.note }); if (pk) { await store.recordHomeMeal({ date, slot, packets: pk }); await loadHome(); } } catch {}
+    });
   }
 
   /* ------- pantry ------- */
@@ -982,10 +1100,12 @@ function App({ session }) {
     day.meals.forEach((m) => {
       const log = logs[`${date}|${m.slot}`];
       if (!log || log.status === "skipped") return;
-      if (log.status === "ate_out") { acc.kcal += +log.kcal || 0; acc.protein += +log.protein || 0; acc.carbs += +log.carbs || 0; acc.fat += +log.fat || 0; return; }
+      if (log.status === "ate_out" || log.status === "swapped") { acc.kcal += +log.kcal || 0; acc.protein += +log.protein || 0; acc.carbs += +log.carbs || 0; acc.fat += +log.fat || 0; return; }
       const mm = analyseDay([m], allIngredients);
       Object.keys(acc).forEach((k) => { acc[k] += mm[k] || 0; });
     });
+    // Extras: home packets eaten on top, or anything typed in by hand.
+    extrasOn(date).forEach((l) => { acc.kcal += +l.kcal || 0; acc.protein += +l.protein || 0; acc.carbs += +l.carbs || 0; acc.fat += +l.fat || 0; });
     return acc;
   })();
   const planned = day ? analyseDay(day.meals, allIngredients) : null;
@@ -1083,24 +1203,40 @@ function App({ session }) {
         </Modal>
       )}
 
+      {homeSheet && (
+        <HomeFoodSheet ui={{ t, Btn, Modal }} varieties={home.varieties} counts={homeCounts}
+          title={homeSheet.mode === "instead" ? "Had home food instead" : "Had a home packet too"}
+          body={homeSheet.mode === "instead" ? `${homeSheet.meal.name} stays in your kitchen and the shop list shrinks to match. Pick what you had.` : "Counts on top of the day's meals. Pick what you had."}
+          buttons={[{ label: homeSheet.mode === "instead" ? "Log it instead" : "Log it", onClick: (packets) => { const hs = homeSheet; setHomeSheet(null); logHomeFood({ packets, mode: hs.mode, meal: hs.meal, date: hs.date }); } }]}
+          onClose={() => setHomeSheet(null)} />
+      )}
+      {manualSheet && <ManualSheet date={manualSheet.date} onClose={() => setManualSheet(null)} onSave={(f) => { setManualSheet(null); logManual({ date: manualSheet.date, ...f }); }} />}
+
       {ateOut && (
         <Modal onClose={() => setAteOut(null)}
-          title={hasEstimate(ateOut.existing) ? "Change what you ate?" : "What did you eat?"}
-          body={hasEstimate(ateOut.existing)
-            ? `Currently logged as ${Math.round(ateOut.existing.kcal)} kcal, ${Math.round(ateOut.existing.protein)}g protein. Edit the description to re-estimate it.`
-            : (AI_ON ? "Rough description is fine — I'll estimate the macros and add them to today's total." : "Add a note about what you had, if you like. It's kept on the day.")}>
+          title={hasEstimate(ateOut.existing) ? "Change what you ate?" : "Ate out instead"}
+          body={AI_ON ? "Describe it and I'll estimate the macros, or type the numbers yourself." : "Add numbers if you know them. Leave them blank to just mark it as eaten out."}>
           <div style={{ width: "100%" }}>
             <input autoFocus value={ateOutText} onChange={(e) => setAteOutText(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && confirmAteOut(ateOutText)}
-              placeholder="e.g. chicken shawarma wrap and chips"
-              style={{ width: "100%", padding: "14px 15px", borderRadius: 12, background: t.card, border: `1px solid ${t.line}`, color: t.text, marginBottom: 12 }} />
+              onKeyDown={(e) => e.key === "Enter" && confirmAteOut(ateOutText, ateOutNum)}
+              placeholder="what you had (optional)"
+              style={{ width: "100%", padding: "13px 15px", borderRadius: 12, background: t.card, border: `1px solid ${t.line}`, color: t.text, marginBottom: 10 }} />
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 6 }}>
+              {[["kcal", "kcal"], ["protein", "protein g"]].map(([k, l]) => (
+                <label key={k} style={{ fontSize: 11, color: t.dim }}>{l}
+                  <input type="number" inputMode="decimal" value={ateOutNum[k]} onChange={(e) => setAteOutNum({ ...ateOutNum, [k]: e.target.value })}
+                    style={{ width: "100%", padding: "11px 12px", borderRadius: 10, background: t.card, border: `1px solid ${t.line}`, color: t.text, marginTop: 3, fontFamily: "'JetBrains Mono',monospace" }} />
+                </label>
+              ))}
+            </div>
+            <div style={{ fontSize: 12, color: t.dim, marginBottom: 14 }}>Carbs and fat are filled in as a typical split.</div>
             <div style={{ display: "flex", gap: 8 }}>
-              <Btn kind="good" size="lg" style={{ flex: 1 }} onClick={() => confirmAteOut(ateOutText)}>
-                {hasEstimate(ateOut.existing) ? "Re-estimate" : "Log it"}
+              <Btn kind="good" size="lg" style={{ flex: 1 }} onClick={() => confirmAteOut(ateOutText, ateOutNum)}>
+                {Number(ateOutNum.kcal) > 0 ? "Log it" : hasEstimate(ateOut.existing) ? "Save" : "Mark as eaten out"}
               </Btn>
-              {hasEstimate(ateOut.existing)
+              {hasEstimate(ateOut.existing) || ateOut.existing
                 ? <Btn kind="danger" size="lg" onClick={clearAteOut}>Clear log</Btn>
-                : <Btn size="lg" onClick={() => confirmAteOut("")}>Skip</Btn>}
+                : <Btn size="lg" onClick={() => setAteOut(null)}>Cancel</Btn>}
             </div>
           </div>
         </Modal>
@@ -1172,9 +1308,35 @@ function App({ session }) {
 
                 <div className="stack" style={{ marginBottom: 18 }}>
                   {day.meals.map((m, i) => (
-                    <MealCard key={i} meal={m} log={dayLog(m.slot)} onOpen={setOpenMeal} onMark={mark} onReplace={AI_ON ? replaceMeal : null} readOnly={weekOffset !== 0} missing={missingFor(m, weekOffset, dayIdx)} />
+                    <MealCard key={i} meal={m} log={dayLog(m.slot)} onOpen={setOpenMeal} onMark={mark} onReplace={AI_ON ? replaceMeal : null} readOnly={weekOffset !== 0} missing={missingFor(m, weekOffset, dayIdx)}
+                      onHome={Object.values(homeCounts).some((n) => n > 0) ? (mm) => setHomeSheet({ meal: mm, date: iso(dateForDay(weekOffset, dayIdx, anchor)), mode: "instead" }) : null} />
                   ))}
                 </div>
+
+                {weekOffset === 0 && (() => {
+                  const date = iso(dateForDay(weekOffset, dayIdx, anchor));
+                  const ex = extrasOn(date);
+                  return (
+                    <div style={{ marginBottom: 18 }}>
+                      {ex.length > 0 && <div style={{ fontSize: 11, fontWeight: 700, color: t.soft, textTransform: "uppercase", letterSpacing: ".1em", margin: "2px 0 8px" }}>Also had</div>}
+                      <div className="stack" style={{ marginBottom: 10 }}>
+                        {ex.map((l) => (
+                          <div key={l.slot} style={{ display: "flex", alignItems: "center", gap: 10, background: t.card, border: `1px solid ${t.line}`, borderRadius: 14, padding: "11px 14px" }}>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ fontSize: 15, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l.meal_name}</div>
+                              <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 12.5, color: t.soft }}>{Math.round(l.kcal)} kcal · {Math.round(l.protein)}g protein</div>
+                            </div>
+                            <button aria-label="remove" onClick={() => removeExtra(l)} style={{ background: "none", border: "none", color: t.dim, fontSize: 20, padding: "4px 8px" }}>×</button>
+                          </div>
+                        ))}
+                      </div>
+                      <div style={{ display: "flex", gap: 8 }}>
+                        {Object.values(homeCounts).some((n) => n > 0) && <Btn size="sm" kind="solid" style={{ flex: 1 }} onClick={() => setHomeSheet({ date, mode: "extra" })}>Had a home packet too</Btn>}
+                        <Btn size="sm" kind="solid" style={{ flex: 1 }} onClick={() => setManualSheet({ date })}>Log something else</Btn>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 <Btn kind="ghost" size="md" style={{ width: "100%" }} onClick={() => setConfirmNew(true)} disabled={busy}>
                   {busy ? "Generating…" : "Generate a new plan"}
@@ -1491,18 +1653,45 @@ function App({ session }) {
 
         {/* ---------- HOME MEALS ---------- */}
         {tab === "home" && (
-          <HomeStock ui={{ t, Btn, Modal, Section, Empty }} flash={flash} today={iso(new Date())} profile={profile} />
+          <HomeStock ui={{ t, Btn, Modal, Section, Empty }} flash={flash} today={iso(new Date())} profile={profile} home={home} reloadHome={loadHome} logHomeFood={logHomeFood} />
         )}
 
         {/* ---------- SETTINGS ---------- */}
         {tab === "settings" && (
           <>
-            <h2 style={{ fontSize: 21, fontWeight: 700, margin: "0 0 18px" }}>You</h2>
+            <h2 style={{ fontSize: 21, fontWeight: 700, margin: "0 0 4px" }}>Goals</h2>
+            <p style={{ fontSize: 13.5, color: t.soft, margin: "0 0 18px", lineHeight: 1.5 }}>Change anything here and your targets update straight away. The next plan you haven't shopped for rebuilds around it.</p>
 
-            <Section title="Your targets" note={`${targets.targetKcal} kcal · ${targets.protein}g protein · ${targets.carbs}g carbs · ${targets.fat}g fat`}>
+            <div style={{ background: t.card, border: `1px solid ${t.line}`, borderRadius: 16, padding: "16px 18px", marginBottom: 22 }}>
+              <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
+                <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 34, fontWeight: 700 }}>{targets.targetKcal}</span>
+                <span style={{ fontSize: 14, color: t.soft }}>kcal a day</span>
+                <span style={{ marginLeft: "auto", fontSize: 11.5, color: pins.kcal || pins.protein ? t.amber : t.dim }}>{pins.kcal || pins.protein ? "some numbers pinned by you" : "worked out for you"}</span>
+              </div>
+              <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 13, color: t.soft, marginTop: 6 }}>{targets.protein}g protein · {targets.carbs}g carbs · {targets.fat}g fat</div>
+            </div>
+
+            <Section title="You">
               <Field label="Weight (kg)" type="number" value={profile.weight_kg} onSave={(v) => saveField("weight_kg", +v)} />
               <Field label="Training days per week" type="number" value={profile.training_days} onSave={(v) => saveField("training_days", +v)} />
-              <Field label="Goal" type="select" value={profile.goal} options={[["maintain", "Maintain"], ["recomp", "Recomp (slow)"], ["mild_cut", "Lean down (gentle)"], ["cut", "Cut (aggressive)"]]} onSave={(v) => saveField("goal", v)} />
+            </Section>
+
+            <Section title="Goal" note={({ maintain: "Hold weight.", recomp: "Eat a little under maintenance while training hard. Slow.", mild_cut: "A steady, gentle cut.", cut: "A faster cut. Hard to keep up with five sessions a week.", lean_bulk: "A small surplus for slow, clean gain.", bulk: "A bigger surplus. Some fat comes with it." })[profile.goal]}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
+                {GOALS.map(([id, label]) => (
+                  <button key={id} onClick={() => profile.goal !== id && saveField("goal", id)}
+                    style={{ padding: "10px 14px", borderRadius: 100, border: `1px solid ${profile.goal === id ? t.peri : t.line}`, background: profile.goal === id ? "rgba(124,156,255,.15)" : "transparent", color: profile.goal === id ? t.peri : t.soft, fontSize: 14, fontWeight: 600 }}>{label}</button>
+                ))}
+              </div>
+            </Section>
+
+            <Section title="Pin your own numbers" note="Leave a box empty to keep it automatic. Pinned numbers win over the goal.">
+              <Field label={`Calories (auto ${autoTargets.targetKcal})`} type="number" value={pins.kcal ?? ""} onSave={(v) => savePin("kcal", v)} />
+              <Field label={`Protein g (auto ${autoTargets.protein})`} type="number" value={pins.protein ?? ""} onSave={(v) => savePin("protein", v)} />
+              {(pins.kcal || pins.protein) && <Btn size="sm" kind="ghost" onClick={() => resetPins()}>Back to automatic</Btn>}
+            </Section>
+
+            <Section title="Budget and cooking">
               <Field label="Weekly budget (£)" type="number" value={profile.budget_cap} onSave={(v) => saveField("budget_cap", +v)} />
               <Field label="Max cook time (min)" type="number" value={profile.max_cook_minutes} onSave={(v) => saveField("max_cook_minutes", +v)} />
             </Section>
@@ -1526,10 +1715,13 @@ function App({ session }) {
               </div>
             </Section>
 
+            {AI_ON && <>
             <Section title="What you're going for" note="Describe it however you like — the AI reads this when planning.">
               <TextBox value={profile.goal_notes || ""} placeholder="e.g. lean and athletic, V-taper, want to lose the last bit of belly and face fat while keeping my lifts going"
                 onSave={(v) => saveField("goal_notes", v)} />
             </Section>
+
+            </>}
 
             <Section title="Recent changes" note="Step back through what you've changed, and undo to any point.">
                 {/* Lives in Settings only: it was competing for space at the top of
@@ -1575,8 +1767,8 @@ function App({ session }) {
               <QuickAdd placeholder="add something you won't eat…" onAdd={async (v) => { const p = await store.addDislike(v); setProfile(p); flash(`Won't plan ${v}`); }} />
             </Section>
 
-            <Section title="Other rules" note="Anything you've told the AI. Remove here or just ask it to.">
-              {rules.length === 0 && <Empty>Nothing yet. Try telling the AI "I always want a burger on Fridays" or "I fancy Thai this week".</Empty>}
+            {(AI_ON || rules.length > 0) && <Section title="Other rules" note="Standing rules and cravings the planner is following. Remove any here.">
+              {rules.length === 0 && <Empty>Nothing yet.</Empty>}
               {rules.map((r) => (
                 <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 10, background: t.card, border: `1px solid ${t.line}`, borderRadius: 14, padding: "13px 14px" }}>
                   <span style={{ flex: 1, fontSize: 15 }}>{r.text}</span>
@@ -1587,8 +1779,9 @@ function App({ session }) {
                     style={{ background: "none", border: "none", color: t.dim, fontSize: 20 }}>×</button>
                 </div>
               ))}
-            </Section>
+            </Section>}
 
+            {AI_ON && <>
             <Section title="Food you love and won't touch" note="The AI reads this when planning and suggesting. It used to be hardcoded in the prompt.">
               <TextBox value={profile.food_notes || ""} placeholder="e.g. loves chicken, salmon, steak, eggs, mince. Fruit after dinner. Likes spicy. Cuisines: everything. Hates bland diet food."
                 onSave={(v) => saveField("food_notes", v)} />
@@ -1598,6 +1791,8 @@ function App({ session }) {
               <TextBox value={profile.notes || ""} placeholder="e.g. sharing a freezer so not much space, bored of chicken breast, flatmate has a nut allergy"
                 onSave={(v) => saveField("notes", v)} />
             </Section>
+
+            </>}
 
             {session && (
               <Section title="Account" note={session.user.email}>
@@ -1645,9 +1840,33 @@ function App({ session }) {
   }
 
   async function saveField(field, value) {
+    const prevProfile = profile;
     const next = { ...profile, [field]: value };
     setProfile(next); setTargets(calculateTargets(next));
-    try { await store.saveProfile({ [field]: value }); flash("Saved"); } catch { flash("Couldn't save"); }
+    try { await store.saveProfile({ [field]: value }); } catch { flash("Couldn't save"); return; }
+    const was = prevProfile[field];
+    flash("Saved. The next plan rebuilds around it.", async () => {
+      const back = { ...next, [field]: was };
+      setProfile(back); setTargets(calculateTargets(back));
+      try { await store.saveProfile({ [field]: was }); } catch {}
+    });
+  }
+  async function savePin(key, value) {
+    const num = Number(value);
+    const next = { ...pins, [key]: num > 0 ? Math.round(num) : null };
+    if (!next[key]) delete next[key];
+    const merged = { ...profile, target_override: next };
+    setProfile(merged); setTargets(calculateTargets(merged));
+    await store.savePref("target_override", next);
+    flash(num > 0 ? `${key === "kcal" ? "Calories" : "Protein"} pinned at ${Math.round(num)}` : `${key === "kcal" ? "Calories" : "Protein"} back to automatic`,
+      async () => { const back = { ...profile, target_override: pins }; setProfile(back); setTargets(calculateTargets(back)); await store.savePref("target_override", pins); });
+  }
+  async function resetPins() {
+    const old = pins;
+    const merged = { ...profile, target_override: {} };
+    setProfile(merged); setTargets(calculateTargets(merged));
+    await store.savePref("target_override", {});
+    flash("Targets back to automatic", async () => { const back = { ...profile, target_override: old }; setProfile(back); setTargets(calculateTargets(back)); await store.savePref("target_override", old); });
   }
 }
 
@@ -1661,6 +1880,30 @@ function Modal({ title, body, children, onClose }) {
         <div style={{ display: "flex", gap: 8 }}>{children}</div>
       </div>
     </div>
+  );
+}
+
+function ManualSheet({ date, onClose, onSave }) {
+  const [f, setF] = useState({ name: "", kcal: "", protein: "", carbs: "", fat: "" });
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const box = { width: "100%", padding: "11px 12px", borderRadius: 10, background: t.card, border: `1px solid ${t.line}`, color: t.text, marginTop: 3, fontFamily: "'JetBrains Mono',monospace" };
+  return (
+    <Modal title="Log something else" body="Type the numbers you know. No estimating." onClose={onClose}>
+      <div style={{ width: "100%" }}>
+        <input autoFocus placeholder="what it was (optional)" value={f.name} onChange={set("name")} style={{ ...box, fontFamily: "inherit", marginTop: 0, marginBottom: 10 }} />
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 8 }}>
+          <label style={{ fontSize: 11, color: t.dim }}>kcal<input type="number" inputMode="decimal" value={f.kcal} onChange={set("kcal")} style={box} /></label>
+          <label style={{ fontSize: 11, color: t.dim }}>protein g<input type="number" inputMode="decimal" value={f.protein} onChange={set("protein")} style={box} /></label>
+          <label style={{ fontSize: 11, color: t.dim }}>carbs g (optional)<input type="number" inputMode="decimal" value={f.carbs} onChange={set("carbs")} style={box} /></label>
+          <label style={{ fontSize: 11, color: t.dim }}>fat g (optional)<input type="number" inputMode="decimal" value={f.fat} onChange={set("fat")} style={box} /></label>
+        </div>
+        <div style={{ fontSize: 12, color: t.dim, marginBottom: 14 }}>Left blank, carbs and fat are filled in as a typical split.</div>
+        <div style={{ display: "flex", gap: 8 }}>
+          <Btn kind="good" size="lg" style={{ flex: 1 }} disabled={!(Number(f.kcal) > 0)} onClick={() => onSave(f)}>Log it</Btn>
+          <Btn size="lg" onClick={onClose}>Cancel</Btn>
+        </div>
+      </div>
+    </Modal>
   );
 }
 
