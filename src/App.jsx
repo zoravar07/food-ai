@@ -3,7 +3,7 @@ import { calculateTargets, analyseDay } from "./lib/macroEngine.js";
 import { generateWeek, templates, interpretRules, excludeDisliked, trimToBudget, weekCost, rebalanceAfterSwap, setMealOnDay, appliedRules, fitsDay, parseOut } from "./lib/mealPlanner.js";
 import { buildGroceryList } from "./lib/groceryListGenerator.js";
 import { allIngredients, kitchenAmount, macrosFor, products } from "./lib/foodDatabase.js";
-import { recipes, HOB } from "./lib/recipes.js";
+import { catalogue } from "./lib/catalogue.js";import { recipes, HOB } from "./lib/recipes.js";
 import { askAssistant } from "./lib/assistant.js";
 import * as store from "./lib/store.js";
 import { DAY_NAMES, DAY_NAMES_LONG, iso, weekStartFor, dateForDay, weekLabel,
@@ -1299,6 +1299,9 @@ function App({ session }) {
                       The till is £{(-diff).toFixed(2)} less because some of this week's food is already in your kitchen.
                     </div>
                   )}
+                  <div style={{ fontSize: 11.5, color: t.dim, marginTop: 8 }}>
+                    Prices from {new Date(catalogue.scannedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}. Offers change, so the till can differ.
+                  </div>
                 </div>
               );
             })()}

@@ -1,0 +1,1746 @@
+{
+ "chicken_breast": {
+  "url": "https://www.ocado.com/products/57453011",
+  "title": "Ocado British Chicken Breast Fillets - Ocado",
+  "nutrition": {
+   "basis": "Per 100g",
+   "columns": [
+    "Typical Values <br>(As Sold)",
+    "Per 100g",
+    "\\*Reference <br>Intake"
+   ],
+   "kj": 474.0,
+   "kcal": 112.0,
+   "fat": 2.2,
+   "sat": 1.0,
+   "carbs": 0.0,
+   "sugars": 0.0,
+   "fibre": 0.0,
+   "protein": 23.0,
+   "salt": 0.16
+  },
+  "life_days": 2,
+  "price": 4.95,
+  "storage": "Keep refrigerated 0 to +4\u00b0C. Once opened, consume within 1 day and do not exceed the Use By date. Suitable for freezing. Freeze by date mark shown. Defrost in a refrigerator thoroughly before use. Do not refreeze once defrosted and consume within 1 day.",
+  "opened_days": 1,
+  "freezable": true
+ },
+ "beef_mince_5": {
+  "url": "https://www.ocado.com/products/690028011",
+  "title": "M&S Beef Mince 5% Fat Frozen - Ocado",
+  "nutrition": {
+   "basis": "Per 100g",
+   "columns": [
+    "Typical Values",
+    "Per 100g",
+    "Reference intake (adult)"
+   ],
+   "kj": 535.0,
+   "kcal": 127.0,
+   "fat": 4.4,
+   "sat": 2.0,
+   "carbs": 0.0,
+   "sugars": 0.0,
+   "fibre": 0.0,
+   "protein": 21.9,
+   "salt": 0.15
+  },
+  "life_days": 28,
+  "price": 7.0,
+  "storage": "Keep Frozen",
+  "freezable": false
+ },
+ "beef_burgers": {
+  "url": "https://www.ocado.com/products/72581011",
+  "title": "Ocado 4 Quarter Pounder Beef Burgers - Ocado",
+  "nutrition": {
+   "basis": "Per 100g",
+   "columns": [
+    "Typical Values <br>(Grilled)",
+    "Per 100g",
+    "\\*Reference <br>Intake"
+   ],
+   "kj": 1073.0,
+   "kcal": 257.0,
+   "fat": 15.0,
+   "sat": 6.5,
+   "carbs": 3.3,
+   "sugars": 0.0,
+   "fibre": 0.5,
+   "protein": 26.0,
+   "salt": 0.76
+  },
+  "life_days": 3,
+  "price": 4.15,
+  "storage": "Keep refrigerated 0 to +5\u00baC. Once opened, use immediately. Do not exceed the Use By date. Suitable for freezing. Freeze on or before Use By date. Use within 1 month. Defrost thoroughly before cooking and consume on day of defrosting. Do not refreeze.",
+  "freezable": true
+ },
+ "eggs": {
+  "url": "https://www.ocado.com/products/79465011",
+  "title": "Ocado Medium Free Range Eggs - Ocado",
+  "nutrition": {
+   "basis": "Per  100g",
+   "columns": [
+    "Typical Values",
+    "Per <br>100g",
+    "Per Medium Egg <br>(58g)",
+    "% RI <br>Per Medium Egg <br>(58g)",
+    "\\*Reference <br>Intake"
+   ],
+   "kj": 547.0,
+   "kcal": 131.0,
+   "fat": 9.0,
+   "sat": 2.5,
+   "carbs": 0.0,
+   "sugars": 0.0,
+   "fibre": 0.0,
+   "protein": 13.0,
+   "salt": 0.39
+  },
+  "life_days": 7,
+  "price": 2.95,
+  "storage": "Keep refrigerated after purchase.",
+  "freezable": false
+ },
+ "greek_yoghurt": {
+  "url": "https://www.ocado.com/products/701428011",
+  "title": "The Estate Dairy 10% Greek Style Natural Yoghurt - Ocado",
+  "nutrition": {
+   "basis": "Per 100g",
+   "columns": [
+    "Typical Values",
+    "Per 100g"
+   ],
+   "kcal": 166.0,
+   "kj": 691.0,
+   "fat": 10.6,
+   "sat": 7.36,
+   "carbs": 4.6,
+   "sugars": 3.3,
+   "protein": 9.8,
+   "salt": 0.16
+  },
+  "life_days": 7,
+  "price": 4.5,
+  "storage": "Keep Refrigerated",
+  "freezable": false
+ },
+ "milk": {
+  "url": "https://www.ocado.com/products/78914011",
+  "title": "Ocado British Semi Skimmed Milk 4 Pints - Ocado",
+  "nutrition": {
+   "basis": "Per 100ml",
+   "columns": [
+    "Typical Values",
+    "Per 100ml",
+    "\\*Reference <br>Intake"
+   ],
+   "kj": 201.0,
+   "kcal": 47.0,
+   "fat": 1.8,
+   "sat": 1.1,
+   "carbs": 4.8,
+   "sugars": 4.8,
+   "fibre": 0.0,
+   "protein": 3.6,
+   "salt": 0.1
+  },
+  "life_days": 7,
+  "price": 1.75,
+  "storage": "Keep refrigerated 0 to +5\u00b0C. Once opened, store upright and consume within 3 days. Do not exceed the Use By date.",
+  "opened_days": 3,
+  "freezable": true
+ },
+ "coconut_water": {
+  "url": "https://www.ocado.com/products/279065011",
+  "title": "Innocent Coconut Water - Ocado",
+  "nutrition": {
+   "basis": "100ml",
+   "columns": [
+    "Typical Values",
+    "100ml",
+    "250ml"
+   ],
+   "kcal": 14.0,
+   "kj": 59.0,
+   "fat": 0.0,
+   "sat": 0.0,
+   "carbs": 3.2,
+   "sugars": 2.5,
+   "fibre": 0.0,
+   "protein": 0.2,
+   "salt": 0.06
+  },
+  "life_days": 14,
+  "price": 2.5,
+  "was_price": 4.3,
+  "offer_ends": "2026-12-29",
+  "storage": "Keep Refrigerated",
+  "freezable": false
+ },
+ "protein_granola": {
+  "url": "https://www.ocado.com/products/678368011",
+  "title": "Surreal High Protein Low Sugar Chocolate Hazelnut Granola - Ocado",
+  "nutrition": {
+   "basis": "Per 100g",
+   "columns": [
+    "Typical Values",
+    "Per 100g",
+    "Per 50g Serving",
+    "% RI\\*"
+   ],
+   "kcal": 416.0,
+   "kj": 1738.0,
+   "fat": 15.0,
+   "sat": 3.0,
+   "carbs": 44.0,
+   "sugars": 1.6,
+   "fibre": 18.0,
+   "protein": 21.0,
+   "salt": 0.41
+  },
+  "price": 4.0,
+  "freezable": false
+ },
+ "bananas": {
+  "url": "https://www.ocado.com/products/579993011",
+  "title": "Fyffes Rainforest Alliance Bananas - Ocado",
+  "nutrition": {
+   "basis": "per 100g",
+   "columns": [
+    "Typical Values",
+    "per 100g",
+    "per medium banana (approx. 80g)",
+    "Reference Intake Average adult",
+    "Reference Intake per serving"
+   ],
+   "kj": 380.0,
+   "fat": 0.0,
+   "carbs": 20.0,
+   "fibre": 1.4,
+   "protein": 1.2,
+   "salt": 0.1
+  },
+  "life_days": 3,
+  "price": 0.78,
+  "freezable": false
+ },
+ "rice_pouch": {
+  "url": "https://www.ocado.com/products/509071011",
+  "title": "M&S Microwave Basmati Rice - Ocado",
+  "nutrition": {
+   "basis": "per 100g",
+   "columns": [
+    "Typical Values",
+    "per 100g",
+    "per 1/2 pack (125g)",
+    "Reference intake (adult)"
+   ],
+   "kj": 633.0,
+   "kcal": 150.0,
+   "fat": 1.7,
+   "sat": 0.2,
+   "carbs": 29.3,
+   "sugars": 0.2,
+   "fibre": 1.3,
+   "protein": 3.6,
+   "salt": 0.05
+  },
+  "price": 0.7,
+  "storage": "Store in a cool, dry place. Once opened, use immediately.",
+  "freezable": false
+ },
+ "rigatoni": {
+  "url": "https://www.ocado.com/products/633913011",
+  "title": "Napolina Rigatoni Pasta - Ocado",
+  "nutrition": {
+   "basis": "Per 100g uncooked",
+   "columns": [
+    "Typical Values",
+    "Per 100g uncooked",
+    "Per 75g uncooked"
+   ],
+   "kcal": 356.0,
+   "kj": 1508.0,
+   "fat": 1.5,
+   "sat": 0.3,
+   "carbs": 72.0,
+   "sugars": 3.0,
+   "fibre": 3.0,
+   "protein": 12.0,
+   "salt": 0.0
+  },
+  "price": 1.5,
+  "freezable": false
+ },
+ "sourdough": {
+  "url": "https://www.ocado.com/products/553846011",
+  "title": "Jasons The Great White Sourdough - Ocado",
+  "nutrition": {
+   "basis": "Per 100g",
+   "columns": [
+    "Typical Values",
+    "Per 100g",
+    "Per 1/10 loaf"
+   ],
+   "kj": 1004.0,
+   "kcal": 237.0,
+   "fat": 0.7,
+   "sat": 0.1,
+   "carbs": 46.4,
+   "sugars": 2.1,
+   "fibre": 3.0,
+   "protein": 9.7,
+   "salt": 0.8
+  },
+  "life_days": 3,
+  "price": 1.9,
+  "was_price": 2.2,
+  "offer_ends": "2026-12-29",
+  "storage": "Suitable for Home Freezing",
+  "freezable": true
+ },
+ "burger_buns": {
+  "url": "https://www.ocado.com/products/693815011",
+  "title": "M&S 4 Brioche Burger Buns - Ocado",
+  "nutrition": {
+   "basis": "Per 100g:",
+   "columns": [
+    "Typical Values",
+    "Per 100g:",
+    "Per 68g bun"
+   ],
+   "kcal": 296.0,
+   "kj": 1248.0,
+   "fat": 6.9,
+   "sat": 3.9,
+   "carbs": 48.8,
+   "sugars": 13.9,
+   "fibre": 3.8,
+   "protein": 7.8,
+   "salt": 0.8
+  },
+  "life_days": 4,
+  "price": 1.5,
+  "storage": "Suitable for Home Freezing",
+  "freezable": true
+ },
+ "naan": {
+  "url": "https://www.ocado.com/products/602586011",
+  "title": "Patak's Plain Naan Breads - Ocado",
+  "nutrition": {
+   "basis": "Per 100g",
+   "columns": [
+    "Typical Values",
+    "Per 100g"
+   ],
+   "kcal": 290.0,
+   "kj": 1222.0,
+   "fat": 6.1,
+   "sat": 0.9,
+   "carbs": 49.0,
+   "sugars": 2.4,
+   "fibre": 2.5,
+   "protein": 8.3,
+   "salt": 0.87
+  },
+  "price": 2.0,
+  "freezable": true
+ },
+ "wraps": {
+  "url": "https://www.ocado.com/products/30148011",
+  "title": "Old El Paso Flour Tortilla Fajita Wraps - Ocado",
+  "nutrition": {
+   "basis": "Per 100 g",
+   "columns": [
+    "Typical Values",
+    "Per 100 g",
+    "Each totilla (41g) as sold:",
+    "%\\\\* (41g)"
+   ],
+   "kcal": 299.0,
+   "kj": 1264.0,
+   "fat": 5.2,
+   "sat": 1.2,
+   "carbs": 53.2,
+   "sugars": 2.1,
+   "fibre": 1.6,
+   "protein": 9.1,
+   "salt": 1.0
+  },
+  "life_days": 21,
+  "price": 1.85,
+  "storage": "Store in a cool, dry place. Once opened, close pack, refrigerate and consume within 3 days. Suitable for home freezing. Freeze immediately and use within 3 months. Defrost thoroughly before use.",
+  "opened_days": 3,
+  "freezable": true
+ },
+ "noodles": {
+  "url": "https://www.ocado.com/products/602798011",
+  "title": "Blue Dragon Medium Wok Ready Noodles - Ocado",
+  "nutrition": {
+   "basis": "Per 100g",
+   "columns": [
+    "Typical Values",
+    "Per 100g",
+    "Per Serving"
+   ],
+   "kcal": 137.0,
+   "kj": 579.0,
+   "fat": 1.1,
+   "sat": 0.2,
+   "carbs": 25.0,
+   "sugars": 0.0,
+   "fibre": 2.9,
+   "protein": 5.6,
+   "salt": 0.32
+  },
+  "price": 1.9,
+  "freezable": false
+ },
+ "gnocchi": {
+  "url": "https://www.ocado.com/products/65727011",
+  "title": "Dell'Ugo Fresh Potato Gnocchi - Ocado",
+  "nutrition": {
+   "basis": "per 100g",
+   "columns": [
+    "Typical Values",
+    "per 100g",
+    "per 225g"
+   ],
+   "kj": 564.0,
+   "kcal": 133.0,
+   "fat": 0.8,
+   "sat": 0.1,
+   "carbs": 25.0,
+   "sugars": 3.5,
+   "fibre": 2.8,
+   "protein": 4.7,
+   "salt": 0.89
+  },
+  "life_days": 14,
+  "price": 3.7,
+  "storage": "Keep Refrigerated",
+  "freezable": true
+ },
+ "sweet_potato": {
+  "url": "https://www.ocado.com/products/689963011",
+  "title": "M&S Sweet Potato Frozen - Ocado",
+  "nutrition": {
+   "basis": "Per 100g",
+   "columns": [
+    "Typical Values",
+    "Per 100g",
+    "Per 80g serving",
+    "Reference intake (adult)"
+   ],
+   "kj": 178.0,
+   "kcal": 42.0,
+   "fat": 0.0,
+   "sat": 0.0,
+   "carbs": 7.1,
+   "sugars": 2.2,
+   "fibre": 2.9,
+   "protein": 2.0,
+   "salt": 0.1
+  },
+  "price": 2.0,
+  "storage": "Keep Frozen",
+  "freezable": true
+ },
+ "wedges": {
+  "url": "https://www.ocado.com/products/11620011",
+  "title": "McCain Lightly Spiced Potato Wedges - Ocado",
+  "nutrition": {
+   "basis": "Per 100g Frozen",
+   "columns": [
+    "Typical Values",
+    "Unit",
+    "Per 100g Frozen",
+    "Per 100g Oven Baked",
+    "Per 100g Air Fried"
+   ],
+   "kj": 586.0,
+   "kcal": 140.0,
+   "fat": 3.7,
+   "sat": 0.5,
+   "carbs": 22.0,
+   "sugars": 0.5,
+   "fibre": 1.3,
+   "protein": 2.1,
+   "salt": 0.49
+  },
+  "price": 1.47,
+  "was_price": 2.95,
+  "offer_ends": "2026-12-29",
+  "storage": "Keep Frozen",
+  "freezable": true
+ },
+ "oats": {
+  "url": "https://www.ocado.com/products/18047011",
+  "title": "Quaker Porridge Oats - Ocado",
+  "nutrition": {
+   "basis": "Per 100g:",
+   "columns": [
+    "Typical Values",
+    "Per 100g:",
+    "Per 40g:",
+    "Per 40g^1(%\\*):"
+   ],
+   "kcal": 374.0,
+   "fat": 8.0,
+   "sat": 1.5,
+   "carbs": 60.0,
+   "sugars": 1.1,
+   "fibre": 9.0,
+   "protein": 11.0,
+   "salt": 0.0
+  },
+  "price": 2.95,
+  "freezable": false
+ },
+ "spinach_frozen": {
+  "url": "https://www.ocado.com/products/418272011",
+  "title": "Ocado Frozen Leaf Spinach - Ocado",
+  "nutrition": {
+   "basis": "(Cooked) Per 100g",
+   "columns": [
+    "Typical Values",
+    "(Cooked) Per 100g",
+    "(Cooked) Per Serving (180g)",
+    "% RI Per Serving (180g)",
+    "\\*Reference Intake"
+   ],
+   "kj": 115.0,
+   "kcal": 28.0,
+   "fat": 0.8,
+   "sat": 0.0,
+   "carbs": 0.0,
+   "sugars": 0.0,
+   "fibre": 3.0,
+   "protein": 3.1,
+   "salt": 0.04
+  },
+  "price": 1.7,
+  "storage": "Keep Frozen",
+  "freezable": false
+ },
+ "edamame": {
+  "url": "https://www.ocado.com/products/419309011",
+  "title": "Ocado Frozen Edamame Beans - Ocado",
+  "nutrition": {
+   "basis": "(Cooked) Per 100g",
+   "columns": [
+    "Typical Values",
+    "(Cooked) Per 100g",
+    "(Cooked) Per Serving (80g)",
+    "% RI Per Serving (80g)",
+    "\\*Reference Intake"
+   ],
+   "kj": 590.0,
+   "kcal": 142.0,
+   "fat": 6.6,
+   "sat": 1.4,
+   "carbs": 3.6,
+   "sugars": 3.0,
+   "fibre": 7.9,
+   "protein": 13.0,
+   "salt": 0.05
+  },
+  "price": 2.8,
+  "storage": "Keep Frozen",
+  "freezable": false
+ },
+ "broccoli_frozen": {
+  "url": "https://www.ocado.com/products/247655011",
+  "title": "Ocado Frozen Broccoli Florets - Ocado",
+  "nutrition": {
+   "basis": "Per  100g",
+   "columns": [
+    "Typical Values <br>(Boiled)",
+    "Per <br>100g",
+    "Per<br>80g",
+    "% RI <br>Per<br>80g",
+    "\\*Reference <br>Intake"
+   ],
+   "kj": 145.0,
+   "kcal": 35.0,
+   "fat": 0.0,
+   "sat": 0.1,
+   "carbs": 2.8,
+   "sugars": 1.6,
+   "fibre": 2.8,
+   "protein": 3.3,
+   "salt": 0.0
+  },
+  "price": 1.3,
+  "storage": "Keep frozen below -18\u00b0C. Once defrosted, consume within 24 hours. Do not eat raw. If food has thawed, do not refreeze.",
+  "freezable": true
+ },
+ "peas_frozen": {
+  "url": "https://www.ocado.com/products/247657011",
+  "title": "Ocado Frozen Garden Peas - Ocado",
+  "nutrition": {
+   "basis": "Per  100g",
+   "columns": [
+    "Typical Values <br>(Microwaved)",
+    "Per <br>100g",
+    "Per<br>80g",
+    "% RI <br>Per<br>80g",
+    "\\*Reference <br>Intake"
+   ],
+   "kj": 359.0,
+   "kcal": 85.0,
+   "fat": 0.9,
+   "sat": 0.2,
+   "carbs": 11.0,
+   "sugars": 6.6,
+   "fibre": 5.6,
+   "protein": 5.7,
+   "salt": 0.0
+  },
+  "price": 1.6,
+  "storage": "Keep frozen below -18\u00b0C. Once defrosted, consume within 24 hours. Do not eat raw. If food has thawed, do not refreeze.",
+  "freezable": true
+ },
+ "peppers_frozen": {
+  "url": "https://www.ocado.com/products/419405011",
+  "title": "Ocado Frozen Sliced Mixed Peppers - Ocado",
+  "nutrition": {
+   "basis": "(Cooked) Per 100g",
+   "columns": [
+    "Typical Values",
+    "(Cooked) Per 100g",
+    "(Cooked) Per Serving (125g)",
+    "% RI Per Serving (125g)",
+    "\\*Reference Intake"
+   ],
+   "kj": 108.0,
+   "kcal": 26.0,
+   "fat": 0.0,
+   "sat": 0.0,
+   "carbs": 3.9,
+   "sugars": 3.3,
+   "fibre": 1.7,
+   "protein": 0.9,
+   "salt": 0.08
+  },
+  "price": 1.9,
+  "storage": "Keep Frozen",
+  "freezable": false
+ },
+ "onions_frozen": {
+  "url": "https://www.ocado.com/products/559187011",
+  "title": "Ocado Frozen Diced White Onions - Ocado",
+  "nutrition": {
+   "basis": "Per  100g",
+   "columns": [
+    "Typical Values <br>(As sold)",
+    "Per <br>100g",
+    "Per<br>80g",
+    "% RI <br>Per <br>80g",
+    "\\*Reference <br>Intake"
+   ],
+   "kj": 174.0,
+   "kcal": 41.0,
+   "fat": 0.0,
+   "sat": 0.0,
+   "carbs": 8.0,
+   "sugars": 6.2,
+   "fibre": 2.2,
+   "protein": 1.0,
+   "salt": 0.0
+  },
+  "price": 1.5,
+  "storage": "Keep frozen below -18\u00b0C. Once defrosted, consume within 24 hours. Do not eat raw. If food has thawed, do not refreeze.",
+  "freezable": true
+ },
+ "garlic_frozen": {
+  "url": "https://www.ocado.com/products/584640011",
+  "title": "Ocado Frozen Chopped Garlic - Ocado",
+  "nutrition": {
+   "basis": "Per 100g",
+   "columns": [
+    "Typical Values <br>(As Sold)",
+    "Per 100g",
+    "\\*Reference <br>Intake"
+   ],
+   "kj": 411.0,
+   "kcal": 98.0,
+   "fat": 0.6,
+   "sat": 0.1,
+   "carbs": 16.0,
+   "sugars": 1.6,
+   "fibre": 4.1,
+   "protein": 7.9,
+   "salt": 0.01
+  },
+  "life_days": 28,
+  "price": 2.45,
+  "storage": "Keep frozen below -18\u00b0C.",
+  "freezable": true
+ },
+ "mixed_veg_frozen": {
+  "url": "https://www.ocado.com/products/56162011",
+  "title": "Birds Eye Country Mixed Vegetables - Ocado",
+  "nutrition": {
+   "basis": "As Sold Provides:",
+   "columns": [
+    "Typical Values",
+    "As Sold Provides:",
+    "Per Serving Microwaved Provides:"
+   ],
+   "kj": 179.0,
+   "kcal": 43.0,
+   "fat": 0.6,
+   "sat": 0.1,
+   "carbs": 4.9,
+   "sugars": 3.6,
+   "fibre": 3.4,
+   "protein": 2.7,
+   "salt": 0.03
+  },
+  "price": 3.0,
+  "storage": "Keep Frozen",
+  "freezable": false
+ },
+ "berries_frozen": {
+  "url": "https://www.ocado.com/products/409673011",
+  "title": "Ocado Frozen Summer Fruits - Ocado",
+  "nutrition": {
+   "basis": "Per  100g",
+   "columns": [
+    "Typical Values <br>(As Sold)",
+    "Per <br>100g",
+    "Per<br>80g",
+    "% RI <br>Per<br>80g",
+    "\\*Reference <br>Intake"
+   ],
+   "kj": 145.0,
+   "kcal": 35.0,
+   "fat": 0.0,
+   "sat": 0.0,
+   "carbs": 5.4,
+   "sugars": 5.4,
+   "fibre": 4.0,
+   "protein": 1.0,
+   "salt": 0.0
+  },
+  "price": 3.0,
+  "storage": "Keep frozen below -18\u00baC. Once defrosted, keep refrigerated and consume within 24 hours.",
+  "freezable": true
+ },
+ "mango_frozen": {
+  "url": "https://www.ocado.com/products/409678011",
+  "title": "Ocado Frozen Mango Chunks - Ocado",
+  "nutrition": {
+   "basis": "Per  100g",
+   "columns": [
+    "Typical Values",
+    "Per <br>100g",
+    "Per Serving <br>(80g)",
+    "% RI Per Serving <br>(80g)",
+    "\\*Reference <br>Intake"
+   ],
+   "kj": 220.0,
+   "kcal": 52.0,
+   "fat": 0.6,
+   "sat": 0.2,
+   "carbs": 10.0,
+   "sugars": 10.0,
+   "fibre": 1.1,
+   "protein": 0.7,
+   "salt": 0.0
+  },
+  "price": 3.1,
+  "storage": "Keep frozen below -18\u00baC. Once defrosted, use within 24 hours. **Defrost Instructions:** Remove required amount from packaging. Defrost in a refrigerator for 8-12 hours or at room temperature for 1\u00bd-2 hours. Once defrosted, keep refrigerated and consume within 24 hours.",
+  "freezable": true
+ },
+ "chickpeas": {
+  "url": "https://www.ocado.com/products/293721011",
+  "title": "Ocado Chickpeas in Water - Ocado",
+  "nutrition": {
+   "basis": "Per  100g",
+   "columns": [
+    "Typical Values<br>(Drained)",
+    "Per <br>100g",
+    "Per <br>Serving (80g)",
+    "\\*Reference <br>Intake"
+   ],
+   "kj": 512.0,
+   "kcal": 122.0,
+   "fat": 2.7,
+   "sat": 0.4,
+   "carbs": 14.0,
+   "sugars": 0.5,
+   "fibre": 8.1,
+   "protein": 6.4,
+   "salt": 0.03
+  },
+  "price": 0.45,
+  "storage": "Store in a cool dry place. Once opened, pour contents into a non-metallic container, cover, refrigerate and consume within 2 days.",
+  "freezable": true
+ },
+ "kidney_beans": {
+  "url": "https://www.ocado.com/products/293717011",
+  "title": "Ocado Red Kidney Beans in Water - Ocado",
+  "nutrition": {
+   "basis": "Per  100g",
+   "columns": [
+    "Typical Values <br>(Drained)",
+    "Per <br>100g",
+    "Per Serving (80g)",
+    "\\*Reference <br>Intake"
+   ],
+   "kj": 418.0,
+   "kcal": 99.0,
+   "fat": 0.8,
+   "sat": 0.2,
+   "carbs": 11.0,
+   "sugars": 0.5,
+   "fibre": 7.5,
+   "protein": 8.3,
+   "salt": 0.02
+  },
+  "price": 0.39,
+  "storage": "Store in a cool, dry place. Once opened, pour contents into a non-metallic container, cover, refrigerate and consume within 2 days.",
+  "freezable": true
+ },
+ "black_beans": {
+  "url": "https://www.ocado.com/products/414453011",
+  "title": "Ocado Black Beans in Water - Ocado",
+  "nutrition": {
+   "basis": "Per  100g",
+   "columns": [
+    "Typical Values <br>(Drained)",
+    "Per <br>100g",
+    "Per Serving (126g)",
+    "\\*Reference <br>Intake"
+   ],
+   "kj": 456.0,
+   "kcal": 108.0,
+   "fat": 0.9,
+   "sat": 0.2,
+   "carbs": 15.0,
+   "sugars": 0.8,
+   "fibre": 5.7,
+   "protein": 7.2,
+   "salt": 0.05
+  },
+  "price": 0.47,
+  "storage": "Store in a cool dry place. Once opened, pour contents into a non-metallic container, cover, refrigerate and consume within 2 days.",
+  "freezable": false
+ },
+ "chopped_tomatoes": {
+  "url": "https://www.ocado.com/products/301848011",
+  "title": "Ocado Italian Chopped Tomatoes - Ocado",
+  "nutrition": {
+   "basis": "Per  100g",
+   "columns": [
+    "Typical Values <br>(Cooked)",
+    "Per <br>100g",
+    "Per 1/2 <br>Can (200g)",
+    "\\*Reference <br>Intake"
+   ],
+   "kj": 114.0,
+   "kcal": 27.0,
+   "fat": 0.0,
+   "sat": 0.0,
+   "carbs": 4.4,
+   "sugars": 3.4,
+   "fibre": 0.8,
+   "protein": 1.1,
+   "salt": 0.0
+  },
+  "price": 0.47,
+  "storage": "Store in a cool, dry place. Once opened, store in a non-metallic airtight container. Keep refrigerated and use within 2 days.",
+  "freezable": false
+ },
+ "passata": {
+  "url": "https://www.ocado.com/products/57084011",
+  "title": "Ocado Italian Passata - Ocado",
+  "nutrition": {
+   "basis": "Per  100g",
+   "columns": [
+    "Typical Values <br>(Cooked)",
+    "Per <br>100g",
+    "Per 1/4 <br>Bottle (170g)",
+    "\\*Reference <br>Intake"
+   ],
+   "kj": 125.0,
+   "kcal": 30.0,
+   "fat": 0.0,
+   "sat": 0.0,
+   "carbs": 4.9,
+   "sugars": 3.9,
+   "fibre": 1.5,
+   "protein": 1.2,
+   "salt": 0.38
+  },
+  "price": 0.8,
+  "storage": "Store in a cool, dry place. Once opened, keep refrigerated and use within 2 days.",
+  "opened_days": 2,
+  "freezable": false
+ },
+ "coconut_milk": {
+  "url": "https://www.ocado.com/products/640125011",
+  "title": "Tropical Sun 100% Natural Coconut Milk - Ocado",
+  "nutrition": {
+   "basis": "per 100g",
+   "columns": [
+    "Typical Values",
+    "per 100g"
+   ],
+   "kcal": 112.0,
+   "kj": 468.0,
+   "fat": 12.0,
+   "sat": 10.0,
+   "carbs": 2.0,
+   "sugars": 2.0,
+   "fibre": 0.0,
+   "protein": 0.0,
+   "salt": 0.0
+  },
+  "price": 1.5,
+  "was_price": 2.0,
+  "offer_ends": "2026-12-29",
+  "freezable": false
+ },
+ "soy_sauce": {
+  "url": "https://www.ocado.com/products/596388011",
+  "title": "M&S Dark Soy Sauce - Ocado",
+  "nutrition": {
+   "basis": "Per 100ml:",
+   "columns": [
+    "Typical Values",
+    "Per 100ml:"
+   ],
+   "kcal": 106.0,
+   "kj": 449.0,
+   "fat": 0.0,
+   "sat": 0.0,
+   "carbs": 23.7,
+   "sugars": 15.3,
+   "fibre": 0.0,
+   "protein": 2.7,
+   "salt": 17.58
+  },
+  "price": 1.2,
+  "freezable": false
+ },
+ "teriyaki": {
+  "url": "https://www.ocado.com/products/602828011",
+  "title": "Blue Dragon Teriyaki Sauce - Ocado",
+  "nutrition": {
+   "basis": "per 100ml",
+   "columns": [
+    "Typical Values",
+    "per 100ml"
+   ],
+   "kcal": 262.0,
+   "kj": 1114.0,
+   "fat": 0.0,
+   "sat": 0.0,
+   "carbs": 64.0,
+   "sugars": 60.0,
+   "fibre": 0.0,
+   "protein": 1.5,
+   "salt": 7.9
+  },
+  "price": 2.4,
+  "freezable": false
+ },
+ "sesame_oil": {
+  "url": "https://www.ocado.com/products/391985011",
+  "title": "Lee Kum Kee Pure Sesame Oil - Ocado",
+  "nutrition": {
+   "basis": "Per 100 mL",
+   "columns": [
+    "Typical Values",
+    "Per 100 mL"
+   ],
+   "kcal": 828.0,
+   "kj": 3404.0,
+   "fat": 92.0,
+   "sat": 15.0,
+   "carbs": 0.0,
+   "sugars": 0.0,
+   "protein": 0.0,
+   "salt": 0.0
+  },
+  "price": 2.6,
+  "was_price": 3.5,
+  "offer_ends": "2026-12-29",
+  "freezable": false
+ },
+ "olive_oil_spray": {
+  "url": "https://www.ocado.com/products/661991011",
+  "title": "Filippo Berio Extra Virgin Olive Oil Spray - Ocado",
+  "nutrition": {
+   "basis": "per 100 ml",
+   "columns": [
+    "Typical Values",
+    "per 100 ml",
+    "per portion (1 second) 1.8 ml"
+   ],
+   "kj": 3378.0,
+   "kcal": 822.0,
+   "fat": 91.3,
+   "sat": 13.9,
+   "carbs": 0.0,
+   "sugars": 0.0,
+   "protein": 0.0,
+   "salt": 0.0
+  },
+  "price": 2.5,
+  "was_price": 5.0,
+  "offer_ends": "2026-12-29",
+  "freezable": false
+ },
+ "honey": {
+  "url": "https://www.ocado.com/products/412808011",
+  "title": "Hilltop Honey Blossom Squeezy - Ocado",
+  "nutrition": {
+   "basis": "(Per 100g)",
+   "columns": [
+    "Typical Values",
+    "(Per 100g)"
+   ],
+   "kcal": 307.0,
+   "kj": 1306.0,
+   "fat": 0.0,
+   "sat": 0.0,
+   "carbs": 76.0,
+   "sugars": 76.0,
+   "fibre": 0.0,
+   "protein": 0.0,
+   "salt": 0.03
+  },
+  "price": 2.0,
+  "was_price": 2.6,
+  "offer_ends": "2026-12-29",
+  "freezable": true
+ },
+ "peanut_butter": {
+  "url": "https://www.ocado.com/products/428251011",
+  "title": "Pip & Nut Crunchy Peanut Butter - Ocado",
+  "nutrition": {
+   "basis": "Per 100g",
+   "columns": [
+    "Typical Values",
+    "Per 100g",
+    "Per 15g serving"
+   ],
+   "kj": 2475.0,
+   "kcal": 595.0,
+   "fat": 49.0,
+   "sat": 6.1,
+   "carbs": 10.0,
+   "sugars": 5.4,
+   "fibre": 7.5,
+   "protein": 27.0,
+   "salt": 0.53
+  },
+  "price": 5.95,
+  "was_price": 7.5,
+  "offer_ends": "2026-12-29",
+  "freezable": false
+ },
+ "sriracha": {
+  "url": "https://www.ocado.com/products/526925011",
+  "title": "Thai Dragon Sriracha - Ocado",
+  "nutrition": {
+   "basis": "Per 100g",
+   "columns": [
+    "Typical Values",
+    "Per 100g"
+   ],
+   "kcal": 141.0,
+   "kj": 597.0,
+   "fat": 1.0,
+   "sat": 0.0,
+   "carbs": 30.0,
+   "sugars": 24.0,
+   "protein": 2.0,
+   "salt": 7.4
+  },
+  "price": 2.75,
+  "freezable": false
+ },
+ "sweet_chilli": {
+  "url": "https://www.ocado.com/products/526924011",
+  "title": "Thai Dragon Sweet Chilli - Ocado",
+  "nutrition": {
+   "basis": "Per 100g",
+   "columns": [
+    "Typical Values",
+    "Per 100g"
+   ],
+   "kcal": 152.0,
+   "kj": 643.0,
+   "fat": 0.0,
+   "sat": 0.0,
+   "carbs": 37.0,
+   "sugars": 35.0,
+   "protein": 0.0,
+   "salt": 2.7
+  },
+  "price": 1.9,
+  "was_price": 2.55,
+  "offer_ends": "2026-12-29",
+  "freezable": false
+ },
+ "light_mayo": {
+  "url": "https://www.ocado.com/products/56887011",
+  "title": "Hellmann's Light Squeezy Mayonnaise - Ocado",
+  "nutrition": {
+   "basis": "Per 100g Unprepared",
+   "columns": [
+    "Typical Values",
+    "Per 100g Unprepared",
+    "Per Serving Unprepared",
+    "%\\\\* per portion\\*\\*"
+   ],
+   "kj": 1113.0,
+   "kcal": 266.0,
+   "fat": 26.0,
+   "sat": 2.6,
+   "carbs": 6.1,
+   "sugars": 2.3,
+   "fibre": 0.0,
+   "protein": 0.0,
+   "salt": 1.7
+  },
+  "price": 3.0,
+  "was_price": 3.9,
+  "offer_ends": "2026-12-29",
+  "storage": "Do Not Freeze",
+  "freezable": false
+ },
+ "stock_cubes": {
+  "url": "https://www.ocado.com/products/692761011",
+  "title": "Knorr 8 x 10g Chicken Stock Cubes - Ocado",
+  "nutrition": {
+   "basis": "Per 100ml Prepared",
+   "columns": [
+    "Typical Values",
+    "Per 100ml Prepared",
+    "Per 100g Unprepared",
+    "Per Serving Prepared",
+    "%\\\\* per portion\\*\\*"
+   ],
+   "kj": 29.0,
+   "kcal": 7.0,
+   "fat": 0.0,
+   "sat": 0.3,
+   "carbs": 0.6,
+   "sugars": 0.0,
+   "fibre": 0.0,
+   "protein": 0.0,
+   "salt": 0.74
+  },
+  "price": 1.5,
+  "was_price": 2.1,
+  "offer_ends": "2026-12-29",
+  "freezable": false
+ },
+ "cornflour": {
+  "url": "https://www.ocado.com/products/505492011",
+  "title": "M&S Cornflour - Ocado",
+  "nutrition": {
+   "basis": "per 100g",
+   "columns": [
+    "Typical Values",
+    "per 100g",
+    "Reference intake (adult)"
+   ],
+   "kj": 1551.0,
+   "kcal": 365.0,
+   "fat": 0.3,
+   "sat": 0.0,
+   "carbs": 90.0,
+   "sugars": 0.0,
+   "fibre": 0.0,
+   "protein": 0.6,
+   "salt": 0.0
+  },
+  "price": 1.4,
+  "storage": "For Best Before End, see top of pack. Store in a cool, dry place.",
+  "freezable": false
+ },
+ "oyster_sauce": {
+  "url": "https://www.ocado.com/products/459564011",
+  "title": "Lee Kum Kee Panda Oyster Sauce - Ocado",
+  "nutrition": {
+   "basis": "Per 100 g",
+   "columns": [
+    "Typical Values",
+    "Per 100 g"
+   ],
+   "kcal": 113.0,
+   "kj": 479.0,
+   "fat": 0.0,
+   "sat": 0.0,
+   "carbs": 27.0,
+   "sugars": 21.0,
+   "protein": 1.2,
+   "salt": 11.5
+  },
+  "price": 2.8,
+  "freezable": false
+ },
+ "hoisin": {
+  "url": "https://www.ocado.com/products/554120011",
+  "title": "Lee Kum Kee Sweet Hoisin Sauce - Ocado",
+  "nutrition": {
+   "basis": "Per 100 g",
+   "columns": [
+    "Typical Values",
+    "Per 100 g"
+   ],
+   "kcal": 211.0,
+   "kj": 894.0,
+   "fat": 1.5,
+   "sat": 0.3,
+   "carbs": 48.0,
+   "sugars": 44.0,
+   "protein": 1.3,
+   "salt": 6.9
+  },
+  "price": 3.0,
+  "was_price": 4.0,
+  "offer_ends": "2026-12-29",
+  "freezable": false
+ },
+ "fish_sauce": {
+  "url": "https://www.ocado.com/products/690115011",
+  "title": "Healthy Boy Fish Sauce - Ocado",
+  "nutrition": {
+   "basis": "Per 100 ml",
+   "columns": [
+    "Typical Values",
+    "Per 100 ml"
+   ],
+   "kcal": 37.0,
+   "kj": 156.0,
+   "fat": 0.0,
+   "carbs": 4.8,
+   "protein": 4.4,
+   "salt": 24.6
+  },
+  "price": 1.7,
+  "freezable": false
+ },
+ "lime_juice": {
+  "url": "https://www.ocado.com/products/522441011",
+  "title": "M&S Lime Juice - Ocado",
+  "nutrition": {
+   "basis": "per 100 ml",
+   "columns": [
+    "Typical Values",
+    "per 100 ml",
+    "Reference intake (adult)"
+   ],
+   "kj": 129.0,
+   "kcal": 30.0,
+   "fat": 0.5,
+   "sat": 0.1,
+   "carbs": 1.2,
+   "sugars": 1.2,
+   "fibre": 0.5,
+   "protein": 1.0,
+   "salt": 0.05
+  },
+  "price": 1.25,
+  "storage": "For Best Before End, see top of cap. Store in a cool, dry place. Once opened, refrigerate and use within 4 weeks.",
+  "opened_days": 28,
+  "freezable": false
+ },
+ "lemon_juice": {
+  "url": "https://www.ocado.com/products/522439011",
+  "title": "M&S Lemon Juice - Ocado",
+  "nutrition": {
+   "basis": "per 100ml:",
+   "columns": [
+    "Typical Values",
+    "per 100ml:"
+   ],
+   "kcal": 33.0,
+   "kj": 141.0,
+   "fat": 0.5,
+   "sat": 0.1,
+   "carbs": 2.1,
+   "sugars": 2.1,
+   "fibre": 0.5,
+   "protein": 1.0,
+   "salt": 0.08
+  },
+  "price": 1.1,
+  "storage": "For Best Before End, see top of cap. Store in a cool, dry place. Once opened, refrigerate and use within 4 weeks.",
+  "opened_days": 28,
+  "freezable": false
+ },
+ "cumin": {
+  "url": "https://www.ocado.com/products/694874011",
+  "title": "East End Cumin Powder - Ocado",
+  "nutrition": null,
+  "price": 1.1,
+  "was_price": 1.3,
+  "offer_ends": "2026-12-29",
+  "freezable": true
+ },
+ "chilli_flakes": {
+  "url": "https://www.ocado.com/products/232698011",
+  "title": "East End Crushed Chilli - Ocado",
+  "nutrition": null,
+  "price": 1.15,
+  "was_price": 1.4,
+  "offer_ends": "2026-12-29",
+  "freezable": false
+ },
+ "chilli_powder": {
+  "url": "https://www.ocado.com/products/694619011",
+  "title": "East End Chilli Powder - Ocado",
+  "nutrition": null,
+  "price": 1.1,
+  "was_price": 1.3,
+  "offer_ends": "2026-12-29",
+  "freezable": true
+ },
+ "turmeric": {
+  "url": "https://www.ocado.com/products/695205011",
+  "title": "East End Turmeric - Ocado",
+  "nutrition": null,
+  "price": 2.5,
+  "freezable": false
+ },
+ "ground_coriander": {
+  "url": "https://www.ocado.com/products/694869011",
+  "title": "East End Ground Coriander - Ocado",
+  "nutrition": null,
+  "price": 1.1,
+  "was_price": 1.3,
+  "offer_ends": "2026-12-29",
+  "freezable": true
+ },
+ "garam_masala": {
+  "url": "https://www.ocado.com/products/11132011",
+  "title": "Bart Garam Masala Powder - Ocado",
+  "nutrition": {
+   "basis": "(per 100g as sold):",
+   "columns": [
+    "Typical Values",
+    "(per 100g as sold):"
+   ],
+   "kcal": 338.0,
+   "kj": 1403.0,
+   "fat": 13.4,
+   "sat": 1.4,
+   "carbs": 26.4,
+   "sugars": 1.1,
+   "protein": 11.6,
+   "salt": 0.2
+  },
+  "price": 3.0,
+  "smart_pass_price": 2.7,
+  "storage": "Store in a dark, cool, dry place.",
+  "freezable": true
+ },
+ "garlic_granules": {
+  "url": "https://www.ocado.com/products/514795011",
+  "title": "Cook with M&S Garlic Granules - Ocado",
+  "nutrition": null,
+  "price": 1.5,
+  "storage": "For Best Before End, see base of jar. Store in a cool, dry place, away from sunlight.",
+  "freezable": true
+ },
+ "onion_granules": {
+  "url": "https://www.ocado.com/products/632381011",
+  "title": "M&S Onion Granules - Ocado",
+  "nutrition": null,
+  "price": 1.5,
+  "freezable": false
+ },
+ "oregano": {
+  "url": "https://www.ocado.com/products/518834011",
+  "title": "M&S Dried Oregano - Ocado",
+  "nutrition": null,
+  "price": 1.5,
+  "storage": "For Best Before End, see base of jar. Store in a cool, dry place, away from sunlight.",
+  "freezable": true
+ },
+ "black_pepper": {
+  "url": "https://www.ocado.com/products/316753011",
+  "title": "Schwartz Ground Black Pepper Jar - Ocado",
+  "nutrition": null,
+  "price": 2.3,
+  "freezable": true
+ },
+ "red_curry_paste": {
+  "url": "https://www.ocado.com/products/280493011",
+  "title": "Blue Dragon Thai Red Curry Paste Pot - Ocado",
+  "nutrition": {
+   "basis": "per 100g",
+   "columns": [
+    "Typical Values",
+    "per 100g"
+   ],
+   "kcal": 284.0,
+   "kj": 1176.0,
+   "fat": 23.0,
+   "sat": 19.0,
+   "carbs": 11.0,
+   "sugars": 8.8,
+   "fibre": 8.3,
+   "protein": 4.2,
+   "salt": 3.8
+  },
+  "price": 1.25,
+  "freezable": false
+ },
+ "green_curry_paste": {
+  "url": "https://www.ocado.com/products/596386011",
+  "title": "M&S Thai Green Curry Paste - Ocado",
+  "nutrition": {
+   "basis": "per 100g:",
+   "columns": [
+    "Typical Values",
+    "per 100g:"
+   ],
+   "kcal": 127.0,
+   "kj": 528.0,
+   "fat": 9.4,
+   "sat": 2.9,
+   "carbs": 8.0,
+   "sugars": 4.2,
+   "fibre": 2.7,
+   "protein": 1.3,
+   "salt": 1.9
+  },
+  "price": 2.4,
+  "freezable": false
+ },
+ "harissa": {
+  "url": "https://www.ocado.com/products/279413011",
+  "title": "Belazu Rose Harissa Paste - Ocado",
+  "nutrition": {
+   "basis": "per 100g",
+   "columns": [
+    "Typical Values",
+    "per 100g"
+   ],
+   "kcal": 459.0,
+   "kj": 1891.0,
+   "fat": 44.2,
+   "sat": 11.0,
+   "carbs": 9.5,
+   "sugars": 4.1,
+   "fibre": 7.3,
+   "protein": 2.9,
+   "salt": 4.0
+  },
+  "price": 3.95,
+  "was_price": 4.95,
+  "offer_ends": "2026-12-29",
+  "smart_pass_price": 4.45,
+  "storage": "Once opened, keep refrigerated for up to 4 weeks.",
+  "opened_days": 28,
+  "freezable": false
+ },
+ "gochujang": {
+  "url": "https://www.ocado.com/products/670166011",
+  "title": "Yutaka Gochujang - Ocado",
+  "nutrition": {
+   "basis": "per 100g:",
+   "columns": [
+    "Typical Values",
+    "per 100g:"
+   ],
+   "kcal": 223.0,
+   "kj": 934.0,
+   "fat": 2.4,
+   "sat": 0.3,
+   "carbs": 45.0,
+   "sugars": 37.0,
+   "fibre": 2.4,
+   "protein": 3.4,
+   "salt": 5.7
+  },
+  "price": 2.3,
+  "freezable": false
+ },
+ "chipotle_paste": {
+  "url": "https://www.ocado.com/products/421557011",
+  "title": "Santa Maria Chipotle Paste - Ocado",
+  "nutrition": {
+   "basis": "per 100g:",
+   "columns": [
+    "Typical Values",
+    "per 100g:"
+   ],
+   "kcal": 43.0,
+   "kj": 181.0,
+   "fat": 0.0,
+   "carbs": 6.5,
+   "fibre": 3.1,
+   "protein": 1.8,
+   "salt": 1.7
+  },
+  "price": 1.8,
+  "was_price": 2.2,
+  "offer_ends": "2026-12-29",
+  "freezable": false
+ },
+ "tikka_paste": {
+  "url": "https://www.ocado.com/products/374360011",
+  "title": "Patak's Tikka Masala Curry Paste Pot - Ocado",
+  "nutrition": {
+   "basis": "Per 100g",
+   "columns": [
+    "Typical Values",
+    "Per 100g",
+    "Per Pot"
+   ],
+   "kcal": 270.0,
+   "kj": 1117.0,
+   "fat": 22.9,
+   "sat": 1.7,
+   "carbs": 7.8,
+   "sugars": 0.8,
+   "protein": 3.0,
+   "salt": 4.7
+  },
+  "price": 2.0,
+  "freezable": false
+ },
+ "fajita_seasoning": {
+  "url": "https://www.ocado.com/products/421549011",
+  "title": "Santa Maria Medium Fajita Seasoning Mix - Ocado",
+  "nutrition": {
+   "basis": "Per 100g",
+   "columns": [
+    "Typical Values",
+    "Per 100g",
+    "Per 1/8 pack (3.5g)"
+   ],
+   "kcal": 285.0,
+   "kj": 1197.0,
+   "fat": 6.5,
+   "sat": 0.4,
+   "carbs": 41.0,
+   "sugars": 15.0,
+   "fibre": 13.0,
+   "protein": 9.2,
+   "salt": 17.9
+  },
+  "price": 0.9,
+  "was_price": 1.35,
+  "offer_ends": "2026-12-29",
+  "freezable": false
+ },
+ "pesto": {
+  "url": "https://www.ocado.com/products/50085011",
+  "title": "Filippo Berio Classic Pesto - Ocado",
+  "nutrition": {
+   "basis": "(Per 100g)",
+   "columns": [
+    "Typical Values",
+    "(Per 100g)"
+   ],
+   "kcal": 381.0,
+   "kj": 1572.0,
+   "fat": 37.0,
+   "sat": 5.4,
+   "carbs": 7.1,
+   "sugars": 2.1,
+   "protein": 3.8,
+   "salt": 2.7
+  },
+  "price": 2.0,
+  "was_price": 2.8,
+  "offer_ends": "2026-12-29",
+  "storage": "Refrigerate once opened and use within two weeks.",
+  "freezable": false
+ },
+ "peri_peri": {
+  "url": "https://www.ocado.com/products/319686011",
+  "title": "Nando's Peri-Peri Sauce Medium - Ocado",
+  "nutrition": {
+   "basis": "Average Quantity per 100g",
+   "columns": [
+    "Typical Values",
+    "Average Quantity per 100g",
+    "Average Quantity per Serving"
+   ],
+   "kj": 203.0,
+   "kcal": 49.0,
+   "fat": 4.2,
+   "sat": 0.6,
+   "carbs": 1.4,
+   "sugars": 1.1,
+   "protein": 0.6,
+   "salt": 5.2
+  },
+  "price": 3.5,
+  "was_price": 4.5,
+  "offer_ends": "2026-12-29",
+  "freezable": false
+ },
+ "tahini": {
+  "url": "https://www.ocado.com/products/701943011",
+  "title": "Epicure Tahini - Ocado",
+  "nutrition": {
+   "basis": "Per 100g",
+   "columns": [
+    "Typical Values",
+    "Per 100g"
+   ],
+   "kcal": 648.0,
+   "kj": 2681.0,
+   "fat": 56.0,
+   "sat": 8.6,
+   "carbs": 11.0,
+   "sugars": 1.1,
+   "fibre": 10.2,
+   "protein": 20.0,
+   "salt": 0.3
+  },
+  "price": 2.25,
+  "was_price": 2.95,
+  "offer_ends": "2026-12-29",
+  "freezable": false
+ },
+ "mirin": {
+  "url": "https://www.ocado.com/products/596378011",
+  "title": "Kikkoman Japanese Sweet Mirin-Style Cooking Seasoning - Ocado",
+  "nutrition": {
+   "basis": "per 100 ml",
+   "columns": [
+    "Typical Values",
+    "per 100 ml"
+   ],
+   "kcal": 331.0,
+   "kj": 1405.0,
+   "fat": 0.0,
+   "sat": 0.0,
+   "carbs": 82.0,
+   "sugars": 61.0,
+   "protein": 0.0,
+   "salt": 0.08
+  },
+  "price": 2.0,
+  "freezable": false
+ },
+ "mozzarella": {
+  "url": "https://www.ocado.com/products/528029011",
+  "title": "M&S Grated Mozzarella - Ocado",
+  "nutrition": {
+   "basis": "per 100g",
+   "columns": [
+    "Typical Values",
+    "per 100g",
+    "per 30g serving",
+    "Reference intake (adult)"
+   ],
+   "kj": 1186.0,
+   "kcal": 285.0,
+   "fat": 19.5,
+   "sat": 12.3,
+   "carbs": 3.8,
+   "sugars": 0.6,
+   "fibre": 0.9,
+   "protein": 23.1,
+   "salt": 1.43
+  },
+  "life_days": 14,
+  "price": 2.9,
+  "storage": "For Best Before, see front of pack. Keep refrigerated 0\u00b0C to +5\u00b0C. Not suitable for freezing. Once opened, eat within 3 days.",
+  "opened_days": 3,
+  "freezable": false
+ },
+ "smoked_paprika": {
+  "url": "https://www.ocado.com/products/60805011",
+  "title": "Bart Sweet Smoked Paprika - Ocado",
+  "nutrition": null,
+  "price": 2.5,
+  "smart_pass_price": 2.25,
+  "storage": "Store in a dark, cool, dry place.",
+  "freezable": false
+ },
+ "cheddar_light": {
+  "url": "https://www.ocado.com/products/673817011",
+  "title": "Cathedral City High Protein Half Fat Grated Cheddar Cheese - Ocado",
+  "nutrition": {
+   "basis": "per 100g",
+   "columns": [
+    "Typical Values",
+    "per 100g",
+    "per 30g serving"
+   ],
+   "kcal": 274.0,
+   "kj": 1142.0,
+   "fat": 16.3,
+   "carbs": 1.5,
+   "protein": 30.2,
+   "salt": 1.9
+  },
+  "life_days": 14,
+  "price": 2.15,
+  "was_price": 2.65,
+  "offer_ends": "2026-12-29",
+  "storage": "Suitable for Home Freezing; Keep Refrigerated",
+  "freezable": true
+ },
+ "guacamole": {
+  "url": "https://www.ocado.com/products/625390011",
+  "title": "Ocado Guacamole - Ocado",
+  "nutrition": {
+   "basis": "Per 100g",
+   "columns": [
+    "Typical Values <br>(As Sold)",
+    "Per<br>100g",
+    "\\*Reference<br>Intake"
+   ],
+   "kj": 452.0,
+   "kcal": 109.0,
+   "fat": 9.3,
+   "sat": 2.5,
+   "carbs": 2.7,
+   "sugars": 0.7,
+   "fibre": 3.6,
+   "protein": 1.9,
+   "salt": 0.9
+  },
+  "life_days": 3,
+  "price": 1.4,
+  "storage": "Keep refrigerated 0 to +5\u00b0C. Once opened, consume within 2 days. Do not exceed the Use By Date.",
+  "opened_days": 2,
+  "freezable": false
+ },
+ "pepperoni": {
+  "url": "https://www.ocado.com/products/317913011",
+  "title": "Ocado Sliced Spicy Pepperoni - Ocado",
+  "nutrition": {
+   "basis": "Per  100g",
+   "columns": [
+    "Typical Values",
+    "Per <br>100g",
+    "Per <br>1/5 pack",
+    "\\*Reference <br>Intake"
+   ],
+   "kj": 1714.0,
+   "kcal": 414.0,
+   "fat": 37.0,
+   "sat": 14.0,
+   "carbs": 1.8,
+   "sugars": 0.0,
+   "fibre": 0.9,
+   "protein": 18.0,
+   "salt": 3.0
+  },
+  "life_days": 7,
+  "price": 2.35,
+  "storage": "Keep refrigerated 0 to +5\u00b0C. Once opened, consume within 2 days. Do not exceed the Use By date. Not suitable for freezing.",
+  "opened_days": 2,
+  "freezable": false
+ }
+}
