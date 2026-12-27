@@ -18,7 +18,7 @@ const t = {
   bg: "#EFEEF7", panel: "#FFFFFF", card: "#FFFFFF", cardHi: "#E8E2FF",
   line: "#E1E0EE", text: "#161838", soft: "#484B6E", dim: "#686B8C",
   teal: "#1E8F63", amber: "#A8580F", peri: "#6D4AFF", coral: "#C2413B", violet: "#7A4FD6",
-  ink: "#171A4A", ink2: "#232766", inkText: "#C4C6EE", mint: "#2CB67D",
+  yolk: "#FFC83D", ink: "#171A4A", ink2: "#232766", inkText: "#C4C6EE", mint: "#2CB67D",
   shadow: "0 1px 2px rgba(23,26,74,.05), 0 8px 24px rgba(23,26,74,.07)",
 };
 const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif';
@@ -1197,7 +1197,7 @@ function App({ session }) {
         .bar button.tab{background:none;border:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:56px;font-size:11px;font-weight:600;color:${t.dim};position:relative}
         .bar button.tab[aria-current]{color:${t.peri}}
         .bar button.tab[aria-current]:after{content:"";position:absolute;bottom:2px;width:5px;height:5px;border-radius:3px;background:${t.peri}}
-        .bar button.logbtn{width:64px;height:64px;border-radius:32px;border:none;background:${t.peri};color:#fff;display:grid;place-items:center;margin:-22px auto 0;box-shadow:0 10px 24px rgba(109,74,255,.45),0 0 0 6px ${t.bg}}
+        .bar button.logbtn{width:64px;height:64px;border-radius:32px;border:none;background:${t.yolk};color:${t.ink};display:grid;place-items:center;margin:-22px auto 0;box-shadow:0 10px 24px rgba(200,140,0,.4),0 0 0 6px ${t.bg}}
         .press{transition:transform .16s var(--ease),background-color .16s}.press:active{transform:scale(.97)}
         .bar button.logbtn:active{transform:scale(.94)}
         .seg{display:grid;grid-template-columns:1fr 1fr;padding:3px;background:#E3E1F0;border-radius:14px;margin:0 0 14px}
