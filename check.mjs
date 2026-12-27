@@ -27,8 +27,8 @@ const CAP = Number(process.env.CAP || 68);
 if (process.env.PRICES === "regular") pricing.regular = true;
 const DISLIKES = (process.env.DISLIKES ?? "corn,salmon").split(",").filter(Boolean);
 const RULES = [{ text: "Burger on Fridays", kind: "standing" }];
-// Meals he eats out for, left open on the plan. OUT="" plans all 21.
-const OUT = parseOut((process.env.OUT ?? "Sat Dinner,Wed Lunch").split(",").filter(Boolean));
+// The app plans all 21 meals; eating out is marked per meal. OUT="Sat Dinner,Wed Lunch" tests open slots.
+const OUT = parseOut((process.env.OUT ?? "").split(",").filter(Boolean));
 const fullDays = { n: 0, hit: 0, kcal: 0, protein: 0 }, outDays = { n: 0, hit: 0, kcal: 0, protein: 0 };
 const N = Number(process.argv[2] || 150);
 
