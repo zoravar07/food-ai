@@ -8,6 +8,7 @@ import { allIngredients, estimateItemCost, weekCostOf, tooLate, products, isStap
 import { buildGroceryList, weeklyCostOf } from "./groceryListGenerator.js";
 import { DAY_NAMES } from "./weeks.js";
 import { toTemplates } from "./engine/generate.js";
+import { packetMacros, homeLabel } from "./homeStock.js";
 
 const allDb = allIngredients;
 const dbById = new Map(allDb.map((x) => [x.id, x]));
@@ -186,11 +187,52 @@ export function parseOut(list = []) {
 
 /** The day's targets once any eaten-out meal is taken off. */
 export function dayTargets(targets, meals = []) {
-  const out = meals.filter((m) => m?.eatOut);
-  if (!out.length) return targets;
+  const out = meals.filter((m) => m?.eatOut && !m.home);
+  const homeK = meals.filter((m) => m?.home).reduce((s, m) => s + (m.kcal || 0), 0);
+  const homeP = meals.filter((m) => m?.home).reduce((s, m) => s + (m.protein || 0), 0);
+  if (!out.length && !homeK) return targets;
+  if (!out.length) return { ...targets, targetKcal: Math.max(0, Math.round(targets.targetKcal - homeK)), protein: Math.max(0, Math.round(targets.protein - homeP)) };
   const k = out.reduce((a, m) => a + (OUT_SHARE[m.slot]?.kcal ?? 0.3), 0);
   const p = out.reduce((a, m) => a + (OUT_SHARE[m.slot]?.protein ?? 0.3), 0);
-  return { ...targets, targetKcal: Math.round(targets.targetKcal * (1 - k)), protein: Math.round(targets.protein * (1 - p)) };
+  return { ...targets, targetKcal: Math.max(0, Math.round(targets.targetKcal * (1 - k) - homeK)), protein: Math.max(0, Math.round(targets.protein * (1 - p) - homeP)) };
+}
+
+/** Home-cooked freezer packets for the week. A home meal is a slot left open like eating out (nothing
+ *  bought, no pass fills it) that carries its own macros and the packets it uses. One per day at most,
+ *  3 to 4 a week, alternating dinner and lunch. Packs of parathas go with a main while any are left
+ *  (one packet = 2 parathas); a daal packet rides along when there is one. Only stock actually in the
+ *  freezer is planned, and `taken` lets a caller pass what earlier weeks already used.
+ *  home: { varieties, counts, perWeek }  ->  [{ day, slot, meal }] */
+export function planHomeMeals(home, days = DAY_NAMES, busy = [], taken = {}) {
+  if (!home?.varieties?.length) return [];
+  const left = { ...home.counts };
+  for (const [k, n] of Object.entries(taken)) left[k] = (left[k] || 0) - n;
+  const live = home.varieties.filter((v) => !v.archived);
+  const mains = live.filter((v) => v.kind === "main");
+  const daals = live.filter((v) => v.kind === "daal");
+  const carbs = live.filter((v) => v.kind === "carb");
+  const want = Math.max(0, Math.min(4, Math.round(home.perWeek ?? 3.5)));
+  const out = [];
+  // Alternate the days so they are spread (0, 2, 4, 6 of 7), dinner first.
+  const order = [1, 3, 5, 0, 2, 4, 6].filter((i) => i < days.length);
+  let rot = 0;
+  for (const di of order) {
+    if (out.length >= want) break;
+    const slot = out.length % 2 === 0 ? "Dinner" : "Lunch";
+    if (busy.some((o) => o.day === days[di] && (o.slot === slot))) continue;
+    const mainPool = mains.filter((v) => (left[v.id] || 0) > 0);
+    if (!mainPool.length) break;
+    const main = mainPool[rot++ % mainPool.length];
+    const packets = [{ varietyId: main.id, name: main.name, n: 1 }];
+    left[main.id]--;
+    const daal = daals.find((v) => (left[v.id] || 0) > 0);
+    if (daal && out.length % 2 === 1) { packets.push({ varietyId: daal.id, name: daal.name, n: 1 }); left[daal.id]--; }
+    const carb = carbs.find((v) => (left[v.id] || 0) > 0);
+    if (carb) { packets.push({ varietyId: carb.id, name: carb.name, n: 1 }); left[carb.id]--; }
+    const m = packetMacros(packets, home.varieties);
+    out.push({ day: days[di], slot, meal: { id: `home_${main.id}`, name: homeLabel(packets, home.varieties), items: [], eatOut: true, home: true, packets, kcal: Math.round(m.kcal), protein: Math.round(m.protein), time: 3, proteinAnchor: null, carbAnchor: null } });
+  }
+  return out;
 }
 
 /** The main protein of a meal, for variety. Chicken, mince, burgers, salmon, prawns, eggs. */
@@ -761,6 +803,7 @@ export function generateCandidateWeek(targets, budgetCap = 65, options = {}) {
   const pins = usablePins(options.pins, blocked);
   const outSlots = options.out || [];
   const isOut = (day, slot) => outSlots.some((o) => o.day === day && o.slot === slot);
+  const outMeal = (day, slot) => outSlots.find((o) => o.day === day && o.slot === slot)?.meal || EAT_OUT;
   const used = { breakfast: {}, lunch: {}, dinner: {}, snack: {}, dessert: {} };
   const expensiveCount = {};
   const proteinUsed = {};
@@ -794,7 +837,7 @@ export function generateCandidateWeek(targets, budgetCap = 65, options = {}) {
   const rawWeek = days.map((day, dayIndex) => {
     const choose = (slot) => {
       const k = slot.toLowerCase();
-      if (isOut(day, slot)) return EAT_OUT;
+      if (isOut(day, slot)) return outMeal(day, slot);
       if (pinnedTpl(day, slot)) return pinnedTpl(day, slot); // already counted above
       const lunchDinner = slot === "Lunch" || slot === "Dinner";
       const ok = (t) => !lateOn(t, dayIndex) && (!hasFruit(t) || fruitUsed < FRUIT_PER_WEEK)
@@ -1092,7 +1135,7 @@ function cheapestWeek(targets, budgetCap, options = {}) {
       const pin = pins.find((p) => p.day === day && p.slot === slot);
       return pin ? (templates[slot.toLowerCase()] || []).find((x) => x.id === pin.templateId) || null : null;
     };
-    const out = (slot) => ((options.out || []).some((o) => o.day === day && o.slot === slot) ? EAT_OUT : null);
+    const out = (slot) => { const o = (options.out || []).find((x) => x.day === day && x.slot === slot); return o ? (o.meal || EAT_OUT) : null; };
     const { meals, totals } = buildDayMeals(
       out("Breakfast") || pinned("Breakfast") || pick.breakfast,
       out("Lunch") || pinned("Lunch") || pick.lunch,
@@ -1123,6 +1166,10 @@ export function appliedRules(week, matched = []) {
 export function generateWeek(targets, budgetCap = 65, attempts = 60, options = {}) {
   // Eating out beats a standing rule for that slot: he isn't home to cook it.
   // Only slots that exist on the plan's days count.
+  if (options.home) {
+    const busy = options.out || [];
+    options = { ...options, out: [...busy, ...planHomeMeals(options.home, options.days || DAY_NAMES, busy)] };
+  }
   if (options.out?.length) {
     const days = options.days || DAY_NAMES;
     const out = options.out.filter((o) => days.includes(o.day) && ["Breakfast", "Lunch", "Dinner"].includes(o.slot));
