@@ -435,7 +435,11 @@ function buildDayMeals(b, l, s, d, fullTargets, dessert) {
 /** What the week actually costs to shop for. `leftovers` is what's already in the
  *  pantry; passing it makes the cap measure real spend rather than a full shop.
  *  Everything that checks the budget goes through here so the basis can't drift. */
-export const weekCost = (week, leftovers = {}) => weeklyCostOf(week, leftovers);
+/** "Till" mode: the cap is what he pays at checkout that week, with what is already in the pantry taken off
+ *  and no staple spread over weeks. Set for the length of one generateWeek call when `options.steady` is
+ *  true (every shop after the first, which is allowed to go over for the cupboard stock-up). */
+const costMode = { till: false };
+export const weekCost = (week, leftovers = {}) => weeklyCostOf(week, leftovers, [], costMode.till);
 
 /** Close what's left of each day's calorie and protein gap with cheap
  *  fillers already in its meals, a step at a time, never past the cap.
@@ -1164,6 +1168,12 @@ export function appliedRules(week, matched = []) {
 }
 
 export function generateWeek(targets, budgetCap = 65, attempts = 60, options = {}) {
+  if (!options.steady) return generateWeekInner(targets, budgetCap, attempts, options);
+  costMode.till = true;
+  try { return generateWeekInner(targets, budgetCap, attempts, options); } finally { costMode.till = false; }
+}
+
+function generateWeekInner(targets, budgetCap = 65, attempts = 60, options = {}) {
   // Eating out beats a standing rule for that slot: he isn't home to cook it.
   // Only slots that exist on the plan's days count.
   if (options.home) {

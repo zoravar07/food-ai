@@ -639,6 +639,15 @@ function App({ session }) {
     try { await store.saveWeek(key, fixed, targets, profile.budget_cap || 65); } catch {}
   }
 
+  // The £65 cap is what he pays at the checkout. Every shop after the first is planned against that
+  // till total, with what is already in the pantry taken off; the first shop keeps the stock-up allowance.
+  async function tillOpts() {
+    if (!shopped.length) return {};
+    let left = {};
+    try { left = await store.getLeftovers(); } catch {}
+    return { leftovers: left, steady: true };
+  }
+
   // Freezer packets the planner may use: only inside the home-meal window, only what is in stock.
   function homeForPlan() {
     if (!home.loaded || home.needsSetup || !home.varieties.length) return undefined;
@@ -654,7 +663,7 @@ function App({ session }) {
     // render, and generating without it would silently drop what he just asked for.
     const rs = rulesArg || rules;
     const opts = { ...interpretRules(rs), blocked: blockedFor(prof, weekStartFor(offset, anchor)), days: daysFrom(weekStartFor(offset, anchor)),
-      out: plannedOutFor(weekStartFor(offset, anchor)), home: homeForPlan() };
+      out: plannedOutFor(weekStartFor(offset, anchor)), home: homeForPlan(), ...(await tillOpts()) };
     const p = generateWeek(tg, prof.budget_cap || 65, 60, opts);
     const key = weekStartFor(offset, anchor);
     setWeeks((w) => ({ ...w, [key]: p }));
@@ -687,7 +696,7 @@ function App({ session }) {
     try {
       const tg = calculateTargets(profile);
       const cap = profile.budget_cap || 65;
-      const opts = { ...interpretRules(rules), blocked: blockedFor(profile, todayKey), days: daysFrom(todayKey), out: plannedOutFor(todayKey), home: homeForPlan() };
+      const opts = { ...interpretRules(rules), blocked: blockedFor(profile, todayKey), days: daysFrom(todayKey), out: plannedOutFor(todayKey), home: homeForPlan(), ...(await tillOpts()) };
       const p = generateWeek(tg, cap, 60, opts);
       await store.startWeek(todayKey, p, tg, cap);
       const spent = appliedRules(p, opts.matched).filter((m) => m.kind === "craving" && m.id);
