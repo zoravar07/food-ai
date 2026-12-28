@@ -198,6 +198,17 @@ Icons: Egg z on navy `#171A4A`, full-bleed PNGs in `public/icons`, splash in `pu
 Plain peas are gone from the food list and meals and are in the default dislikes; old saved plans are migrated on read (`migratePlan` in store.js). `hits()` in mealPlanner.js keeps a peas dislike from blocking chickpeas.
 HTML, body and the frame's top strip are navy so nothing pale shows behind the iOS status bar; iOS reads the status-bar style only when the app is added to the home screen, so it has to be re-added after that setting changes.
 
+## Fixed portions
+
+Portions are units, never scaled up to hit calories. One rice pouch (250g) per meal, or 2 parathas,
+or 1 wok noodle packet; chicken 200-250g (1.5-2 breasts from the 650g pack); mince 250g (half the
+500g pack). `INGREDIENT_MIN_G` / `INGREDIENT_MAX_G` in mealPlanner.js hold them, and only a swap
+the user asked for that cannot fit the cap may drop meat to `HARD_MIN_G` (150g chicken, 200g mince).
+Carb scaling is breakfast only. The calorie gap is closed from breakfast, milk, yoghurt, PB,
+sourdough and eggs (`CHEAP_FILLERS`); if the day is still short it shows short. check.mjs asserts it.
+The Plan tab steps days with Prev/Next buttons; there is no swipe. Tab bar is a solid dock (flex child
+of `.app`), Log sheets and the undo toast sit above it.
+
 ## Hob settings
 
 Recipe steps write `{key}` where a heat setting goes; `HOB` in recipes.js has

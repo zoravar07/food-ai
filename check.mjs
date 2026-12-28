@@ -70,6 +70,14 @@ function checkWeek(w, label, pins, keepOut = OUT) {
   }
   const planned = w.reduce((a, d) => a + d.meals.filter((m) => ["Breakfast", "Lunch", "Dinner"].includes(m.slot) && !m.eatOut).length, 0);
   if (planned !== 21 - keepOut.length) bad(`${label}: WRONG MEAL COUNT`, `${planned} planned`);
+  // Fixed portions: one rice pouch, chicken and mince never above 250g, a meal's meat never under the
+  // hard minimum (150g chicken, 200g mince). Nothing is scaled up to chase calories.
+  for (const d of w) for (const m of d.meals) for (const [id, q] of m.items) {
+    if (id === "rice" && q > 250) bad(`${label}: RICE OVER ONE POUCH`, `${d.day} ${m.slot} ${q}g`);
+    if ((id === "chicken_breast" || id === "beef_mince_5") && q > 250) bad(`${label}: MEAT OVER 250g`, `${d.day} ${m.slot} ${id} ${q}g`);
+    if (id === "chicken_breast" && q < 150) bad(`${label}: CHICKEN UNDER 150g`, `${d.day} ${m.slot} ${q}g`);
+    if (id === "beef_mince_5" && q < 200) bad(`${label}: MINCE UNDER 200g`, `${d.day} ${m.slot} ${q}g`);
+  }
   burgers.push(w.filter((d) => /burger/.test(d.meals.find((m) => m.slot === "Dinner")?.id || "")).length);
 
   const listed = new Set(g.items.map((x) => x.id));

@@ -9,7 +9,7 @@
 // Offline is the fallback, never the preference: every strategy here tries the
 // network first and only reaches for the cache when that fails.
 
-const VERSION = "zf-1";
+const VERSION = "zf-2";
 const SHELL = `${VERSION}-shell`;   // index.html
 const ASSETS = `${VERSION}-assets`; // hashed js/css, icons, manifest
 const DATA = `${VERSION}-data`;     // Supabase reads, so the plan opens offline

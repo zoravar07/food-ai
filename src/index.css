@@ -3,4 +3,4 @@
 @tailwind utilities;
 /* Navy behind everything: the area under the iOS status bar and any overscroll show
    this, never a pale band. The app frame paints its own light background on top. */
-html, body { background: #171A4A; margin: 0; }
+html, body { background: linear-gradient(#171A4A 50%, #EFEEF7 50%); margin: 0; }

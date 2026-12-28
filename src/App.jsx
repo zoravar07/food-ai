@@ -115,7 +115,7 @@ function RecipePage({ meal, from, onBack, hob = {}, onHob = () => {} }) {
   const h = { fontSize: 17, fontWeight: 600, margin: "0 0 4px", letterSpacing: "-.01em" };
   return (
     <RecipeShell from={from} innerRef={sc} style={{ position: "fixed", inset: 0, background: t.bg, zIndex: 200, overflowY: "auto", WebkitOverflowScrolling: "touch", overscrollBehavior: "contain", fontFamily: FONT, color: t.text }}>
-      <div style={{ background: `linear-gradient(160deg,${t.ink2},${t.ink})`, height: "calc(250px + env(safe-area-inset-top))", padding: "calc(env(safe-area-inset-top) + 48px) 70px 0", position: "relative", overflow: "hidden" }}>
+      <div style={{ background: t.ink, height: "calc(250px + env(safe-area-inset-top))", padding: "calc(env(safe-area-inset-top) + 48px) 70px 0", position: "relative", overflow: "hidden" }}>
         <button aria-label="Back" onClick={onBack} className="press" style={{ position: "absolute", top: "calc(env(safe-area-inset-top) + 6px)", left: 14, width: 44, height: 44, borderRadius: 22, border: "none", background: "rgba(255,255,255,.14)", color: "#fff", display: "grid", placeItems: "center" }}><Icon name="caret-left" size={22} /></button>
         <Parallax scrollRef={sc} style={{ height: "100%", filter: "drop-shadow(0 12px 18px rgba(0,0,0,.3))" }}><Illus kind={mealKind(meal)} id="recipe" /></Parallax>
       </div>
@@ -1188,7 +1188,7 @@ function App({ session }) {
       <style>{`
         *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
         html,body,#root{height:100%}
-        html,body{margin:0;background:${t.ink};overscroll-behavior:none;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+        html,body{margin:0;background:linear-gradient(${t.ink} 50%,${t.bg} 50%);overscroll-behavior:none;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
         button{font-family:inherit;touch-action:manipulation}input,select,textarea{font-family:inherit;font-size:16px}
         input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid ${t.peri};outline-offset:2px}
         input,select,textarea{outline:none}
@@ -1197,7 +1197,7 @@ function App({ session }) {
         .stack>*+*{margin-top:12px}
         @media(min-width:900px){.wrap{max-width:560px;margin:0 auto}}
         :root{
-          --bar-gap:max(calc(env(safe-area-inset-bottom) - 8px),12px);
+          --bar-h:calc(62px + env(safe-area-inset-bottom));--nav-h:0px;
           --il-ghost:#E2DEF7;--il-line:#A9A6D0;--il-surface:#fff;--il-fill:#D6D2EE;--il-fill-soft:#EAE6FA;--il-stroke-soft:#8F8CB8;--il-accent:#6D4AFF;--il-accent-soft:#DDD6FF;--il-shadow-c:#171A4A;--il-shadow-o:.16;
           --ease:cubic-bezier(.23,1,.32,1);
         }
@@ -1207,13 +1207,13 @@ function App({ session }) {
            home screen, and that was what pushed the bottom off the screen. */
         .app{position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden;background:${t.bg}}
         .scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
-          padding-top:calc(env(safe-area-inset-top) + 8px);padding-bottom:calc(68px + var(--bar-gap) + 36px)}
+          padding-top:calc(env(safe-area-inset-top) + 8px);padding-bottom:24px}
         /* iOS draws white clock text over the page when installed (black-translucent),
            so the strip under the status bar is navy. It only exists on a notched phone. */
         .cap{position:absolute;top:0;left:0;right:0;height:env(safe-area-inset-top);background:${t.ink};z-index:140;pointer-events:none}
         .tile{background:${t.card};border-radius:24px;box-shadow:${t.shadow};padding:16px;position:relative;overflow:hidden}
         .tile.ink{background:linear-gradient(160deg,${t.ink2},${t.ink});color:#fff}
-        .bar{position:absolute;left:14px;right:14px;bottom:var(--bar-gap);height:68px;border-radius:34px;background:rgba(255,255,255,.88);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);box-shadow:0 0 0 1px rgba(23,26,74,.05),0 16px 40px rgba(23,26,74,.18);display:grid;grid-template-columns:repeat(5,1fr);align-items:center;z-index:150;padding:0 6px}
+        .bar{flex:none;height:var(--bar-h);padding:0 6px env(safe-area-inset-bottom);background:#fff;border-top:1px solid #E1E0EE;display:grid;grid-template-columns:repeat(5,1fr);align-items:center;position:relative;z-index:150}
         .bar button.tab{background:none;border:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:56px;font-size:11px;font-weight:600;color:${t.dim};position:relative}
         .bar button.tab[aria-current]{color:${t.peri}}
         .bar button.tab[aria-current]:after{content:"";position:absolute;bottom:2px;width:5px;height:5px;border-radius:3px;background:${t.peri}}
@@ -1229,7 +1229,7 @@ function App({ session }) {
       <div className="cap" aria-hidden="true" />
 
       {toast && (
-        <div style={{ position: "fixed", top: "calc(env(safe-area-inset-top) + 12px)", left: 12, right: 12, zIndex: 300, display: "flex", justifyContent: "center" }}>
+        <div style={{ position: "fixed", bottom: "calc(var(--bar-h) + 12px)", left: 12, right: 12, zIndex: 300, display: "flex", justifyContent: "center" }}>
           <div style={{ background: t.cardHi, border: `1px solid ${t.line}`, color: t.text, padding: "11px 16px", borderRadius: 20, fontSize: 14, fontWeight: 600, display: "flex", alignItems: "center", gap: 14, boxShadow: "0 12px 32px rgba(23,26,74,.22)" }}>
             {toast.msg}
             {toast.undo && <button onClick={runUndo}
@@ -1383,6 +1383,12 @@ function App({ session }) {
                       </button>
                     );
                   })}
+                </div>
+
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 12 }}>
+                  <Btn size="sm" kind="ghost" aria-label="Previous day" disabled={dayIdx === 0 && weekOffset <= -8} onClick={() => stepDay(-1)}>← Prev</Btn>
+                  <div style={{ fontSize: 15, fontWeight: 700 }}>{dateForDay(weekOffset, dayIdx, anchor).toLocaleDateString("en-GB", { weekday: "long" })}</div>
+                  <Btn size="sm" kind="ghost" aria-label="Next day" disabled={dayIdx === 6 && weekOffset >= 8} onClick={() => stepDay(1)}>Next →</Btn>
                 </div>
 
                 <SwipeDay id={`${weekOffset}:${dayIdx}`} dir={swipeDir.current} canPrev={dayIdx > 0 || weekOffset > -8} canNext={dayIdx < 6 || weekOffset < 8} onStep={stepDay}>
@@ -1993,7 +1999,7 @@ function App({ session }) {
 /* ---------------- small components ---------------- */
 function Modal({ title, body, children, onClose }) {
   return (
-    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(23,26,74,.45)", zIndex: 250, display: "flex", alignItems: "flex-end", justifyContent: "center", padding: "0 10px max(calc(env(safe-area-inset-bottom) - 4px), 10px)" }}>
+    <div onClick={onClose} style={{ position: "fixed", inset: "0 0 var(--bar-h) 0", background: "rgba(23,26,74,.45)", zIndex: 250, display: "flex", alignItems: "flex-end", justifyContent: "center", padding: "0 10px 10px" }}>
       <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} style={{ background: t.panel, borderRadius: 32, padding: "22px 22px 22px", width: "100%", maxWidth: 440, maxHeight: "88%", overflowY: "auto", boxShadow: "0 24px 60px rgba(23,26,74,.3)" }}>
         <h3 style={{ margin: "0 0 8px", fontSize: 21, fontWeight: 600, letterSpacing: "-.015em" }}>{title}</h3>
         {body && <p style={{ fontSize: 15, color: t.soft, margin: "0 0 18px", lineHeight: 1.5 }}>{body}</p>}

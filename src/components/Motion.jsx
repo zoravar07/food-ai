@@ -60,26 +60,12 @@ export function useArc(f, { r, cx, cy, a0, sweep }) {
   return { d, ex, ey };
 }
 
-/* Swiping the day list: follows the finger, decides by where the flick is heading,
-   rubber-bands where there is nowhere to go. */
-export function SwipeDay({ id, dir, canPrev, canNext, onStep, children }) {
+/* The day's content eases in from the side it came from. Stepping is by the arrow buttons;
+   there is no swipe, so a vertical scroll can never be read as a day change. */
+export function SwipeDay({ id, dir, children }) {
   const reduce = useReducedMotion();
   return (
-    <motion.div
-      key={id}
-      initial={reduce ? false : { x: dir * 44, opacity: 0 }}
-      animate={{ x: 0, opacity: 1 }}
-      transition={reduce ? { duration: 0 } : SPRING}
-      drag={reduce ? false : "x"}
-      dragDirectionLock
-      dragConstraints={{ left: 0, right: 0 }}
-      dragElastic={{ left: canNext ? 0.9 : 0.14, right: canPrev ? 0.9 : 0.14 }}
-      onDragEnd={(_, info) => {
-        const projected = info.offset.x + info.velocity.x * 0.2;   // where the flick would land
-        if (projected < -90 && canNext) onStep(1);
-        else if (projected > 90 && canPrev) onStep(-1);
-      }}
-    >
+    <motion.div key={id} initial={reduce ? false : { x: dir * 28, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={reduce ? { duration: 0 } : SPRING}>
       {children}
     </motion.div>
   );
@@ -124,22 +110,19 @@ export function Frost({ tileRef }) {
   const scroller = useRef(typeof document === "undefined" ? null : document.querySelector(".scroll"));
   const { scrollYProgress } = useScroll({ target: tileRef, container: scroller, offset: ["start 0.3", "end start"] });
   const veil = useTransform(scrollYProgress, [0, 0.7], [1, 0]);
-  const mx = useMotionValue(0), my = useMotionValue(0), rad = useSpring(0, { stiffness: 90, damping: 18 });
-  const mask = useMotionTemplate`radial-gradient(circle ${rad}px at ${mx}px ${my}px, transparent 0, transparent 45%, #000 100%)`;
+  // Touching the tile melts the frost; letting go lets it freeze again. One opacity, no repainted mask.
+  const touch = useSpring(1, { stiffness: 140, damping: 22 });
+  const opacity = useTransform([veil, touch], ([v, k]) => v * k);
   useEffect(() => {
     const el = tileRef.current; if (!el || reduce) return;
-    const at = (e) => { const b = el.getBoundingClientRect(); mx.set(e.clientX - b.left); my.set(e.clientY - b.top); };
-    const down = (e) => { at(e); rad.set(110); };
-    const move = (e) => { if (e.buttons || e.pointerType === "touch") at(e); };
-    const up = () => rad.set(0);
-    el.addEventListener("pointerdown", down); el.addEventListener("pointermove", move);
-    el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up); el.addEventListener("pointerleave", up);
-    return () => { el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); el.removeEventListener("pointerleave", up); };
-  }, [tileRef, reduce, mx, my, rad]);
+    const down = () => touch.set(0.15), up = () => touch.set(1);
+    el.addEventListener("pointerdown", down); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up); el.addEventListener("pointerleave", up);
+    return () => { el.removeEventListener("pointerdown", down); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); el.removeEventListener("pointerleave", up); };
+  }, [tileRef, reduce, touch]);
   if (reduce) return null;
   return (
-    <motion.div aria-hidden="true" style={{ position: "absolute", inset: 0, pointerEvents: "none", opacity: veil, WebkitMaskImage: mask, maskImage: mask,
-      background: `url(${noise}), radial-gradient(80% 60% at 85% 0, rgba(180,200,255,.38), transparent 70%), repeating-linear-gradient(120deg, rgba(255,255,255,.08) 0 1px, transparent 1px 8px), linear-gradient(180deg, rgba(210,222,255,.16), rgba(210,222,255,.05))` }} />
+    <motion.div aria-hidden="true" style={{ position: "absolute", inset: 0, pointerEvents: "none", opacity,
+      background: `url(${noise}), radial-gradient(80% 60% at 85% 0, rgba(180,200,255,.38), transparent 70%), repeating-linear-gradient(120deg, rgba(255,255,255,.08) 0 1px, transparent 1px 8px), linear-gradient(180deg, rgba(210,225,255,.16), rgba(210,225,255,.05))` }} />
   );
 }
 
