@@ -178,6 +178,17 @@ const tileStyle = { background: t.card, borderRadius: 24, boxShadow: t.shadow, p
 const chipBtn = { flex: "0 0 auto", padding: "0 14px", minHeight: 40 };
 
 function MealCard({ meal, log, onOpen, onMark, onReplace, onHome, onPlanOut, onPlanBack, readOnly, missing = [] }) {
+  if (meal.home) {
+    // A packet from the freezer: nothing is bought, and its packets come off the Freezer count when he logs it.
+    return (
+      <div style={{ ...tileStyle, boxShadow: "inset 0 0 0 1.5px #D5D2EA" }}>
+        <div style={{ fontSize: 13, fontWeight: 600, color: t.soft, marginBottom: 3 }}>{meal.slot}</div>
+        <div style={{ fontSize: 17, fontWeight: 600, color: t.text }}>{meal.name}</div>
+        <div style={{ fontSize: 13, color: t.dim, marginTop: 4, fontVariantNumeric: "tabular-nums" }}>{`About ${meal.kcal} kcal, ${meal.protein} g protein (estimate). Nothing is bought for it.`}</div>
+        {!readOnly && onHome && <div style={{ display: "flex", gap: 8, marginTop: 12 }}><Btn size="sm" kind="solid" style={chipBtn} onClick={() => onHome(meal)}>I ate it</Btn></div>}
+      </div>
+    );
+  }
   if (meal.eatOut) {
     // Left open on purpose: nothing is bought for it. If he logs what he had,
     // it counts; if plans change he can put the meal back.
@@ -592,7 +603,7 @@ function App({ session }) {
       for (const [wk, w] of Object.entries(weeks)) {
         (w || []).forEach((d, j) => {
           if (iso(dateForDay(0, j, wk)) !== date) return;
-          d.meals.forEach((m) => { if (m.eatOut && ["Breakfast", "Lunch", "Dinner"].includes(m.slot) && !out.some((o) => o.day === names[i] && o.slot === m.slot)) out.push({ day: names[i], slot: m.slot }); });
+          d.meals.forEach((m) => { if (m.eatOut && !m.home && ["Breakfast", "Lunch", "Dinner"].includes(m.slot) && !out.some((o) => o.day === names[i] && o.slot === m.slot)) out.push({ day: names[i], slot: m.slot }); });
         });
       }
     }
@@ -627,6 +638,14 @@ function App({ session }) {
     try { await store.saveWeek(key, fixed, targets, profile.budget_cap || 65); } catch {}
   }
 
+  // Freezer packets the planner may use: only inside the home-meal window, only what is in stock.
+  function homeForPlan() {
+    if (!home.loaded || home.needsSetup || !home.varieties.length) return undefined;
+    const s = summariseHome({ varieties: home.varieties, ledger: home.ledger, today: iso(new Date()), window: store.prefFrom(profile, "home_window", HOME_WINDOW) });
+    if (s.phase === "after" || s.packetsLeft <= 0) return undefined;
+    return { varieties: home.varieties, counts: s.counts, perWeek: Math.min(4, Math.max(3, Math.round(s.perWeekToSpread))) };
+  }
+
   async function makePlan(offset = weekOffset, prof = profile, { quiet = false, rules: rulesArg } = {}) {
     setBusy(true); setConfirmNew(false);
     const tg = calculateTargets(prof);
@@ -634,7 +653,7 @@ function App({ session }) {
     // render, and generating without it would silently drop what he just asked for.
     const rs = rulesArg || rules;
     const opts = { ...interpretRules(rs), blocked: blockedFor(prof, weekStartFor(offset, anchor)), days: daysFrom(weekStartFor(offset, anchor)),
-      out: plannedOutFor(weekStartFor(offset, anchor)) };
+      out: plannedOutFor(weekStartFor(offset, anchor)), home: homeForPlan() };
     const p = generateWeek(tg, prof.budget_cap || 65, 60, opts);
     const key = weekStartFor(offset, anchor);
     setWeeks((w) => ({ ...w, [key]: p }));
@@ -667,7 +686,7 @@ function App({ session }) {
     try {
       const tg = calculateTargets(profile);
       const cap = profile.budget_cap || 65;
-      const opts = { ...interpretRules(rules), blocked: blockedFor(profile, todayKey), days: daysFrom(todayKey), out: plannedOutFor(todayKey) };
+      const opts = { ...interpretRules(rules), blocked: blockedFor(profile, todayKey), days: daysFrom(todayKey), out: plannedOutFor(todayKey), home: homeForPlan() };
       const p = generateWeek(tg, cap, 60, opts);
       await store.startWeek(todayKey, p, tg, cap);
       const spent = appliedRules(p, opts.matched).filter((m) => m.kind === "craving" && m.id);
@@ -1485,7 +1504,7 @@ function App({ session }) {
                   {day.meals.map((m, i) => (
                     <MealCard key={i} meal={m} log={dayLog(m.slot)} onOpen={openRecipe} onMark={mark} onReplace={AI_ON ? replaceMeal : null} readOnly={weekOffset !== 0} missing={missingFor(m, weekOffset, dayIdx)}
                       onPlanOut={!m.eatOut && ["Breakfast", "Lunch", "Dinner"].includes(m.slot) && !dayLog(m.slot) && iso(dateForDay(weekOffset, dayIdx, anchor)) >= iso(new Date()) ? (mm) => planOut(mm) : null}
-                      onPlanBack={m.eatOut && !dayLog(m.slot) && iso(dateForDay(weekOffset, dayIdx, anchor)) >= iso(new Date()) ? (mm) => planBack(mm) : null}
+                      onPlanBack={m.eatOut && !m.home && !dayLog(m.slot) && iso(dateForDay(weekOffset, dayIdx, anchor)) >= iso(new Date()) ? (mm) => planBack(mm) : null}
                       onHome={Object.values(homeCounts).some((n) => n > 0) ? (mm) => setHomeSheet({ meal: mm, date: iso(dateForDay(weekOffset, dayIdx, anchor)), mode: "instead" }) : null} />
                   ))}
                 </div>
