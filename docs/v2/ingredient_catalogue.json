@@ -5,7 +5,8 @@
   "cupboard": "always kept, restock when empty",
   "freezer": "frozen staple, restock when low",
   "weekly": "perishable core, bought most weeks",
-  "per_plan": "bought only in weeks a planned meal uses it"
+  "per_plan": "bought only in weeks a planned meal uses it",
+  "home": "from home, never on the shop list"
  },
  "items": {
   "chicken_breast": {
@@ -69,107 +70,68 @@
   },
   "beef_mince_5": {
    "key": "beef_mince_5",
-   "tier": "freezer",
+   "tier": "weekly",
    "pick": {
-    "ocado_id": "690028011",
-    "name": "M&S Beef Mince 5% Fat Frozen",
-    "pack": "750g",
-    "price": 7.0,
-    "unit_price": "£9.33/kg",
-    "price_checked_at": "2026-12-27",
-    "regular_price": 7.0
+    "ocado_id": "673250011",
+    "name": "Ocado Fresher For Longer Lean Beef Steak Mince 5% Fat",
+    "pack": "500g",
+    "price": 5.2,
+    "unit_price": "£10.4/kg"
    },
    "macros_per_100": {
-    "kcal": 127,
-    "protein": 21.9,
-    "carbs": 0.0,
-    "fat": 4.4,
-    "fibre": 0.0,
-    "sat": 2.0,
-    "salt": 0.15
+    "kcal": 137,
+    "protein": 22,
+    "carbs": 0,
+    "fat": 5
    },
    "shelf_days": {
-    "unopened": 90,
-    "opened": 1,
-    "ocado_guaranteed": 28
+    "unopened": 7,
+    "opened": 1
    },
    "uses": [
     "italian",
     "mexican",
-    "indian",
-    "chinese",
-    "korean"
+    "chinese"
    ],
-   "notes": "Frozen 750g is cheaper per kg than fresh and lasts months.",
-   "alternatives": [
-    {
-     "ocado_id": "673250011",
-     "name": "Ocado Fresher For Longer Lean Beef Steak Mince 5% Fat",
-     "pack": "500g",
-     "price": 5.2,
-     "unit_price": "£10.4/kg",
-     "why": "Fresh 500g if frozen is out"
-    }
-   ],
-   "macros_estimate": {
-    "kcal": 125,
-    "protein": 21,
-    "carbs": 0,
-    "fat": 5
-   },
-   "macros_source": "ocado_label",
-   "freezable": false,
-   "ocado_url": "https://www.ocado.com/products/690028011"
+   "notes": "Ocado Fresher For Longer 5% 500g, always. One meal is half the pack (250g).",
+   "alternatives": [],
+   "macros_source": "estimate_unverified"
   },
   "beef_burgers": {
    "key": "beef_burgers",
    "tier": "weekly",
    "pick": {
-    "ocado_id": "72581011",
-    "name": "Ocado 4 Quarter Pounder Beef Burgers",
+    "ocado_id": "603184011",
+    "name": "Ocado Reduced Fat Quarter Pounder Burgers",
     "pack": "454g",
-    "price": 4.15,
-    "unit_price": "£9.14/kg",
-    "price_checked_at": "2026-12-27",
-    "regular_price": 4.15
+    "price": 4.75,
+    "unit_price": "£10.46/kg"
    },
    "macros_per_100": {
-    "kcal": 257,
-    "protein": 26.0,
-    "carbs": 3.3,
-    "fat": 15.0,
-    "fibre": 0.5,
-    "sat": 6.5,
-    "salt": 0.76
+    "kcal": 205,
+    "protein": 20,
+    "carbs": 3,
+    "fat": 12.5
    },
    "shelf_days": {
     "unopened": 5,
-    "opened": 1,
-    "ocado_guaranteed": 3
+    "opened": 1
    },
    "uses": [
     "american"
    ],
-   "notes": "Bought almost every week.",
+   "notes": "Ocado Reduced Fat Quarter Pounders 454g, 4 patties. Bought almost every week.",
    "alternatives": [
     {
-     "ocado_id": "603184011",
-     "name": "Ocado Reduced Fat Quarter Pounder Burgers",
+     "ocado_id": "72581011",
+     "name": "Ocado 4 Quarter Pounder Beef Burgers",
      "pack": "454g",
-     "price": 4.75,
-     "unit_price": "£10.46/kg",
-     "why": "Lower fat, 60p more"
+     "price": 4.15,
+     "unit_price": "£9.14/kg",
+     "why": "Full fat, 60p cheaper"
     }
    ],
-   "macros_estimate": {
-    "kcal": 250,
-    "protein": 17,
-    "carbs": 1,
-    "fat": 20
-   },
-   "macros_source": "ocado_label",
-   "freezable": true,
-   "ocado_url": "https://www.ocado.com/products/72581011"
+   "macros_source": "estimate_unverified"
   },
   "eggs": {
    "key": "eggs",
@@ -364,7 +326,7 @@
    "uses": [
     "drink"
    ],
-   "notes": "Innocent at £2.50 on offer (normally £4.30).",
+   "notes": "A category, not one product: pick whichever 1L is cheapest or on offer that week (usually about £2.50).",
    "alternatives": [
     {
      "ocado_id": "54832011",
@@ -644,51 +606,28 @@
    "key": "burger_buns",
    "tier": "weekly",
    "pick": {
-    "ocado_id": "693815011",
-    "name": "M&S 4 Brioche Burger Buns",
-    "pack": "",
-    "price": 1.5,
-    "unit_price": "£1.5/each",
-    "price_checked_at": "2026-12-27",
-    "regular_price": 1.5
+    "ocado_id": "299372011",
+    "name": "Ocado Large Seeded Burger Buns",
+    "pack": "4 per pack",
+    "price": 1,
+    "unit_price": "£25/each"
    },
    "macros_per_100": {
-    "kcal": 296,
-    "protein": 7.8,
-    "carbs": 48.8,
-    "fat": 6.9,
-    "fibre": 3.8,
-    "sat": 3.9,
-    "salt": 0.8
+    "kcal": 290,
+    "protein": 11,
+    "carbs": 47,
+    "fat": 6
    },
    "shelf_days": {
-    "unopened": 5,
-    "opened": 5,
-    "ocado_guaranteed": 4
+    "unopened": 7,
+    "opened": 7
    },
    "uses": [
     "american"
    ],
-   "notes": "£1.50 vs £2.85 for Warburtons seeded.",
-   "alternatives": [
-    {
-     "ocado_id": "656601011",
-     "name": "Warburtons Brioche Burger Buns",
-     "pack": "4 per pack",
-     "price": 2.5,
-     "unit_price": "£62.5/each",
-     "why": "If M&S is out"
-    }
-   ],
-   "macros_estimate": {
-    "kcal": 330,
-    "protein": 9,
-    "carbs": 50,
-    "fat": 9
-   },
-   "macros_source": "ocado_label",
-   "freezable": true,
-   "ocado_url": "https://www.ocado.com/products/693815011"
+   "notes": "Ocado Large Seeded Burger Buns, 4-pack, £1.00. Not brioche.",
+   "alternatives": [],
+   "macros_source": "estimate_unverified"
   },
   "naan": {
    "key": "naan",
@@ -796,22 +735,17 @@
    "key": "noodles",
    "tier": "per_plan",
    "pick": {
-    "ocado_id": "602798011",
-    "name": "Blue Dragon Medium Wok Ready Noodles",
-    "pack": "300g",
-    "price": 1.9,
-    "unit_price": "£6.33/kg",
-    "price_checked_at": "2026-12-27",
-    "regular_price": 1.9
+    "ocado_id": "11696011",
+    "name": "Amoy Straight To Wok Medium Noodles",
+    "pack": "2 x 150g",
+    "price": 2.15,
+    "unit_price": "£7.17/kg"
    },
    "macros_per_100": {
-    "kcal": 137,
-    "protein": 5.6,
-    "carbs": 25.0,
-    "fat": 1.1,
-    "fibre": 2.9,
-    "sat": 0.2,
-    "salt": 0.32
+    "kcal": 140,
+    "protein": 4.5,
+    "carbs": 29,
+    "fat": 0.9
    },
    "shelf_days": {
     "unopened": 180,
@@ -823,26 +757,18 @@
     "thai",
     "japanese"
    ],
-   "notes": "No cooking, straight in the pan.",
+   "notes": "Amoy Straight to Wok, 2 x 150g, £2.15 (medium; udon or rice are the same price). One pouch is one portion, so a pack is two meals. A planner carb like the rice pouch.",
    "alternatives": [
     {
-     "ocado_id": "11696011",
-     "name": "Amoy Straight To Wok Medium Noodles",
+     "ocado_id": "50326011",
+     "name": "Amoy Straight To Wok Udon Thick Noodles",
      "pack": "2 x 150g",
      "price": 2.15,
      "unit_price": "£7.17/kg",
-     "why": "If Blue Dragon is out"
+     "why": "Thicker, same price"
     }
    ],
-   "macros_estimate": {
-    "kcal": 150,
-    "protein": 4.5,
-    "carbs": 30,
-    "fat": 1.5
-   },
-   "macros_source": "ocado_label",
-   "freezable": false,
-   "ocado_url": "https://www.ocado.com/products/602798011"
+   "macros_source": "estimate_unverified"
   },
   "gnocchi": {
    "key": "gnocchi",
@@ -1068,49 +994,6 @@
    "macros_basis": "cooked (label gives no as-sold column)",
    "freezable": false,
    "ocado_url": "https://www.ocado.com/products/418272011"
-  },
-  "edamame": {
-   "key": "edamame",
-   "tier": "freezer",
-   "pick": {
-    "ocado_id": "419309011",
-    "name": "Ocado Frozen Edamame Beans",
-    "pack": "600g",
-    "price": 2.8,
-    "unit_price": "£4.67/kg",
-    "price_checked_at": "2026-12-27",
-    "regular_price": 2.8
-   },
-   "macros_per_100": {
-    "kcal": 142,
-    "protein": 13.0,
-    "carbs": 3.6,
-    "fat": 6.6,
-    "fibre": 7.9,
-    "sat": 1.4,
-    "salt": 0.05
-   },
-   "shelf_days": {
-    "unopened": 365,
-    "opened": 1
-   },
-   "uses": [
-    "japanese",
-    "chinese",
-    "korean"
-   ],
-   "notes": "",
-   "alternatives": [],
-   "macros_estimate": {
-    "kcal": 121,
-    "protein": 11,
-    "carbs": 7,
-    "fat": 5
-   },
-   "macros_source": "ocado_label",
-   "macros_basis": "cooked (label gives no as-sold column)",
-   "freezable": false,
-   "ocado_url": "https://www.ocado.com/products/419309011"
   },
   "broccoli_frozen": {
    "key": "broccoli_frozen",
@@ -1455,169 +1338,6 @@
    "freezable": true,
    "ocado_url": "https://www.ocado.com/products/409678011"
   },
-  "chickpeas": {
-   "key": "chickpeas",
-   "tier": "cupboard",
-   "pick": {
-    "ocado_id": "293721011",
-    "name": "Ocado Chickpeas in Water",
-    "pack": "400g",
-    "price": 0.45,
-    "unit_price": "£1.13/kg",
-    "price_checked_at": "2026-12-27",
-    "regular_price": 0.45
-   },
-   "macros_per_100": {
-    "kcal": 122,
-    "protein": 6.4,
-    "carbs": 14.0,
-    "fat": 2.7,
-    "fibre": 8.1,
-    "sat": 0.4,
-    "salt": 0.03
-   },
-   "shelf_days": {
-    "unopened": 730,
-    "opened": 3
-   },
-   "uses": [
-    "indian",
-    "middle_eastern"
-   ],
-   "notes": "45p.",
-   "alternatives": [],
-   "macros_estimate": {
-    "kcal": 115,
-    "protein": 7,
-    "carbs": 13,
-    "fat": 2.6
-   },
-   "macros_source": "ocado_label",
-   "freezable": true,
-   "ocado_url": "https://www.ocado.com/products/293721011"
-  },
-  "kidney_beans": {
-   "key": "kidney_beans",
-   "tier": "cupboard",
-   "pick": {
-    "ocado_id": "293717011",
-    "name": "Ocado Red Kidney Beans in Water",
-    "pack": "400g",
-    "price": 0.39,
-    "unit_price": "£97.5/kg",
-    "price_checked_at": "2026-12-27",
-    "regular_price": 0.39
-   },
-   "macros_per_100": {
-    "kcal": 99,
-    "protein": 8.3,
-    "carbs": 11.0,
-    "fat": 0.8,
-    "fibre": 7.5,
-    "sat": 0.2,
-    "salt": 0.02
-   },
-   "shelf_days": {
-    "unopened": 730,
-    "opened": 3
-   },
-   "uses": [
-    "mexican"
-   ],
-   "notes": "39p.",
-   "alternatives": [],
-   "macros_estimate": {
-    "kcal": 110,
-    "protein": 8,
-    "carbs": 15,
-    "fat": 0.6
-   },
-   "macros_source": "ocado_label",
-   "freezable": true,
-   "ocado_url": "https://www.ocado.com/products/293717011"
-  },
-  "black_beans": {
-   "key": "black_beans",
-   "tier": "cupboard",
-   "pick": {
-    "ocado_id": "414453011",
-    "name": "Ocado Black Beans in Water",
-    "pack": "400g",
-    "price": 0.47,
-    "unit_price": "£1.18/kg",
-    "price_checked_at": "2026-12-27",
-    "regular_price": 0.47
-   },
-   "macros_per_100": {
-    "kcal": 108,
-    "protein": 7.2,
-    "carbs": 15.0,
-    "fat": 0.9,
-    "fibre": 5.7,
-    "sat": 0.2,
-    "salt": 0.05
-   },
-   "shelf_days": {
-    "unopened": 730,
-    "opened": 3
-   },
-   "uses": [
-    "mexican"
-   ],
-   "notes": "47p.",
-   "alternatives": [],
-   "macros_estimate": {
-    "kcal": 115,
-    "protein": 8,
-    "carbs": 15,
-    "fat": 0.5
-   },
-   "macros_source": "ocado_label",
-   "freezable": false,
-   "ocado_url": "https://www.ocado.com/products/414453011"
-  },
-  "chopped_tomatoes": {
-   "key": "chopped_tomatoes",
-   "tier": "cupboard",
-   "pick": {
-    "ocado_id": "301848011",
-    "name": "Ocado Italian Chopped Tomatoes",
-    "pack": "400g",
-    "price": 0.47,
-    "unit_price": "£1.18/kg",
-    "price_checked_at": "2026-12-27",
-    "regular_price": 0.47
-   },
-   "macros_per_100": {
-    "kcal": 27,
-    "protein": 1.1,
-    "carbs": 4.4,
-    "fat": 0.0,
-    "fibre": 0.8,
-    "sat": 0.0,
-    "salt": 0.0
-   },
-   "shelf_days": {
-    "unopened": 730,
-    "opened": 3
-   },
-   "uses": [
-    "italian",
-    "indian",
-    "mexican"
-   ],
-   "notes": "47p.",
-   "alternatives": [],
-   "macros_estimate": {
-    "kcal": 22,
-    "protein": 1.2,
-    "carbs": 3.5,
-    "fat": 0.1
-   },
-   "macros_source": "ocado_label",
-   "freezable": false,
-   "ocado_url": "https://www.ocado.com/products/301848011"
-  },
   "passata": {
    "key": "passata",
    "tier": "cupboard",
@@ -1772,56 +1492,6 @@
    "freezable": false,
    "ocado_url": "https://www.ocado.com/products/596388011"
   },
-  "teriyaki": {
-   "key": "teriyaki",
-   "tier": "cupboard",
-   "pick": {
-    "ocado_id": "602828011",
-    "name": "Blue Dragon Teriyaki Sauce",
-    "pack": "250ml",
-    "price": 2.4,
-    "unit_price": "£9.6/litre",
-    "price_checked_at": "2026-12-27",
-    "regular_price": 2.4
-   },
-   "macros_per_100": {
-    "kcal": 262,
-    "protein": 1.5,
-    "carbs": 64.0,
-    "fat": 0.0,
-    "fibre": 0.0,
-    "sat": 0.0,
-    "salt": 7.9
-   },
-   "shelf_days": {
-    "unopened": 365,
-    "opened": 180
-   },
-   "uses": [
-    "japanese"
-   ],
-   "notes": "",
-   "alternatives": [
-    {
-     "ocado_id": "82732011",
-     "name": "Lee Kum Kee Teriyaki Sauce",
-     "pack": "200g",
-     "price": 2.07,
-     "was": 2.3,
-     "unit_price": "£10.35/kg",
-     "why": "£2.07 on offer"
-    }
-   ],
-   "macros_estimate": {
-    "kcal": 150,
-    "protein": 2,
-    "carbs": 35,
-    "fat": 0
-   },
-   "macros_source": "ocado_label",
-   "freezable": false,
-   "ocado_url": "https://www.ocado.com/products/602828011"
-  },
   "sesame_oil": {
    "key": "sesame_oil",
    "tier": "cupboard",
@@ -1905,50 +1575,6 @@
    "macros_source": "ocado_label",
    "freezable": false,
    "ocado_url": "https://www.ocado.com/products/661991011"
-  },
-  "honey": {
-   "key": "honey",
-   "tier": "cupboard",
-   "pick": {
-    "ocado_id": "412808011",
-    "name": "Hilltop Honey Blossom Squeezy ",
-    "pack": "340g",
-    "price": 2.0,
-    "was": 2.6,
-    "unit_price": "£5.88/kg",
-    "price_checked_at": "2026-12-27",
-    "regular_price": 2.6,
-    "offer_ends": "2026-12-29"
-   },
-   "macros_per_100": {
-    "kcal": 307,
-    "protein": 0.0,
-    "carbs": 76.0,
-    "fat": 0.0,
-    "fibre": 0.0,
-    "sat": 0.0,
-    "salt": 0.03
-   },
-   "shelf_days": {
-    "unopened": 730,
-    "opened": 730
-   },
-   "uses": [
-    "smoothie",
-    "korean",
-    "chinese"
-   ],
-   "notes": "",
-   "alternatives": [],
-   "macros_estimate": {
-    "kcal": 330,
-    "protein": 0.3,
-    "carbs": 82,
-    "fat": 0
-   },
-   "macros_source": "ocado_label",
-   "freezable": true,
-   "ocado_url": "https://www.ocado.com/products/412808011"
   },
   "peanut_butter": {
    "key": "peanut_butter",
@@ -2042,48 +1668,6 @@
    "freezable": false,
    "ocado_url": "https://www.ocado.com/products/526925011"
   },
-  "sweet_chilli": {
-   "key": "sweet_chilli",
-   "tier": "cupboard",
-   "pick": {
-    "ocado_id": "526924011",
-    "name": "Thai Dragon Sweet Chilli",
-    "pack": "455g",
-    "price": 1.9,
-    "was": 2.55,
-    "unit_price": "£4.18/kg",
-    "price_checked_at": "2026-12-27",
-    "regular_price": 2.55,
-    "offer_ends": "2026-12-29"
-   },
-   "macros_per_100": {
-    "kcal": 152,
-    "protein": 0.0,
-    "carbs": 37.0,
-    "fat": 0.0,
-    "sat": 0.0,
-    "salt": 2.7
-   },
-   "shelf_days": {
-    "unopened": 730,
-    "opened": 365
-   },
-   "uses": [
-    "thai",
-    "chinese"
-   ],
-   "notes": "",
-   "alternatives": [],
-   "macros_estimate": {
-    "kcal": 230,
-    "protein": 0.5,
-    "carbs": 55,
-    "fat": 0.3
-   },
-   "macros_source": "ocado_label",
-   "freezable": false,
-   "ocado_url": "https://www.ocado.com/products/526924011"
-  },
   "light_mayo": {
    "key": "light_mayo",
    "tier": "cupboard",
@@ -2127,88 +1711,6 @@
    "freezable": false,
    "ocado_url": "https://www.ocado.com/products/56887011"
   },
-  "stock_cubes": {
-   "key": "stock_cubes",
-   "tier": "cupboard",
-   "pick": {
-    "ocado_id": "692761011",
-    "name": "Knorr 8 x 10g Chicken Stock Cubes",
-    "pack": "8 x 10g",
-    "price": 1.5,
-    "was": 2.1,
-    "unit_price": "£18.75/kg",
-    "price_checked_at": "2026-12-27",
-    "regular_price": 2.1,
-    "offer_ends": "2026-12-29"
-   },
-   "macros_per_100": {
-    "kcal": 7,
-    "protein": 0.0,
-    "carbs": 0.6,
-    "fat": 0.0,
-    "fibre": 0.0,
-    "sat": 0.3,
-    "salt": 0.74
-   },
-   "shelf_days": {
-    "unopened": 730,
-    "opened": 730
-   },
-   "uses": [
-    "all"
-   ],
-   "notes": "",
-   "alternatives": [],
-   "macros_estimate": {
-    "kcal": 0,
-    "protein": 0,
-    "carbs": 0,
-    "fat": 0
-   },
-   "macros_source": "ocado_label",
-   "freezable": false,
-   "ocado_url": "https://www.ocado.com/products/692761011"
-  },
-  "cornflour": {
-   "key": "cornflour",
-   "tier": "cupboard",
-   "pick": {
-    "ocado_id": "505492011",
-    "name": "M&S Cornflour",
-    "pack": "250g",
-    "price": 1.4,
-    "unit_price": "£5.6/kg",
-    "price_checked_at": "2026-12-27",
-    "regular_price": 1.4
-   },
-   "macros_per_100": {
-    "kcal": 365,
-    "protein": 0.6,
-    "carbs": 90.0,
-    "fat": 0.3,
-    "fibre": 0.0,
-    "sat": 0.0,
-    "salt": 0.0
-   },
-   "shelf_days": {
-    "unopened": 730,
-    "opened": 730
-   },
-   "uses": [
-    "chinese"
-   ],
-   "notes": "Thickens stir-fry sauces.",
-   "alternatives": [],
-   "macros_estimate": {
-    "kcal": 350,
-    "protein": 0.5,
-    "carbs": 87,
-    "fat": 0.1
-   },
-   "macros_source": "ocado_label",
-   "freezable": false,
-   "ocado_url": "https://www.ocado.com/products/505492011"
-  },
   "oyster_sauce": {
    "key": "oyster_sauce",
    "tier": "cupboard",
@@ -2247,47 +1749,6 @@
    "macros_source": "ocado_label",
    "freezable": false,
    "ocado_url": "https://www.ocado.com/products/459564011"
-  },
-  "hoisin": {
-   "key": "hoisin",
-   "tier": "cupboard",
-   "pick": {
-    "ocado_id": "554120011",
-    "name": "Lee Kum Kee Sweet Hoisin Sauce",
-    "pack": "567g",
-    "price": 3.0,
-    "was": 4,
-    "unit_price": "£5.29/kg",
-    "price_checked_at": "2026-12-27",
-    "regular_price": 4.0,
-    "offer_ends": "2026-12-29"
-   },
-   "macros_per_100": {
-    "kcal": 211,
-    "protein": 1.3,
-    "carbs": 48.0,
-    "fat": 1.5,
-    "sat": 0.3,
-    "salt": 6.9
-   },
-   "shelf_days": {
-    "unopened": 730,
-    "opened": 180
-   },
-   "uses": [
-    "chinese"
-   ],
-   "notes": "",
-   "alternatives": [],
-   "macros_estimate": {
-    "kcal": 220,
-    "protein": 2,
-    "carbs": 45,
-    "fat": 3
-   },
-   "macros_source": "ocado_label",
-   "freezable": false,
-   "ocado_url": "https://www.ocado.com/products/554120011"
   },
   "fish_sauce": {
    "key": "fish_sauce",
@@ -3165,45 +2626,6 @@
    "freezable": false,
    "ocado_url": "https://www.ocado.com/products/701943011"
   },
-  "mirin": {
-   "key": "mirin",
-   "tier": "per_plan",
-   "pick": {
-    "ocado_id": "596378011",
-    "name": "Kikkoman Japanese Sweet Mirin-Style Cooking Seasoning",
-    "pack": "125ml",
-    "price": 2.0,
-    "unit_price": "£16/litre",
-    "price_checked_at": "2026-12-27",
-    "regular_price": 2.0
-   },
-   "macros_per_100": {
-    "kcal": 331,
-    "protein": 0.0,
-    "carbs": 82.0,
-    "fat": 0.0,
-    "sat": 0.0,
-    "salt": 0.08
-   },
-   "shelf_days": {
-    "unopened": 365,
-    "opened": 180
-   },
-   "uses": [
-    "japanese"
-   ],
-   "notes": "",
-   "alternatives": [],
-   "macros_estimate": {
-    "kcal": 230,
-    "protein": 0,
-    "carbs": 50,
-    "fat": 0
-   },
-   "macros_source": "ocado_label",
-   "freezable": false,
-   "ocado_url": "https://www.ocado.com/products/596378011"
-  },
   "mozzarella": {
    "key": "mozzarella",
    "tier": "per_plan",
@@ -3445,6 +2867,115 @@
    "macros_source": "ocado_label",
    "freezable": false,
    "ocado_url": "https://www.ocado.com/products/317913011"
+  },
+  "salmon": {
+   "key": "salmon",
+   "tier": "weekly",
+   "pick": {
+    "ocado_id": null,
+    "name": "Ocado 2 Salmon Skin On Mid/Tail Fillets",
+    "pack": "240g",
+    "price": 4.55,
+    "source": "user"
+   },
+   "macros_per_100": {
+    "kcal": 208,
+    "protein": 20,
+    "carbs": 0,
+    "fat": 13
+   },
+   "shelf_days": {
+    "unopened": 2,
+    "opened": 1
+   },
+   "uses": [
+    "japanese",
+    "chinese"
+   ],
+   "notes": "One meal is the whole pack (2 fillets). Freezable on delivery day.",
+   "alternatives": [],
+   "freezable": true
+  },
+  "prawns": {
+   "key": "prawns",
+   "tier": "freezer",
+   "pick": {
+    "ocado_id": null,
+    "name": "Tiger Delight Large Raw Peeled King Prawns",
+    "pack": "400g",
+    "price": 6.0,
+    "source": "user"
+   },
+   "macros_per_100": {
+    "kcal": 70,
+    "protein": 16,
+    "carbs": 0,
+    "fat": 0.7
+   },
+   "shelf_days": {
+    "unopened": 180,
+    "opened": 1
+   },
+   "uses": [
+    "chinese",
+    "thai"
+   ],
+   "notes": "Two meals of 200g. Rule: of the raw peeled king prawns on offer, prefer the biggest with the lowest price per kg that week.",
+   "alternatives": [],
+   "freezable": true
+  },
+  "edamame": {
+   "key": "edamame",
+   "tier": "weekly",
+   "pick": {
+    "ocado_id": null,
+    "name": "M&S Edamame Beans",
+    "pack": "160g",
+    "price": 2.2,
+    "source": "user"
+   },
+   "macros_per_100": {
+    "kcal": 125,
+    "protein": 12,
+    "carbs": 6,
+    "fat": 5.5
+   },
+   "shelf_days": {
+    "unopened": 5,
+    "opened": 1
+   },
+   "uses": [
+    "japanese",
+    "chinese"
+   ],
+   "notes": "Chilled, not frozen, so it only lasts a few days: planned early in the week.",
+   "alternatives": []
+  },
+  "xo_sauce": {
+   "key": "xo_sauce",
+   "tier": "home",
+   "pick": {
+    "ocado_id": null,
+    "name": "XO sauce (from home)",
+    "pack": "",
+    "price": 0.0,
+    "source": "user"
+   },
+   "macros_per_100": {
+    "kcal": 420,
+    "protein": 14,
+    "carbs": 20,
+    "fat": 31
+   },
+   "shelf_days": {
+    "unopened": 365,
+    "opened": 365
+   },
+   "uses": [
+    "chinese"
+   ],
+   "notes": "He brings it from home. A cupboard item that never goes on the shop list.",
+   "alternatives": []
   }
  }
 }

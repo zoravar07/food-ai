@@ -20,7 +20,7 @@ Environment variables (`.env` locally, Vercel dashboard in production):
 19M, 185cm, ~72.5kg, trains 5x/week, wants a lean athletic build. Targets are
 derived, not hardcoded: ~2440 kcal, ~174g protein, high potassium, moderate sodium.
 Cooks fresh in a shared uni kitchen in London, ≤30 min, hates reheating leftovers.
-Budget is set in Settings (£68 works at current offers, £72 at shelf prices).
+Budget is a hard £65 a week (set in Goals); only the first shop may go over, for the cupboard stock-up. If £65 cannot hit protein and calories the plan shows the shortfall; the cap does not move.
 Cooks ~90% of meals and eats out 1-2 times a week, but the planner plans all 21
 meals. Eating out is marked per meal, never as a weekly setting (see "Eating out"
 below). Induction hob, numbered 1-9. Goal is Recomp (-8%, 2,554 kcal,
@@ -30,8 +30,8 @@ top-up stops. Big foodie — lunches and dinners must
 vary. Breakfast is the same granola bowl most days, by his choice.
 Shops on Ocado. Buys no fresh fruit or veg: frozen and tinned only. Often has
 no time to cook, so the library leans on assembly and microwave meals.
-Microwave rice pouches only, never dry rice. Jason's sourdough for toast and
-sandwiches. No tinned fish of any kind.
+Microwave rice pouches only, never dry rice. Amoy wok noodle pouches (one per meal) are the other planner carb. Jason's sourdough for toast and
+sandwiches. No tinned fish of any kind. No tinned pulses or tomatoes (coconut milk and passata stay), no sweet sauces, no peas.
 
 Whey is a standalone shake, never mixed into food. Creatine daily (no calories).
 Dislikes corn. Fruit once or twice a week, not daily (`FRUIT_PER_WEEK`).
@@ -208,6 +208,31 @@ Carb scaling is breakfast only. The calorie gap is closed from breakfast, milk, 
 sourdough and eggs (`CHEAP_FILLERS`); if the day is still short it shows short. check.mjs asserts it.
 The Plan tab steps days with Prev/Next buttons; there is no swipe. Tab bar is a solid dock (flex child
 of `.app`), Log sheets and the undo toast sit above it.
+
+## Priorities and protein rules (Dec 2026)
+
+In order: stay under £65, hit protein (174g), protein variety, then calories. The plan is NOT padded to
+close a calorie gap: he eats about 2,500 a day and tops up with unplanned biscuits and chocolate, which he
+logs from the one-tap Snack presets in Log. `topUp` only runs while protein is short.
+Protein variety (`mainProtein`, `proteinCounts`, `fitsDay` in mealPlanner.js): at least 3 different main
+proteins a week, none past 3 lunch/dinner meals (eggs 4, because five proteins cannot fill 14 meals),
+chicken ~300g a meal so a 650g pack is two meals, never a third pack, prefer one. Salmon and prawns take
+turns (one premium pack a week). Sauces: single-use stir-fry sachets (teriyaki, hoisin, mirin, ~£1) bought
+only in a week a meal needs one; bottles only for soy, sesame oil, sriracha, oyster sauce, olive oil spray,
+plus XO from home and honey for smoothies. Gnocchi and gochujang are swap-pool only (`optional`). Snacks are
+ready to eat: pepperoni (18g a day, so one 130g pack a week), granola or yoghurt (swap pool, `optional`).
+Pantry shows "Ran out" (red, its own section, goes on the next list) apart from "Running low" (amber).
+
+## Ingredient list (Dec 2026)
+
+Salmon is the whole 240g pack per meal; prawns are 200g, two meals per 400g bag (prefer the biggest raw
+peeled king prawns at the lowest price per kg that week); edamame is M&S fresh (short life, planned early
+in the week); noodles are one Amoy pouch per meal, two to a pack; XO sauce is `home: true` in `products`,
+so it is never on the shop list and costs nothing. Burgers are Ocado Reduced Fat quarter pounders in Ocado
+Large Seeded buns. Snacks are pepperoni only (30g a day, Ocado 130g pack). Coconut water is a category: the
+cheapest 1L that week. The catalogue (`docs/v2/build_catalogue.py`, then `export_js.py`) and `foodDatabase.js`
+move together. "Skip" on a Shop row (`skipShop` in App.jsx) takes the ingredient off that week's list and
+rebuilds the draft without the meals that use it (`excludeIngredients`); it is per week, on this device.
 
 ## Hob settings
 

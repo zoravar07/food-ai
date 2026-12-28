@@ -7,11 +7,11 @@ import { allIngredients, shoppingGuide, choosePacks, productFor, isStaple, stapl
 
 const AISLES = {
   meat: ["chicken_breast", "chicken_thigh", "salmon", "steak", "beef_mince_5", "turkey_mince", "pork_tenderloin", "qp_burger", "lean_burger"],
-  chilled: ["greek_yoghurt", "milk", "cheese", "feta", "eggs", "coconut_water", "guacamole", "pepperoni", "tikka_sauce", "pasta_sauce"],
+  chilled: ["edamame", "greek_yoghurt", "milk", "cheese", "feta", "eggs", "coconut_water", "guacamole", "pepperoni", "tikka_sauce", "pasta_sauce"],
   produce: ["cucumber", "zucchini", "peppers", "avocado", "asparagus", "cherry_tomato", "mushroom", "celery", "sweet_potato", "potato", "banana", "apple", "watermelon", "kiwi", "orange", "pineapple", "grapes"],
   bakery: ["sourdough", "pita", "tortilla", "naan", "burger_bun"],
-  frozen: ["berries", "edamame", "mango", "broccoli", "spinach"],
-  cupboard: ["rice", "oats", "pasta", "granola", "rice_noodles", "breadcrumbs", "flour", "peanut_butter_g", "olive_oil_g", "sesame_oil_g", "chickpeas", "kidney_beans", "teriyaki_sauce", "peri_sauce", "peri_rub"],
+  frozen: ["berries", "mango", "broccoli", "spinach", "prawns"],
+  cupboard: ["rice", "oats", "pasta", "granola", "rice_noodles", "breadcrumbs", "flour", "peanut_butter_g", "olive_oil_g", "sesame_oil_g", "soy_sauce", "honey", "wok_noodles", "peri_sauce", "peri_rub"],
 };
 
 function aisleFor(id) {
@@ -64,6 +64,7 @@ export function buildGroceryList(week, leftovers = {}, haveEnough = []) {
   const items = Object.entries(totals).map(([id, rawQty]) => {
     const ing = allIngredients.find((x) => x.id === id);
     if (!ing) return null;
+    if (productFor(id)?.home) return null;   // from home: never on the shop list
     const staple = isStaple(id);
     const owned = leftovers[id] || 0;
     const needed = Math.max(0, rawQty - owned);

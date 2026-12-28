@@ -17,7 +17,9 @@ export const HOB = {
   eggs_fry: { label: "Frying eggs", level: 5 },
   bun: { label: "Toasting a bun in the pan", level: 5 },
   naan: { label: "Warming naan in a dry pan", level: 5 },
-  glaze: { label: "Glazing with teriyaki", level: 4 },
+  noodles: { label: "Stir-frying wok noodles", level: 8 },
+  salmon: { label: "Frying salmon skin-side down", level: 6 },
+  prawns: { label: "Searing prawns", level: 8 },
   simmer: { label: "Simmering a sauce", level: 3 },
   eggs_soft: { label: "Soft scrambled eggs", level: 3 },
 };
@@ -109,15 +111,60 @@ export const recipes = {
     ],
     tip: "Thighs are forgiving — an extra minute won't dry them out like breast would.",
   },
-  teriyaki_bowl: {
-    blurb: "Sticky, savoury, and on the table in fifteen.",
+  teriyaki_chicken_bowl: {
+    blurb: "One sachet, no bottle left in the cupboard. Fifteen minutes.",
+    steps: [
+      "Slice the chicken into strips. Pan on {strips}, spray of oil, chicken in for 5 to 6 minutes, turning once.",
+      "Broccoli and the edamame in a covered bowl with a splash of water, 4 minutes in the microwave. Then the rice pouch, 2 minutes.",
+      "Tear the teriyaki sachet into the chicken pan for the last minute and turn until glossy. Serve over the rice with the greens.",
+    ],
+    tip: "The sachet is salty-sweet already, so no extra soy.",
+  },
+  hoisin_beef_noodles: {
+    blurb: "Mince, a hoisin sachet and a wok noodle pouch. One pan.",
+    steps: [
+      "Pan on {mince}, mince in, break it up and fry 5 to 6 minutes until browned.",
+      "Broccoli into the pan with a splash of water, lid on, 3 minutes.",
+      "Noodle pouch in, loosened with your fingers, then the hoisin sachet and the soy. Toss on {noodles} for 2 minutes until it clings.",
+    ],
+    tip: "Break the noodles apart before they go in or they stay in a lump.",
+  },
+  teriyaki_salmon_rice: {
+    blurb: "The whole pack of salmon, glazed. Eat it the day you shop or freeze it.",
+    steps: [
+      "Pat the salmon dry. Pan on {salmon}, skin side down, 4 minutes without moving it, then flip for 2.",
+      "Broccoli in a covered bowl with a splash of water, 4 minutes in the microwave. Rice pouch, 2 minutes.",
+      "Tip the teriyaki sachet and the mirin into the pan, spoon it over the salmon for a minute. Serve with the rice and broccoli.",
+    ],
+    tip: "Skin side down first, and leave it alone. That is what makes the skin crisp.",
+  },
+  veg_egg_fried_rice: {
+    blurb: "Three eggs, a rice pouch and whatever greens are in the freezer. Ten minutes.",
+    steps: [
+      "Broccoli and edamame in a covered bowl with a splash of water, 3 minutes in the microwave.",
+      "Pan on {stirfry}, spray of oil. Beat the eggs, pour in and scramble for a minute until just set.",
+      "Rice pouch in (squeeze it loose first), the greens, then the soy and sesame oil. Toss for 2 minutes until it steams.",
+    ],
+    tip: "Break the rice up in the bag before it goes in, and it fries instead of clumping.",
+  },
+  egg_noodles: {
+    blurb: "Eggs and a wok noodle pouch. Cheap, quick, and 20g of protein from the eggs alone.",
+    steps: [
+      "Broccoli and spinach in a covered bowl with a splash of water, 3 minutes in the microwave.",
+      "Pan on {noodles}, spray of oil. Eggs in, scramble for a minute.",
+      "Noodle pouch in, loosened by hand, then the greens, the soy and the sesame oil. Toss for 2 minutes.",
+    ],
+    tip: "Soy goes in last so the noodles stay glossy rather than soggy.",
+  },
+  soy_sesame_bowl: {
+    blurb: "Savoury, not sweet, and on the table in fifteen.",
     steps: [
       "Slice the chicken breast into strips so it cooks fast and evenly.",
       "Pan on {strips} for a minute, spray of oil, chicken in. 5 to 6 minutes, turning once, until golden.",
-      "Frozen broccoli and edamame in a covered bowl with a splash of water, 4 minutes in the microwave. Then the rice pouch, 2 minutes.",
-      "Hob down to {glaze}. Teriyaki into the chicken pan and toss for the last minute until glossy. Serve over the rice.",
+      "Broccoli and the edamame in a covered bowl with a splash of water, 4 minutes in the microwave. Then the rice pouch, 2 minutes.",
+      "Soy sauce and the sesame oil into the chicken pan for the last 30 seconds, toss. Serve over the rice with the greens.",
     ],
-    tip: "Add the sauce at the end. Too early and the sugar burns before the chicken's cooked.",
+    tip: "Soy goes in at the end. Early and it goes bitter in the hot pan.",
   },
   chicken_wrap: {
     blurb: "Fast, portable, big.",
@@ -148,7 +195,7 @@ export const recipes = {
       "Squeeze the rice pouch to break it up. Don't microwave it.",
       "Pan on {strips} for a minute. Sliced chicken in, 5 minutes until golden, then push it to one side.",
       "Crack the eggs into the empty side and scramble for a minute, then mix through.",
-      "Frozen broccoli, edamame and spinach straight in, 2 minutes.",
+      "Broccoli, edamame and spinach straight in, 2 minutes.",
       "Turn it up to {stirfry}. Rice in and stir-fry 3 minutes, keeping it moving. Soy sauce if you have it.",
     ],
     tip: "Highest heat the whole way. Low heat steams it and it goes claggy.",
@@ -182,7 +229,7 @@ export const recipes = {
       "Season, then lay skin-side down in a hot oiled pan. Press flat for 10 seconds so it doesn't curl.",
       "Leave it 4 minutes, hands off. Watch the side of the fillet — you'll see the colour turn from translucent to pale, creeping upwards. When that line is about two thirds up, it's ready to flip.",
       "Flip and give it 2 more minutes. Done when a fork twisted gently into the thickest part separates the flakes easily. Slightly pink in the very middle is fine and better than overcooked.",
-      "Stir-fry broccoli with garlic in the same pan, splash of soy.",
+      "Stir-fry the broccoli in the same pan with a splash of soy and the sesame oil.",
     ],
     tip: "If it sticks when you try to flip it, it isn't ready. Give it another 30 seconds and it'll release itself.",
   },
@@ -209,12 +256,12 @@ export const recipes = {
     tip: "Adding yoghurt to a boiling pan makes it split into grainy lumps. Off the heat, always.",
   },
   burgers_wedges: {
-    blurb: "Friday burger. Shop patties and a brioche bun, wedges from the diced sweet potato.",
+    blurb: "Friday burger. Shop patties and a seeded bun, wedges from the diced sweet potato.",
     steps: [
       "Tip the diced sweet potato onto a tray, a few sprays of oil, salt and paprika. Air fryer 18 minutes at 200C, or oven 25, shaking halfway.",
       "With 12 minutes left on the wedges: pan on {burger} for a minute, burgers in, 5 minutes a side. Don't press them, that squeezes the juice out.",
       "Burgers out to rest 2 minutes. Hob down to {bun}, bun cut-side down in the same pan, about a minute.",
-      "Build: guacamole on the bottom half, burger, lid.",
+      "Build: burger on the bottom half, then the lid.",
     ],
     tip: "A toasted bun doesn't go soggy under the guac. It's the minute that makes it taste like a restaurant burger.",
   },
@@ -321,14 +368,14 @@ export const recipes = {
     ],
     tip: "Butterflying the chicken halves the cooking time and stops it drying out.",
   },
-  chickpea_egg_toast: {
-    blurb: "Eight minutes. Protein from the eggs, fibre from the chickpeas.",
+  egg_guac_toast: {
+    blurb: "Eight minutes. Eggs for the protein, peri-peri for the kick.",
     steps: [
-      "Drain and rinse the chickpeas, then mash roughly with a fork and the guacamole.",
+      "Spinach in a bowl with a splash of water, 1 minute in the microwave, squeezed dry.",
       "Pan on {eggs_fry}, spray of oil, eggs in. About 3 minutes, until the whites are set.",
-      "Toast the sourdough, chickpeas on, eggs on top, peri-peri sauce over.",
+      "Toast the sourdough, spinach on, then the eggs, peri-peri sauce over.",
     ],
-    tip: "Leave the chickpeas chunky. Mashed smooth it turns into paste.",
+    tip: "Squeeze the spinach properly or the toast goes soggy.",
   },
   pb_toast_snack: {
     blurb: "The cheap, filling one.",
@@ -340,25 +387,26 @@ export const recipes = {
     steps: [
       "Slice the chicken into strips and toss with the rub and a spray of oil.",
       "Pan on {strips} for a minute to heat (induction gets there fast). Chicken in and leave it 3 minutes, turn, 3 more. Cut the thickest strip: no pink.",
-      "Microwave the rice pouch, 2 minutes. Drain and rinse the kidney beans and stir them through.",
-      "Rice and beans in the bowl, chicken on top, peri-peri sauce over, guacamole on the side.",
+      "Microwave the rice pouch, 2 minutes. Broccoli covered in the microwave, 4 minutes.",
+      "Rice and broccoli in the bowl, chicken on top, peri-peri sauce over.",
     ],
     tip: "Rub the chicken before you do anything else. Even ten minutes sitting makes a difference.",
   },
   tikka_naan: {
-    blurb: "Takeaway curry in 22 minutes, scooped up with naan. The chickpeas stretch it and add fibre.",
+    blurb: "Takeaway curry in 22 minutes, scooped up with naan.",
     steps: [
       "Pan on {strips} for a minute, spray of oil. Cubed chicken in, 5 minutes, turning, until browned all over.",
-      "Pour in the sauce, the drained chickpeas and a splash of water. Down to {simmer}, lid on if you have one, 12 minutes.",
+      "Pour in the sauce and a splash of water. Down to {simmer}, lid on if you have one, 12 minutes.",
       "Stir the spinach through for the last minute until it wilts.",
       "Naan in a dry pan on {naan}, a minute a side, or 2 minutes in the oven.",
     ],
     tip: "Brown the chicken first, don't just simmer it raw in the sauce. That's where the flavour comes from.",
   },
+  granola_snack: { blurb: "Dry, crunchy and ready.", steps: ["A handful of granola, straight from the box."], tip: "30g is about a small handful." },
   pepperoni_snack: { blurb: "Salty, high-protein, no cooking.", steps: ["Half the pack onto a plate."], tip: "Reseal the rest. It keeps for weeks unopened but only a few days once it's open." },
   cucumber_chilli: { blurb: "Barely any calories, high potassium, weirdly addictive.", steps: ["Slice the cucumber thickly.", "Squeeze over lemon or lime.", "Sprinkle chilli powder and salt."], tip: "Tajín if you can find it — it's exactly this in a bottle." },
   coconut_banana: { blurb: "Potassium hit, good after training.", steps: ["Pour the coconut water.", "Eat the banana."], tip: "Coconut water has more potassium than a sports drink, without the sugar." },
-  yoghurt_snack: { blurb: "20g protein for about 200 calories.", steps: ["Yoghurt in a bowl.", "Berries on top, honey if you want."], tip: "Buy the big tub — much cheaper than the small pots." },
+  yoghurt_snack: { blurb: "20g protein for about 200 calories.", steps: ["Yoghurt in a bowl.", "A spoon of granola on top if you have it."], tip: "Buy the big tub — much cheaper than the small pots." },
   banana_pb: { blurb: "Two ingredients, actually filling.", steps: ["Slice the banana.", "Spoon peanut butter over, or dip."], tip: "Cinnamon on top makes it taste like dessert." },
   cheese_tomato: { blurb: "Savoury snack that isn't crisps.", steps: ["Cube the cheese.", "Halve the tomatoes.", "Salt, pepper, olive oil if you're feeling it."], tip: "Never keep tomatoes in the fridge — it kills the flavour." },
   mango_granola_bowl: {
@@ -374,18 +422,10 @@ export const recipes = {
     blurb: "A proper chilli in under 20 minutes.",
     steps: [
       "Pan on {mince} for a minute. Mince and rub in, break it up, then leave it 2 minutes to brown before you stir. About 5 minutes in all.",
-      "Drain the kidney beans and tip them in with the pasta sauce and frozen spinach. Down to {simmer}, 10 minutes, stirring now and then.",
+      "Tip in the pasta sauce and frozen spinach. Down to {simmer}, 10 minutes, stirring now and then.",
       "Rice pouch, 2 minutes. Chilli over the top.",
     ],
     tip: "Let the mince catch and go brown before stirring. That colour is the flavour.",
-  },
-  coconut_edamame: {
-    blurb: "The potassium snack. About 1,200mg between the two, and 11g of protein.",
-    steps: [
-      "Edamame in a covered bowl with a splash of water, 3 minutes in the microwave.",
-      "Drain, flaky salt. Glass of coconut water on the side.",
-    ],
-    tip: "Good straight after training, when you've sweated the most out.",
   },
   coconut_mango: {
     blurb: "Potassium hit, good after training.",
@@ -394,14 +434,6 @@ export const recipes = {
       "Mango chunks, thawed for 10 minutes or 30 seconds in the microwave.",
     ],
     tip: "Coconut water has more potassium than a sports drink.",
-  },
-  edamame_snack: {
-    blurb: "12g of protein and real fibre, from the freezer.",
-    steps: [
-      "Edamame in a covered bowl with a splash of water, 3 minutes in the microwave.",
-      "Drain, flaky salt, chilli flakes if you have them.",
-    ],
-    tip: "Make a double batch and keep half in the fridge for tomorrow.",
   },
   pb_yoghurt: {
     blurb: "Tastes like dessert, 15g of protein.",
@@ -456,18 +488,78 @@ export const recipes = {
     blurb: "Chilli, scooped up with naan instead of rice.",
     steps: [
       "Pan on {mince} for a minute. Mince and rub in, break it up, then leave it 2 minutes to brown before stirring.",
-      "Drained kidney beans, the pasta sauce and frozen spinach in. Down to {simmer}, 10 minutes.",
+      "The pasta sauce and frozen spinach in. Down to {simmer}, 10 minutes.",
       "Naan in a dry pan on {naan}, a minute a side, or 2 minutes in the oven.",
     ],
     tip: "Let the mince catch and go brown before stirring.",
   },
-  teriyaki_rice_dinner: {
+  soy_rice_dinner: {
     blurb: "Fifteen minutes, mostly waiting for the pan.",
     steps: [
       "Chicken in strips. Pan on {strips} for a minute, spray of oil, chicken in, 6 minutes, turning once.",
-      "Frozen broccoli covered in the microwave, 4 minutes. Then the rice pouch, 2 minutes.",
-      "Hob down to {glaze}, teriyaki into the chicken pan for the last minute until glossy.",
+      "Broccoli and edamame covered in the microwave, 4 minutes. Then the rice pouch, 2 minutes.",
+      "Soy sauce and sesame oil into the chicken pan for the last 30 seconds.",
     ],
-    tip: "Sauce in at the end. Too early and the sugar burns.",
+    tip: "Sauce in at the end so it coats instead of burning.",
+  },
+  chicken_noodle_lunch: {
+    blurb: "A takeaway noodle box in twelve minutes, no boiling.",
+    steps: [
+      "Chicken in strips. Pan on {strips} for a minute, spray of oil, chicken in, 5 to 6 minutes, turning once.",
+      "Broccoli and edamame in a covered bowl with a splash of water, 4 minutes in the microwave.",
+      "Hob up to {noodles}. Noodle pouch in, straight from the packet, with the greens and soy sauce. Toss 2 minutes.",
+      "Sesame oil over to finish.",
+    ],
+    tip: "Loosen the noodles with your fingers through the pouch before you open it.",
+  },
+  prawn_noodle_lunch: {
+    blurb: "Ten minutes and most of it is waiting for the pan.",
+    steps: [
+      "Tip the prawns into a bowl of cold water to defrost, 10 minutes, then pat dry. Use half the bag; the rest goes back in the freezer.",
+      "Broccoli covered in the microwave, 4 minutes.",
+      "Pan on {prawns} for a minute, spray of oil, prawns in. 2 minutes a side until pink all the way through.",
+      "Hob to {noodles}. Noodle pouch, broccoli and soy sauce in, toss 2 minutes. Sesame oil to finish.",
+    ],
+    tip: "Dry prawns sear, wet ones steam. Pat them properly.",
+  },
+  salmon_noodles: {
+    blurb: "The whole pack of salmon, flaked through noodles.",
+    steps: [
+      "Pat the salmon dry. Pan on {salmon}, spray of oil, skin-side down, 4 minutes without touching it. Flip, 2 more.",
+      "Broccoli and edamame covered in the microwave, 4 minutes.",
+      "Take the salmon out and flake it. Hob to {noodles}, noodle pouch, greens and soy in, toss 2 minutes.",
+      "Salmon back on top with the sesame oil.",
+    ],
+    tip: "Fold the salmon in last so it stays in chunks.",
+  },
+  xo_prawn_noodles: {
+    blurb: "Your own XO sauce does all the work here.",
+    steps: [
+      "Defrost the prawns in cold water for 10 minutes, pat dry. Use half the bag.",
+      "Broccoli covered in the microwave, 4 minutes.",
+      "Pan on {prawns}, spray of oil, prawns in, 2 minutes a side.",
+      "Hob to {noodles}. Noodle pouch, broccoli, soy and the XO sauce in. Toss 2 minutes until it all glistens.",
+    ],
+    tip: "XO is salty already, so go easy on the soy.",
+  },
+  prawn_fried_rice: {
+    blurb: "Egg fried rice with prawns, twelve minutes.",
+    steps: [
+      "Defrost the prawns in cold water, 10 minutes, pat dry. Half the bag.",
+      "Squeeze the rice pouch to break it up. Don't microwave it.",
+      "Pan on {strips}, spray of oil, prawns in, 2 minutes a side, push to one side.",
+      "Eggs into the empty side, scramble for a minute, then mix through. Broccoli and spinach in, 2 minutes.",
+      "Hob to {stirfry}. Rice in, soy sauce over, stir-fry 3 minutes.",
+    ],
+    tip: "Highest heat the whole way so the rice fries instead of steaming.",
+  },
+  beef_noodles: {
+    blurb: "Mince and broccoli in a soy glaze, noodles from the pouch.",
+    steps: [
+      "Pan on {mince} for a minute. Mince in, break it up, leave it 2 minutes to brown before you stir. About 5 minutes in all.",
+      "Broccoli covered in the microwave, 4 minutes.",
+      "Hob to {noodles}. Noodle pouch, broccoli and soy in with the mince, toss 2 minutes. Sesame oil to finish.",
+    ],
+    tip: "Let the mince catch before stirring. That colour is the flavour.",
   },
 };

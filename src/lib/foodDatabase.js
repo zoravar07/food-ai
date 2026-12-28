@@ -8,14 +8,15 @@ import { catalogue } from "./catalogue.js";
 export const proteins = [
   { id: "chicken_breast", name: "Chicken breast", kcal: 165, protein: 31, carbs: 0, fat: 3.6, potassium: 256, storageDays: { fridge: 2, freezer: 270 }, tags: ["versatile"] },
   { id: "chicken_thigh", name: "Chicken thigh", kcal: 209, protein: 26, carbs: 0, fat: 10.9, potassium: 229, storageDays: { fridge: 2, freezer: 270 }, tags: ["versatile", "juicy"] },
-  { id: "salmon", name: "Salmon fillet", kcal: 208, protein: 20, carbs: 0, fat: 13, potassium: 363, storageDays: { fridge: 1, freezer: 90 }, tags: ["omega3"] },
+  { id: "salmon", name: "Salmon fillets", kcal: 208, protein: 20, carbs: 0, fat: 13, potassium: 363, storageDays: { fridge: 1, freezer: 90 }, tags: ["omega3"] },
+  // Raw, peeled, frozen king prawns. Two meals of 200g from a 400g pack.
+  { id: "prawns", name: "Raw king prawns", kcal: 70, protein: 16, carbs: 0, fat: 0.7, potassium: 180, storageDays: { fridge: 1, freezer: 180 }, tags: ["shellfish"] },
   { id: "steak", name: "Sirloin steak", kcal: 206, protein: 29, carbs: 0, fat: 9, storageDays: { fridge: 3, freezer: 180 }, tags: ["treat"] },
   { id: "beef_mince_5", name: "Beef mince (5% fat)", kcal: 137, protein: 22, carbs: 0, fat: 5, potassium: 318, storageDays: { fridge: 2, freezer: 120 }, tags: ["versatile"] },
   { id: "turkey_mince", name: "Turkey mince", kcal: 120, protein: 21, carbs: 0, fat: 3.5, storageDays: { fridge: 2, freezer: 120 }, tags: ["lean"] },
   { id: "eggs", name: "Eggs", kcal: 143, protein: 13, carbs: 1, fat: 10, potassium: 126, unit: "each", gPerUnit: 55, kcalPerUnit: 78, proteinPerUnit: 6.5, storageDays: { fridge: 21, freezer: 0 }, tags: ["breakfast"] },
-  // Ready-made patties, which is what he actually buys for burger night, not mince.
+  // Ready-made reduced-fat quarter pounders, which is what he buys for burger night, not mince.
   { id: "qp_burger", name: "Quarter pounder beef burger", kcal: 257, protein: 26, carbs: 3.3, fat: 15, fibre: 0.5, potassium: 300, unit: "each", gPerUnit: 113.5, kcalPerUnit: 292, proteinPerUnit: 29.5, storageDays: { fridge: 3, freezer: 90 }, tags: ["treat"] },
-  { id: "lean_burger", name: "Lean beef burger (3% fat)", kcal: 121, protein: 19.4, carbs: 4.4, fat: 2.8, potassium: 300, unit: "each", gPerUnit: 150, kcalPerUnit: 182, proteinPerUnit: 29.1, storageDays: { fridge: 3, freezer: 90 }, tags: ["lean"] },
   // Bought as a snack on its own, never cooked into a meal.
   { id: "pepperoni", name: "Sliced pepperoni", kcal: 479, protein: 22, carbs: 1, fat: 43, potassium: 300, storageDays: { fridge: 21, freezer: 0 }, tags: ["snack"] },
   { id: "pork_tenderloin", name: "Pork tenderloin", kcal: 143, protein: 26, carbs: 0, fat: 3.5, storageDays: { fridge: 3, freezer: 180 }, tags: ["lean", "new"] },
@@ -42,8 +43,10 @@ export const carbs = [
   { id: "sourdough", name: "Sourdough", kcal: 237, protein: 9.7, carbs: 46.4, fat: 0.7, fibre: 3.0, potassium: 120, sodium: 320, unit: "each", gPerUnit: 64, kcalPerUnit: 152, proteinPerUnit: 6.2, storageDays: { fridge: 5, freezer: 30 } },
   { id: "oats", name: "Oats", kcal: 389, protein: 17, carbs: 66, fat: 7, fibre: 10, potassium: 429, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 365 },
   { id: "naan", name: "Plain naan", kcal: 271, protein: 7.9, carbs: 48, fat: 4.5, fibre: 2.5, potassium: 120, unit: "each", gPerUnit: 120, kcalPerUnit: 325, proteinPerUnit: 9.5, storageDays: { fridge: 5, freezer: 90 } },
-  { id: "burger_bun", name: "Brioche burger bun", kcal: 313, protein: 9.3, carbs: 52, fat: 6.8, fibre: 2.5, potassium: 120, unit: "each", gPerUnit: 62.5, kcalPerUnit: 196, proteinPerUnit: 5.8, storageDays: { fridge: 5, freezer: 90 } },
+  { id: "burger_bun", name: "Large seeded burger bun", kcal: 290, protein: 11, carbs: 47, fat: 6, fibre: 4, potassium: 120, unit: "each", gPerUnit: 85, kcalPerUnit: 247, proteinPerUnit: 9.4, storageDays: { fridge: 5, freezer: 90 } },
   { id: "granola", name: "High-protein granola", kcal: 416, protein: 21, carbs: 44, fat: 15, fibre: 18, potassium: 450, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 180 },
+  // Amoy Straight to Wok medium noodles: a 150g pouch is one portion, two to a pack. Counted in pouches.
+  { id: "wok_noodles", name: "Straight-to-wok noodles", kcal: 140, protein: 4.5, carbs: 29, fat: 0.9, fibre: 1.5, potassium: 60, unit: "each", gPerUnit: 150, kcalPerUnit: 210, proteinPerUnit: 6.8, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 180 },
   { id: "rice_noodles", name: "Rice noodles", kcal: 109, protein: 1.8, carbs: 25, fat: 0.2, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 365 },
 ];
 
@@ -59,10 +62,8 @@ export const veg = [
   { id: "cherry_tomato", name: "Cherry tomatoes", kcal: 18, protein: 0.9, carbs: 3.9, fat: 0.2, fibre: 1.2, potassium: 237, storageDays: { fridge: 7, freezer: 0 } },
   { id: "mushroom", name: "Mushroom", kcal: 22, protein: 3.1, carbs: 3.3, fat: 0.3, storageDays: { fridge: 5, freezer: 240 } },
   { id: "celery", name: "Celery", kcal: 16, protein: 0.7, carbs: 3, fat: 0.2, storageDays: { fridge: 14, freezer: 0 } },
-  { id: "edamame", name: "Frozen edamame beans", kcal: 142, protein: 13, carbs: 3.6, fat: 6.6, fibre: 5, potassium: 436, storageDays: { fridge: 2, freezer: 365 } },
-  // Tinned pulses: drained weight. Cheapest fibre there is.
-  { id: "chickpeas", name: "Chickpeas (tinned)", kcal: 122, protein: 6.4, carbs: 14, fat: 2.7, fibre: 8.1, potassium: 172, storageDays: { fridge: 2, freezer: 0 }, pantryLife: 730 },
-  { id: "kidney_beans", name: "Red kidney beans (tinned)", kcal: 100, protein: 6.9, carbs: 13.5, fat: 0.6, fibre: 6.7, potassium: 300, storageDays: { fridge: 2, freezer: 0 }, pantryLife: 730 },
+  // M&S Edamame Beans: chilled and podded, so it goes off in days, not months.
+  { id: "edamame", name: "Fresh edamame beans", kcal: 125, protein: 12, carbs: 6, fat: 5.5, fibre: 5, potassium: 436, storageDays: { fridge: 4, freezer: 0 } },
   { id: "guacamole", name: "Guacamole", kcal: 158, protein: 2.1, carbs: 2, fat: 14, fibre: 6.8, potassium: 400, storageDays: { fridge: 3, freezer: 0 } },
   { id: "avocado", name: "Avocado", kcal: 160, protein: 2, carbs: 8.5, fat: 15, fibre: 6.7, potassium: 485, storageDays: { fridge: 5, freezer: 0 } },
 ];
@@ -94,9 +95,7 @@ export const sauces = [
   { id: "curry_paste", name: "Curry paste", tags: ["indian"], pantryLife: 180 },
   { id: "salsa", name: "Salsa", tags: ["mexican"], pantryLife: 14 },
   { id: "sesame_oil", name: "Sesame oil", tags: ["chinese", "japanese"], pantryLife: 365 },
-  { id: "teriyaki", name: "Teriyaki glaze", tags: ["japanese"], pantryLife: 180 },
   { id: "peanut_butter", name: "Peanut butter", tags: ["breakfast", "snack"], pantryLife: 180 },
-  { id: "honey", name: "Honey", tags: ["breakfast", "all"], pantryLife: 1000 },
 ];
 
 // Sauces and rubs that go into meals. The `sauces` list above is flavour tags
@@ -104,7 +103,14 @@ export const sauces = [
 export const cookingSauces = [
   { id: "tikka_sauce", name: "Tikka masala sauce", kcal: 71, protein: 1.6, carbs: 8.3, fat: 3.2, fibre: 1.5, potassium: 200, storageDays: { fridge: 3, freezer: 0 } },
   { id: "pasta_sauce", name: "Tomato pasta sauce", kcal: 46, protein: 1.4, carbs: 7.9, fat: 0.6, fibre: 1.4, potassium: 300, sodium: 268, storageDays: { fridge: 5, freezer: 0 } },
-  { id: "teriyaki_sauce", name: "Teriyaki sauce", kcal: 227, protein: 4.5, carbs: 45, fat: 2.0, sodium: 2680, storageDays: { fridge: 28, freezer: 0 }, pantryLife: 365 },
+  { id: "soy_sauce", name: "Soy sauce", kcal: 106, protein: 2.7, carbs: 23.7, fat: 0, sodium: 7000, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 730 },
+  // From home: it is in the kitchen already, so it never goes on the shop list and costs nothing here.
+  { id: "xo_sauce", name: "XO sauce (from home)", kcal: 420, protein: 14, carbs: 20, fat: 31, sodium: 3000, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 365 },
+  // Single-use stir-fry sachets (Blue Dragon style, ~120g, about £1): bought only in a week a meal needs one, so no bottle sits in the cupboard.
+  { id: "teriyaki_sachet", name: "Teriyaki stir-fry sachet", kcal: 110, protein: 1.5, carbs: 24, fat: 0.5, unit: "each", gPerUnit: 120, kcalPerUnit: 130, proteinPerUnit: 1.8, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 365 },
+  { id: "hoisin_sachet", name: "Hoisin stir-fry sachet", kcal: 130, protein: 1.5, carbs: 27, fat: 1.5, unit: "each", gPerUnit: 120, kcalPerUnit: 156, proteinPerUnit: 1.8, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 365 },
+  { id: "mirin_sachet", name: "Mirin sachet", kcal: 230, protein: 0.2, carbs: 43, fat: 0, unit: "each", gPerUnit: 30, kcalPerUnit: 69, proteinPerUnit: 0, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 365 },
+  { id: "honey", name: "Honey", kcal: 304, protein: 0.3, carbs: 82, fat: 0, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 730 },
   { id: "peri_sauce", name: "Peri-peri sauce", kcal: 49, protein: 0.6, carbs: 1.4, fat: 4.2, sodium: 2080, storageDays: { fridge: 42, freezer: 0 }, pantryLife: 365 },
   { id: "peri_rub", name: "Peri-peri seasoning rub", kcal: 250, protein: 8, carbs: 40, fat: 5, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 365 },
 ];
@@ -129,9 +135,8 @@ export const allIngredients = [...proteins, ...carbs, ...veg, ...fruit, ...dairy
 const VERIFIED = {
   chicken_breast: "chicken_breast", beef_mince_5: "beef_mince_5", eggs: "eggs", qp_burger: "beef_burgers",
   pepperoni: "pepperoni", rice: "rice_pouch", oats: "oats", sourdough: "sourdough", naan: "naan",
-  burger_bun: "burger_buns", tortilla: "wraps", granola: "protein_granola", broccoli: "broccoli_frozen",
-  spinach: "spinach_frozen", edamame: "edamame", chickpeas: "chickpeas",
-  kidney_beans: "kidney_beans", guacamole: "guacamole", berries: "berries_frozen", mango: "mango_frozen",
+  tortilla: "wraps", granola: "protein_granola", broccoli: "broccoli_frozen",
+  spinach: "spinach_frozen", soy_sauce: "soy_sauce", guacamole: "guacamole", berries: "berries_frozen", mango: "mango_frozen",
   milk: "milk", coconut_water: "coconut_water", greek_yoghurt: "greek_yoghurt", peri_sauce: "peri_peri",
   peanut_butter_g: "peanut_butter", peppers: "peppers_frozen",
 };
@@ -155,7 +160,8 @@ export const purchaseUnits = {
   // Meat & fish — genuinely sold by weight
   chicken_breast: { unit: "g", packSize: 500, label: "pack" },
   chicken_thigh:  { unit: "g", packSize: 500, label: "pack" },
-  salmon:         { unit: "fillet", perUnit: 150 },
+  salmon:         { unit: "g", packSize: 240, label: "pack" },
+  prawns:         { unit: "g", packSize: 400, label: "pack" },
   steak:          { unit: "steak", perUnit: 250 },
   beef_mince_5:   { unit: "g", packSize: 500, label: "pack" },
   pork_tenderloin:{ unit: "g", packSize: 400, label: "pack" },
@@ -205,7 +211,6 @@ export const purchaseUnits = {
   feta:          { unit: "block", perUnit: 200, size: "200g" },
   tortilla:      { unit: "pack of 8", perUnit: 1, boxOf: 8 },
   pita:          { unit: "pack of 6", perUnit: 1, boxOf: 6 },
-  edamame:       { unit: "frozen bag", perUnit: 500, size: "500g", bulk: true },
 };
 
 // Plain-English shopping guidance. What good looks like, what to avoid.
@@ -339,13 +344,29 @@ export const priceEach = { eggs: 0.28 };
 //   checked     false where the price or macros came from a web lookup rather
 //               than one of his receipts or a label — worth a look on Ocado.
 export const products = {
+  // One meal is the whole pack (two fillets).
+  salmon:         { fixed: true, life: 2, freezable: true, packs: [{ name: "Ocado 2 Salmon Skin On Mid/Tail Fillets", size: 240, price: 4.55, label: "240g pack of 2 fillets" }] },
+  // Two meals of 200g. Rule: of the raw peeled king prawns on offer, take the biggest with the lowest price per kg that week.
+  prawns:         { fixed: true, opened: 2, freezable: true, packs: [{ name: "Tiger Delight Large Raw Peeled King Prawns", size: 400, price: 6.00, label: "400g bag" }] },
+  // Chilled, so it keeps days, not weeks: the planner puts it early in the week.
+  edamame:        { fixed: true, life: 4, packs: [{ name: "M&S Edamame Beans", size: 160, price: 2.20, label: "160g bag" }] },
+  // Amoy Straight to Wok, medium (udon or rice are the same price). One pouch is one portion.
+  wok_noodles:    { default: 0, packs: [{ name: "Amoy Straight to Wok Noodles", size: 2, price: 2.15, label: "2 × 150g pouches" }] },
+  sesame_oil_g:   { default: 0, lastsWeeks: 12, packs: [{ name: "Sesame oil", size: 250, price: 3.00, label: "250ml bottle" }] },
+  soy_sauce:      { default: 0, lastsWeeks: 8, packs: [{ name: "M&S Dark Soy Sauce", size: 150, price: 1.20, label: "150ml bottle" }] },
+  // His own, from home: never on the list, costs nothing.
+  // Single-use sachets, ~£1 each, a whole sachet per meal. Estimates until the Ocado page is read.
+  teriyaki_sachet: { fixed: true, packs: [{ name: "Blue Dragon Teriyaki Stir Fry Sauce", size: 1, price: 1.00, label: "120g sachet" }] },
+  hoisin_sachet:   { fixed: true, packs: [{ name: "Blue Dragon Hoisin Stir Fry Sauce", size: 1, price: 1.00, label: "120g sachet" }] },
+  mirin_sachet:    { fixed: true, packs: [{ name: "Mirin sachet (or smallest mirin)", size: 1, price: 1.10, label: "single use" }] },
+  honey:           { default: 0, lastsWeeks: 20, packs: [{ name: "Clear Honey", size: 340, price: 2.50, label: "340g squeezy jar" }] },
+  xo_sauce:       { fixed: true, home: true, packs: [{ name: "XO sauce (from home)", size: 240, price: 0, label: "from home" }] },
   chicken_breast: { fixed: true, life: 2, freezable: true, packs: [{ name: "Ocado British Chicken Breast Fillets", size: 650, price: 4.95, label: "650g pack" }] },
   beef_mince_5:   { fixed: true, life: 7, packs: [{ name: "Ocado Fresher For Longer Lean Beef Steak Mince 5%", size: 500, price: 5.05, label: "500g pack" }] },
   eggs:           { fixed: true, packs: [{ name: "Ocado Medium Free Range Eggs", size: 12, price: 2.95, label: "box of 12" }] },
-  qp_burger:      { fixed: true, life: 5, freezable: true, packs: [{ name: "Ocado 4 Quarter Pounder Beef Burgers", size: 4, price: 4.15, label: "pack of 4" }] },
-  lean_burger:    { fixed: true, packs: [{ name: "M&S Grill 2 Beef Burgers 3% Fat", size: 2, price: 5.00, label: "pack of 2" }] },
+  qp_burger:      { fixed: true, life: 5, freezable: true, packs: [{ name: "Ocado Reduced Fat Quarter Pounder Burgers", size: 4, price: 4.75, label: "454g pack of 4" }] },
   granola:        { fixed: true, lastsWeeks: 1, packs: [{ name: "Surreal High Protein Chocolate Hazelnut Granola", size: 300, price: 4.00, label: "300g box" }] },
-  pepperoni:      { fixed: true, packs: [{ name: "Properoni Sliced Pepperoni", size: 80, price: 2.70, label: "80g pack" }] },
+  pepperoni:      { fixed: true, packs: [{ name: "Ocado Sliced Spicy Pepperoni", size: 130, price: 2.35, label: "130g pack" }] },
   // Label says eat once opened; the day after is as far as it goes.
   guacamole:      { fixed: true, life: 7, opened: 1, packs: [{ name: "Holy Moly Guacamole Jalapeño & Red Pepper", size: 150, price: 2.50, label: "150g tub" }] },
   peanut_butter_g:{ fixed: true, lastsWeeks: 2, packs: [{ name: "Pip & Nut Crunchy Peanut Butter", size: 300, price: 3.50, label: "300g jar" }] },
@@ -353,12 +374,9 @@ export const products = {
   // by what's used rather than the whole bag.
   broccoli:       { fixed: true, staple: true, packs: [{ name: "Ocado Frozen Broccoli Florets", size: 1000, price: 1.30, label: "1kg bag" }] },
   spinach:        { fixed: true, staple: true, packs: [{ name: "Ocado Frozen Leaf Spinach", size: 900, price: 1.70, label: "900g bag" }] },
-  edamame:        { fixed: true, staple: true, packs: [{ name: "Ocado Frozen Edamame Beans", size: 600, price: 2.80, label: "600g bag" }] },
   mango:          { fixed: true, staple: true, packs: [{ name: "Ocado Frozen Mango Chunks", size: 500, price: 3.10, label: "500g bag" }] },
   // An opened tin of beans keeps a couple of days in the fridge, so these
   // are bought per use.
-  chickpeas:      { fixed: true, opened: 2, packs: [{ name: "Ocado Chickpeas in Water", size: 240, price: 0.45, label: "400g tin" }] },
-  kidney_beans:   { fixed: true, opened: 2, packs: [{ name: "Ocado Red Kidney Beans in Water", size: 240, price: 0.39, label: "400g tin" }] },
   sweet_potato:   { fixed: true, life: 4, packs: [{ name: "Ocado Diced Sweet Potato", size: 350, price: 1.70, label: "350g pack" }] },
   berries:        { fixed: true, staple: true, packs: [{ name: "Ocado Frozen Strawberries", size: 350, price: 3.10, label: "350g bag" }] },
   olive_oil_g:    { fixed: true, lastsWeeks: 3, packs: [{ name: "Filippo Berio Extra Virgin Olive Oil Spray", size: 200, price: 2.50, regular: 5.00, offerEnds: "2026-12-29", label: "200ml spray" }] },
@@ -372,14 +390,13 @@ export const products = {
   // price, so a week costs about £2 more when the offer ends.
   // Opened, a carton keeps about 3 days (the usual label; not checked).
   coconut_water: { default: 0, opened: 2, packs: [
-    { name: "Innocent Coconut Water 1L", size: 1000, price: 2.50, regular: 4.30, offerEnds: "2026-12-29", label: "1L carton" },
-    { name: "Vita Coco Coconut Water 1L", size: 1000, price: 4.00, label: "1L carton" },
+    { name: "Coconut water 1L (whichever is cheapest or on offer that week)", size: 1000, price: 2.50, label: "1L carton" },
   ] },
   greek_yoghurt: { default: 0, life: 7, packs: [
     { name: "The Estate Dairy 10% Greek Style Natural Yoghurt", size: 1000, price: 4.50, label: "1kg tub" },
     { name: "Odysea Organic Greek Yoghurt 2%", size: 1000, price: 5.00, label: "1kg tub" },
   ] },
-  burger_bun: { default: 0, life: 7, freezable: true, packs: [{ name: "Warburtons 4 Seeded Brioche Burger Buns", size: 4, price: 2.00, regular: 2.85, label: "pack of 4" }] },
+  burger_bun: { default: 0, life: 7, freezable: true, packs: [{ name: "Ocado Large Seeded Burger Buns", size: 4, price: 1.00, label: "pack of 4" }] },
   // A different brand each time, £1.00–£1.55. 2–3 weeks a bag.
   pasta: { default: 0, lastsWeeks: 2.5, packs: [{ name: "Rigatoni 500g (any brand)", size: 500, price: 1.28, label: "500g bag" }] },
   rice: { default: 0, packs: [{ name: "Tilda Microwave Pure Basmati Rice", size: 250, price: 1.00, label: "250g pouch" }] },
@@ -395,7 +412,6 @@ export const products = {
   // are bought per use.
   tikka_sauce:    { default: 0, opened: 3, packs: [{ name: "Patak's Tikka Masala Curry Sauce", size: 450, price: 2.65, label: "450g jar" }] },
   pasta_sauce:    { default: 0, opened: 3, packs: [{ name: "Dolmio Bolognese Smooth Tomato Sauce", size: 450, price: 2.60, label: "450g jar" }] },
-  teriyaki_sauce: { default: 0, lastsWeeks: 1.5, packs: [{ name: "Kikkoman Toasted Sesame Teriyaki Sauce", size: 250, price: 3.65, label: "250ml bottle" }] },
   peri_sauce:     { default: 0, lastsWeeks: 1.5, packs: [{ name: "Nando's Peri-Peri Sauce Medium", size: 500, price: 3.50, regular: 4.50, offerEnds: "2026-12-29", label: "500g bottle" }] },
 };
 
@@ -572,10 +588,11 @@ export const kitchenUnits = {
   cherry_tomato:   { per: 149, one: "cup", half: true },
   mushroom:        { per: 70,  one: "cup sliced", half: true },
   celery:          { per: 40,  one: "stick" },
-  edamame:         { per: 155, one: "cup", half: true },
+  edamame:         { per: 80, one: "handful" },
   chicken_breast:  { per: 175, one: "breast", half: true },
   chicken_thigh:   { per: 100, one: "thigh", half: true },
-  salmon:          { per: 170, one: "fillet", half: true },
+  salmon:          { per: 120, one: "fillet" },
+  prawns:          { per: 200, one: "half pack", half: true },
   steak:           { per: 225, one: "steak", half: true },
   beef_mince_5:    { per: 450, one: "pack", half: true },
   pork_tenderloin: { per: 200, one: "portion", half: true },
@@ -590,7 +607,9 @@ export function kitchenAmount(id, qty) {
       : id === "tortilla" ? (qty === 1 ? "tortilla" : "tortillas")
       : id === "pita" ? (qty === 1 ? "pita" : "pitas")
       : id === "sourdough" ? (qty === 1 ? "slice of sourdough" : "slices of sourdough")
-      : id === "qp_burger" || id === "lean_burger" ? (qty === 1 ? "burger" : "burgers")
+      : id === "qp_burger" ? (qty === 1 ? "burger" : "burgers")
+      : id === "wok_noodles" ? (qty === 1 ? "noodle pouch" : "noodle pouches")
+      : /_sachet$/.test(id) ? (qty === 1 ? "sachet" : "sachets")
       : id === "burger_bun" ? (qty === 1 ? "bun" : "buns")
       : id === "naan" ? (qty === 1 ? "naan" : "naans") : "";
     return noun ? `${qty} ${noun}` : `${qty}`;

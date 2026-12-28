@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { analyseDay, targetsFor, GOALS } from "./lib/macroEngine.js";
-import { generateWeek, templates, EAT_OUT, interpretRules, excludeDisliked, trimToBudget, weekCost, rebalanceAfterSwap, setMealOnDay, appliedRules, fitsDay, parseOut } from "./lib/mealPlanner.js";
+import { generateWeek, templates, EAT_OUT, interpretRules, excludeDisliked, excludeIngredients, mergeBlocked, trimToBudget, weekCost, rebalanceAfterSwap, setMealOnDay, appliedRules, fitsDay, parseOut } from "./lib/mealPlanner.js";
 import { buildGroceryList } from "./lib/groceryListGenerator.js";
 import { allIngredients, kitchenAmount, macrosFor, products } from "./lib/foodDatabase.js";
 import { catalogue } from "./lib/catalogue.js";
@@ -259,6 +259,11 @@ function App({ session }) {
   const [pantry, setPantry] = useState([]);
   const [rules, setRules] = useState([]);
   const [haveEnough, setHaveEnough] = useState([]);
+  // "Skip this shop": ingredients taken off one week's list, so the planner leaves out the meals that need them.
+  // Kept on this device, per week (it is a decision about one shop, not a setting).
+  const [skips, setSkips] = useState(() => { try { return JSON.parse(localStorage.getItem("hv-skips") || "{}"); } catch { return {}; } });
+  const skipsFor = (key) => skips[key] || [];
+  const blockedFor = (prof, key) => mergeBlocked(excludeDisliked(prof.dislikes || []), excludeIngredients(skipsFor(key)));
   const [checked, setChecked] = useState({});
   const [custom, setCustom] = useState([]);
   const [openMeal, setOpenMeal] = useState(null);
@@ -280,6 +285,12 @@ function App({ session }) {
   const [home, setHome] = useState({ varieties: [], ledger: [], loaded: false, needsSetup: false });
   const [homeSheet, setHomeSheet] = useState(null);   // { meal, date, mode } picking packets from a plan card
   const [manualSheet, setManualSheet] = useState(null); // { date } log something else
+  // Snacks he did not plan (biscuits, a chocolate bar). Saved on this device, one tap to log.
+  const [snackPresets, setSnackPresets] = useState(() => {
+    try { const s = JSON.parse(localStorage.getItem("hv-snack-presets") || "null"); if (Array.isArray(s)) return s; } catch {}
+    return [{ name: "Biscuits (2)", kcal: 140, protein: 2 }, { name: "Chocolate bar", kcal: 230, protein: 3 }];
+  });
+  const savePresets = (next) => { setSnackPresets(next); try { localStorage.setItem("hv-snack-presets", JSON.stringify(next)); } catch {} };
   const [logSheet, setLogSheet] = useState(false);       // the centre + button
   const [ateOutNum, setAteOutNum] = useState({ kcal: "", protein: "" });
   const [undoStack, setUndoStack] = useState([]);   // most recent undoable action first
@@ -613,7 +624,7 @@ function App({ session }) {
   async function applyPlanFor(key, next) {
     const fixed = next.map((d) => ({ ...d, totals: d.meals.reduce((a, m) => ({ kcal: Math.round(a.kcal + m.kcal), protein: Math.round(a.protein + m.protein) }), { kcal: 0, protein: 0 }) }));
     setWeeks((w) => ({ ...w, [key]: fixed }));
-    try { await store.saveWeek(key, fixed, targets, profile.budget_cap || 68); } catch {}
+    try { await store.saveWeek(key, fixed, targets, profile.budget_cap || 65); } catch {}
   }
 
   async function makePlan(offset = weekOffset, prof = profile, { quiet = false, rules: rulesArg } = {}) {
@@ -622,14 +633,14 @@ function App({ session }) {
     // Callers can pass rules explicitly: React state lags a just-saved rule by a
     // render, and generating without it would silently drop what he just asked for.
     const rs = rulesArg || rules;
-    const opts = { ...interpretRules(rs), blocked: excludeDisliked(prof.dislikes || []), days: daysFrom(weekStartFor(offset, anchor)),
+    const opts = { ...interpretRules(rs), blocked: blockedFor(prof, weekStartFor(offset, anchor)), days: daysFrom(weekStartFor(offset, anchor)),
       out: plannedOutFor(weekStartFor(offset, anchor)) };
-    const p = generateWeek(tg, prof.budget_cap || 68, 60, opts);
+    const p = generateWeek(tg, prof.budget_cap || 65, 60, opts);
     const key = weekStartFor(offset, anchor);
     setWeeks((w) => ({ ...w, [key]: p }));
     setShopOffset(offset);   // the shop follows the plan you just generated
     try {
-      await store.saveWeekVersion(key, p, tg, prof.budget_cap || 68);
+      await store.saveWeekVersion(key, p, tg, prof.budget_cap || 65);
       // Only cravings that actually made it into this plan are spent. One that
       // didn't land keeps its turn, and generating a week a craving wasn't for
       // no longer throws it away.
@@ -655,8 +666,8 @@ function App({ session }) {
     const oldStart = dayIso(0), oldEnd = dayIso(6);
     try {
       const tg = calculateTargets(profile);
-      const cap = profile.budget_cap || 68;
-      const opts = { ...interpretRules(rules), blocked: excludeDisliked(profile.dislikes || []), days: daysFrom(todayKey), out: plannedOutFor(todayKey) };
+      const cap = profile.budget_cap || 65;
+      const opts = { ...interpretRules(rules), blocked: blockedFor(profile, todayKey), days: daysFrom(todayKey), out: plannedOutFor(todayKey) };
       const p = generateWeek(tg, cap, 60, opts);
       await store.startWeek(todayKey, p, tg, cap);
       const spent = appliedRules(p, opts.matched).filter((m) => m.kind === "craving" && m.id);
@@ -683,7 +694,7 @@ function App({ session }) {
   async function applyPlan(next) {
     const fixed = next.map((d) => ({ ...d, totals: d.meals.reduce((a, m) => ({ kcal: Math.round(a.kcal + m.kcal), protein: Math.round(a.protein + m.protein) }), { kcal: 0, protein: 0 }) }));
     setWeeks((w) => ({ ...w, [wsKey]: fixed }));
-    try { await store.saveWeek(wsKey, fixed, targets, profile.budget_cap || 68); } catch {}
+    try { await store.saveWeek(wsKey, fixed, targets, profile.budget_cap || 65); } catch {}
   }
 
   /* ------- logging ------- */
@@ -906,6 +917,25 @@ function App({ session }) {
     } : null);
   }
 
+  /** Take an item off this shop, not just off the list: the meals that need it are swapped out too. */
+  async function skipShop(id, on) {
+    const key = shopKey;
+    const nextFor = on ? [...skipsFor(key).filter((x) => x !== id), id] : skipsFor(key).filter((x) => x !== id);
+    const next = { ...skips, [key]: nextFor };
+    skips[key] = nextFor;                       // makePlan reads it in this same tick
+    setSkips(next);
+    try { localStorage.setItem("hv-skips", JSON.stringify(next)); } catch {}
+    const name = (allIngredients.find((x) => x.id === id)?.name || id).toLowerCase();
+    await makePlan(shopOffset, profile, { quiet: true });
+    flash(on ? `Skipping ${name} this shop. Meals that need it are swapped out` : `${name} is back in the plan`, async () => {
+      const again = skipsFor(key).filter((x) => x !== id);
+      const back = { ...next, [key]: on ? again : [...nextFor, id] };
+      skips[key] = back[key]; setSkips(back);
+      try { localStorage.setItem("hv-skips", JSON.stringify(back)); } catch {}
+      await makePlan(shopOffset, profile, { quiet: true });
+    });
+  }
+
   async function toggleEnough(id, on) {
     const next = on ? [...haveEnough, id] : haveEnough.filter((x) => x !== id);
     setHaveEnough(next);
@@ -1008,7 +1038,7 @@ function App({ session }) {
       // to go. Dislikes are filtered here so no swap can plant a blocked meal.
       const blockedHere = excludeDisliked(profile.dislikes || [])[slotKey] || [];
       const standing = interpretRules(rules).pins || [];
-      const cap = profile.budget_cap || 68;
+      const cap = profile.budget_cap || 65;
       const cur = plan[di].meals.find((m) => m.slot === a.slot);
 
       let candidates;
@@ -1064,6 +1094,8 @@ function App({ session }) {
       // blowing the cap — invariant 2 is the one he never wants broken quietly.
       if (!picked) picked = cheapest;
       if (!picked) { flash("Couldn't find a swap that fits your rules"); return; }
+      // The cap is hard: a swap that would break it is refused, not applied with a warning.
+      if (picked.cost > cap) { flash(`That swap would cost £${picked.cost.toFixed(2)}, over your £${cap} cap, so I left the plan as it was`); return; }
 
       const before = plan;
       await applyPlan(picked.week);
@@ -1158,7 +1190,8 @@ function App({ session }) {
   const planned = day ? analyseDay(day.meals, allIngredients) : null;
 
   const pantrySections = [
-    { key: "low", label: "Running low", items: pantry.filter((p) => p.low || Number(p.quantity) <= 0) },
+    { key: "out", label: "Ran out", items: pantry.filter((p) => Number(p.quantity) <= 0) },
+    { key: "low", label: "Running low", items: pantry.filter((p) => p.low && Number(p.quantity) > 0) },
     { key: "fresh", label: "Fresh this week", items: pantry.filter((p) => !p.low && Number(p.quantity) > 0 && p.category !== "cupboard") },
     { key: "cupboard", label: "Cupboard", items: pantry.filter((p) => !p.low && Number(p.quantity) > 0 && p.category === "cupboard") },
   ];
@@ -1291,6 +1324,16 @@ function App({ session }) {
       {logSheet && (
         <Modal title="Log something" body="Counts toward today. Nothing here changes the shop list." onClose={() => setLogSheet(false)}>
           <div style={{ width: "100%", display: "grid", gap: 10 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: t.soft }}>Snack</div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              {snackPresets.map((s, i) => (
+                <Btn key={`${s.name}-${i}`} size="sm" kind="solid" style={{ borderRadius: 100 }}
+                  onClick={() => { setLogSheet(false); logManual({ date: iso(new Date()), name: s.name, kcal: s.kcal, protein: s.protein }); }}>
+                  {s.name} <span style={{ color: t.dim, fontWeight: 500 }}>{s.kcal}</span>
+                </Btn>
+              ))}
+              <Btn size="sm" kind="ghost" style={{ borderRadius: 100 }} onClick={() => { setLogSheet(false); setManualSheet({ date: iso(new Date()), snack: true }); }}>+ New snack</Btn>
+            </div>
             <Btn kind="primary" size="lg" onClick={() => { setLogSheet(false); setManualSheet({ date: iso(new Date()) }); }}>Something I ate, with numbers</Btn>
             {Object.values(homeCounts).some((n) => n > 0) && (
               <Btn kind="solid" size="lg" onClick={() => { setLogSheet(false); setHomeSheet({ date: iso(new Date()), mode: "extra" }); }}>A home packet</Btn>
@@ -1300,7 +1343,11 @@ function App({ session }) {
           </div>
         </Modal>
       )}
-      {manualSheet && <ManualSheet date={manualSheet.date} onClose={() => setManualSheet(null)} onSave={(f) => { setManualSheet(null); logManual({ date: manualSheet.date, ...f }); }} />}
+      {manualSheet && <ManualSheet date={manualSheet.date} snack={manualSheet.snack} onClose={() => setManualSheet(null)} onSave={(f) => {
+        setManualSheet(null);
+        if (f.savePreset && f.name?.trim() && Number(f.kcal) > 0) savePresets([...snackPresets.filter((s) => s.name !== f.name.trim()), { name: f.name.trim(), kcal: Number(f.kcal), protein: Number(f.protein) || 0 }]);
+        logManual({ date: manualSheet.date, ...f });
+      }} />}
 
       {ateOut && (
         <Modal onClose={() => setAteOut(null)}
@@ -1582,7 +1629,7 @@ function App({ session }) {
                 it's what the budget is measured on. Showing only one left a
                 £13 surprise at checkout. */}
             {(() => {
-              const cap = profile.budget_cap || 68;
+              const cap = profile.budget_cap || 65;
               const longer = grocery.items.filter((i) => i.estCost - i.weeklyCost > 0.05);
               const diff = grocery.estimatedTotal - grocery.weeklyCost;
               return (
@@ -1665,6 +1712,12 @@ function App({ session }) {
                             Have it
                           </Btn>
                         )}
+                        {view.canEditItems && !it.custom && (
+                          <Btn size="sm" kind="ghost" aria-label={`Skip ${it.name} this shop`} style={{ flexShrink: 0, color: t.soft }}
+                            onClick={(e) => { e.stopPropagation(); skipShop(it.id, true); }}>
+                            Skip
+                          </Btn>
+                        )}
                       </div>
                       {guide[it.id] && (it.usedIn?.length > 0 || it.guide) && (
                         <div style={{ padding: "4px 16px 16px 58px" }}>
@@ -1714,6 +1767,18 @@ function App({ session }) {
               </div>
             )}
 
+            {skipsFor(shopKey).length > 0 && view.canEditItems && (
+              <div style={{ marginBottom: 20 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: t.soft, marginBottom: 9 }}>Skipped this shop. Meals that need these are left out</div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
+                  {skipsFor(shopKey).map((id) => {
+                    const ing = allIngredients.find((x) => x.id === id);
+                    return <Btn key={id} size="sm" onClick={() => skipShop(id, false)} style={{ borderRadius: 100 }}>{ing?.name || id} <span style={{ color: t.peri }}>+ put back</span></Btn>;
+                  })}
+                </div>
+              </div>
+            )}
+
             <AddItem onAdd={async (n, q) => { try { await store.addCustomItem(n, q); setCustom(await store.getCustomItems()); flash("Added"); } catch {} }} />
             {custom.length > 0 && (
               <div className="stack" style={{ marginTop: 14 }}>
@@ -1738,15 +1803,22 @@ function App({ session }) {
             </p>
             {pantrySections.map((sec) => sec.items.length > 0 && (
               <div key={sec.key} style={{ marginBottom: 24 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: sec.key === "low" ? t.coral : t.soft, marginBottom: 9 }}>{sec.label}</div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: sec.key === "out" ? t.coral : sec.key === "low" ? t.amber : t.soft, marginBottom: 9, display: "flex", alignItems: "center", gap: 8 }}>
+                  {sec.label}
+                  {sec.key === "out" && <span style={{ fontWeight: 600, color: t.soft }}>These go on the next shop list</span>}
+                </div>
                 <div className="stack">
                   {sec.items.map((it) => (
-                    <div key={it.ingredient_id} style={{ background: t.card, border: `1px solid ${sec.key === "low" ? "rgba(194,65,59,.3)" : t.line}`, borderRadius: 20, padding: "13px 14px" }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, marginBottom: 10 }}>
-                        <span style={{ fontSize: 15.5, fontWeight: 600 }}>{it.name}</span>
-                        <span style={{ fontSize: 13.5, color: t.soft, fontVariantNumeric: "tabular-nums" }}>
-                          {Number(it.quantity) > 0 ? kitchenAmount(it.ingredient_id, Math.round(Number(it.quantity))) : "none left"}
-                        </span>
+                    <div key={it.ingredient_id} style={sec.key === "out"
+                      ? { background: "rgba(194,65,59,.09)", border: `1.5px solid ${t.coral}`, borderRadius: 20, padding: "13px 14px" }
+                      : { background: t.card, border: `1px solid ${sec.key === "low" ? "rgba(168,88,15,.4)" : t.line}`, borderRadius: 20, padding: "13px 14px" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 10 }}>
+                        <span style={{ fontSize: 15.5, fontWeight: 600, textDecoration: sec.key === "out" ? "line-through" : "none", textDecorationColor: t.coral }}>{it.name}</span>
+                        {sec.key === "out"
+                          ? <span style={{ fontSize: 12, fontWeight: 700, color: "#fff", background: t.coral, borderRadius: 100, padding: "3px 10px" }}>Ran out</span>
+                          : <span style={{ fontSize: 13.5, color: sec.key === "low" ? t.amber : t.soft, fontWeight: sec.key === "low" ? 700 : 400, fontVariantNumeric: "tabular-nums" }}>
+                              {sec.key === "low" ? "Low: " : ""}{kitchenAmount(it.ingredient_id, Math.round(Number(it.quantity)))}
+                            </span>}
                       </div>
                       <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
                         <Btn size="sm" onClick={() => pantryAction(it.ingredient_id, "out")}>Ran out</Btn>
@@ -2009,12 +2081,12 @@ function Modal({ title, body, children, onClose }) {
   );
 }
 
-function ManualSheet({ date, onClose, onSave }) {
-  const [f, setF] = useState({ name: "", kcal: "", protein: "", carbs: "", fat: "" });
+function ManualSheet({ date, snack, onClose, onSave }) {
+  const [f, setF] = useState({ name: "", kcal: "", protein: "", carbs: "", fat: "", savePreset: !!snack });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const box = { width: "100%", padding: "11px 12px", borderRadius: 10, background: t.card, border: `1px solid ${t.line}`, color: t.text, marginTop: 3, fontVariantNumeric: "tabular-nums" };
   return (
-    <Modal title="Log something else" body="Type the numbers you know. No estimating." onClose={onClose}>
+    <Modal title={snack ? "New snack" : "Log something else"} body={snack ? "Logs it now and keeps it as a one-tap preset." : "Type the numbers you know. No estimating."} onClose={onClose}>
       <div style={{ width: "100%" }}>
         <input autoFocus placeholder="what it was (optional)" value={f.name} onChange={set("name")} style={{ ...box, fontFamily: "inherit", marginTop: 0, marginBottom: 10 }} />
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 8 }}>
@@ -2023,7 +2095,10 @@ function ManualSheet({ date, onClose, onSave }) {
           <label style={{ fontSize: 11, color: t.dim }}>carbs g (optional)<input type="number" inputMode="decimal" value={f.carbs} onChange={set("carbs")} style={box} /></label>
           <label style={{ fontSize: 11, color: t.dim }}>fat g (optional)<input type="number" inputMode="decimal" value={f.fat} onChange={set("fat")} style={box} /></label>
         </div>
-        <div style={{ fontSize: 12, color: t.dim, marginBottom: 14 }}>Left blank, carbs and fat are filled in as a typical split.</div>
+        <div style={{ fontSize: 12, color: t.dim, marginBottom: 10 }}>Left blank, carbs and fat are filled in as a typical split.</div>
+        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5, color: t.soft, marginBottom: 14 }}>
+          <input type="checkbox" checked={!!f.savePreset} onChange={(e) => setF({ ...f, savePreset: e.target.checked })} /> Save as a snack preset
+        </label>
         <div style={{ display: "flex", gap: 8 }}>
           <Btn kind="good" size="lg" style={{ flex: 1 }} disabled={!(Number(f.kcal) > 0)} onClick={() => onSave(f)}>Log it</Btn>
           <Btn size="lg" onClick={onClose}>Cancel</Btn>
