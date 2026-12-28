@@ -148,7 +148,7 @@ export const recipes = {
       "Squeeze the rice pouch to break it up. Don't microwave it.",
       "Pan on {strips} for a minute. Sliced chicken in, 5 minutes until golden, then push it to one side.",
       "Crack the eggs into the empty side and scramble for a minute, then mix through.",
-      "Frozen peas, edamame and spinach straight in, 2 minutes.",
+      "Frozen broccoli, edamame and spinach straight in, 2 minutes.",
       "Turn it up to {stirfry}. Rice in and stir-fry 3 minutes, keeping it moving. Soy sauce if you have it.",
     ],
     tip: "Highest heat the whole way. Low heat steams it and it goes claggy.",
@@ -243,7 +243,7 @@ export const recipes = {
   chicken_pasta: {
     blurb: "Creamy without cream. Twenty minutes, one pan and a pot.",
     steps: [
-      "Kettle on. Boiled water into a pan on {boil}, salt it well. Once it's bubbling, rigatoni in and down to {pasta}. Frozen peas and spinach go in the same pot for the last 2 minutes.",
+      "Kettle on. Boiled water into a pan on {boil}, salt it well. Once it's bubbling, rigatoni in and down to {pasta}. Frozen broccoli and spinach go in the same pot for the last 2 minutes.",
       "Second pan on {strips} for a minute, spray of oil. Sliced chicken in, 6 minutes, turning once, until golden.",
       "Save a mug of pasta water, then drain the pasta and veg.",
       "Turn the chicken pan's ring off and wait 30 seconds. Then stir in the yoghurt with a splash of pasta water. Into a hot pan it splits into grainy lumps; off the heat it goes silky.",
@@ -433,11 +433,11 @@ export const recipes = {
     ],
     tip: "Squeeze of lime if you have one.",
   },
-  burger_peas: {
+  burger_greens: {
     blurb: "The quick burger night. Twelve minutes, no oven.",
     steps: [
       "Pan on {burger} for a minute. Burger in, 5 minutes a side. Don't press it.",
-      "Frozen peas in a covered bowl with a splash of water, 3 minutes in the microwave. Salt and pepper.",
+      "Frozen broccoli in a covered bowl with a splash of water, 4 minutes in the microwave. Salt and pepper.",
       "Burger out to rest. Hob down to {bun} and toast the bun cut-side down in the burger pan, about a minute.",
     ],
     tip: "Rest the burger 2 minutes before it goes in the bun.",

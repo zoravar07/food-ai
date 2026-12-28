@@ -18,7 +18,7 @@ export const APP_ID = {
   chicken_breast: "chicken_breast", beef_mince_5: "beef_mince_5", beef_burgers: "qp_burger", eggs: "eggs",
   greek_yoghurt: "greek_yoghurt", milk: "milk", rice_pouch: "rice", rigatoni: "pasta", naan: "naan",
   wraps: "tortilla", sourdough: "sourdough", burger_buns: "burger_bun", sweet_potato: "sweet_potato",
-  oats: "oats", spinach_frozen: "spinach", broccoli_frozen: "broccoli", peas_frozen: "peas", edamame: "edamame",
+  oats: "oats", spinach_frozen: "spinach", broccoli_frozen: "broccoli", edamame: "edamame",
   chickpeas: "chickpeas", kidney_beans: "kidney_beans", protein_granola: "granola", berries_frozen: "berries",
   mango_frozen: "mango", bananas: "banana", teriyaki: "teriyaki_sauce", peri_peri: "peri_sauce",
   sesame_oil: "sesame_oil_g", olive_oil_spray: "olive_oil_g", peanut_butter: "peanut_butter_g",

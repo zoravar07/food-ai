@@ -1153,46 +1153,6 @@ export const catalogue = {
    "freezable": true,
    "ocado_url": "https://www.ocado.com/products/247655011"
   },
-  "peas_frozen": {
-   "key": "peas_frozen",
-   "tier": "freezer",
-   "pick": {
-    "ocado_id": "247657011",
-    "name": "Ocado Frozen Garden Peas",
-    "pack": "910g",
-    "price": 1.6,
-    "unit_price": "£1.76/kg",
-    "price_checked_at": "2026-12-27",
-    "regular_price": 1.6
-   },
-   "macros_per_100": {
-    "kcal": 85,
-    "protein": 5.7,
-    "carbs": 11.0,
-    "fat": 0.9,
-    "fibre": 5.6,
-    "sat": 0.2,
-    "salt": 0.0
-   },
-   "shelf_days": {
-    "unopened": 365,
-    "opened": 1
-   },
-   "uses": [
-    "all"
-   ],
-   "notes": "",
-   "alternatives": [],
-   "macros_estimate": {
-    "kcal": 66,
-    "protein": 5.5,
-    "carbs": 8,
-    "fat": 1
-   },
-   "macros_source": "ocado_label",
-   "freezable": true,
-   "ocado_url": "https://www.ocado.com/products/247657011"
-  },
   "peppers_frozen": {
    "key": "peppers_frozen",
    "tier": "freezer",

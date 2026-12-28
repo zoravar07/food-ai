@@ -50,7 +50,7 @@ export const templates = {
   lunch: [
     { id: "peri_rice_bowl", name: "Peri-peri chicken, rice & beans", cuisine: "simple", items: [["chicken_breast", 200], ["rice", 125], ["kidney_beans", 80], ["peri_sauce", 25], ["peri_rub", 4], ["guacamole", 40]], proteinAnchor: "chicken_breast", carbAnchor: "rice", time: 15 },
     { id: "teriyaki_bowl", name: "Chicken teriyaki & edamame rice bowl", cuisine: "japanese", items: [["chicken_breast", 180], ["rice", 125], ["edamame", 80], ["broccoli", 80], ["teriyaki_sauce", 30]], proteinAnchor: "chicken_breast", carbAnchor: "rice", time: 15 },
-    { id: "egg_fried_rice", name: "Chicken & pea egg-fried rice", cuisine: "chinese", items: [["chicken_breast", 160], ["eggs", 2], ["rice", 150], ["peas", 80], ["edamame", 40], ["spinach", 50], ["olive_oil_g", 5]], proteinAnchor: "chicken_breast", carbAnchor: "rice", time: 15 },
+    { id: "egg_fried_rice", name: "Chicken & broccoli egg-fried rice", cuisine: "chinese", items: [["chicken_breast", 160], ["eggs", 2], ["rice", 150], ["broccoli", 100], ["edamame", 40], ["spinach", 50], ["olive_oil_g", 5]], proteinAnchor: "chicken_breast", carbAnchor: "rice", time: 15 },
     { id: "chilli_rice_lunch", name: "Quick beef & bean chilli rice", cuisine: "mexican", items: [["beef_mince_5", 180], ["kidney_beans", 140], ["pasta_sauce", 100], ["spinach", 50], ["rice", 125], ["peri_rub", 3]], proteinAnchor: "beef_mince_5", carbAnchor: "rice", time: 18 },
     { id: "peri_chicken_sandwich", name: "Peri-peri chicken & guacamole sourdough sandwich", cuisine: "simple", items: [["chicken_breast", 160], ["sourdough", 2], ["guacamole", 40], ["spinach", 40], ["peri_sauce", 15], ["peri_rub", 3]], proteinAnchor: "chicken_breast", carbAnchor: "sourdough", time: 12 },
     { id: "chickpea_egg_toast", name: "Smashed chickpeas, eggs & guacamole on sourdough", cuisine: "mediterranean", items: [["eggs", 3], ["chickpeas", 120], ["sourdough", 2], ["guacamole", 30], ["peri_sauce", 10]], proteinAnchor: "eggs", carbAnchor: "sourdough", time: 8 },
@@ -73,16 +73,16 @@ export const templates = {
   ],
   dinner: [
     // Ready-made quarter pounders in brioche buns, which is what his orders
-    // show for burger night. The peas version comes first so "burger on
+    // show for burger night. The broccoli version comes first so "burger on
     // Fridays" pins it: the diced sweet potato for wedges is only good for
     // 4 days, and the burgers and buns freeze.
-    { id: "burger_peas", name: "Beef burger in a brioche bun with peas", cuisine: "american", items: [["qp_burger", 1], ["burger_bun", 1], ["peas", 150]], proteinAnchor: "qp_burger", carbAnchor: null, time: 12, max: 3 },
+    { id: "burger_greens", name: "Beef burger in a brioche bun with broccoli", cuisine: "american", items: [["qp_burger", 1], ["burger_bun", 1], ["broccoli", 150]], proteinAnchor: "qp_burger", carbAnchor: null, time: 12, max: 3 },
     { id: "burgers_wedges", name: "Beef burger in a brioche bun & sweet potato wedges", cuisine: "american", items: [["qp_burger", 1], ["burger_bun", 1], ["sweet_potato", 175], ["guacamole", 30]], proteinAnchor: "qp_burger", carbAnchor: "sweet_potato", time: 20, max: 4 },
     { id: "peri_chicken_wedges", name: "Peri-peri chicken, sweet potato & broccoli", cuisine: "simple", items: [["chicken_breast", 220], ["sweet_potato", 175], ["broccoli", 120], ["peri_sauce", 25], ["peri_rub", 4]], proteinAnchor: "chicken_breast", carbAnchor: "sweet_potato", time: 22 },
     { id: "tikka_naan", name: "Chicken & chickpea tikka masala with naan", cuisine: "indian", items: [["chicken_breast", 200], ["tikka_sauce", 150], ["chickpeas", 100], ["naan", 1], ["spinach", 100]], proteinAnchor: "chicken_breast", carbAnchor: "naan", time: 22 },
     { id: "mince_pasta", name: "Beef mince & spinach rigatoni", cuisine: "italian", items: [["beef_mince_5", 200], ["pasta", 110], ["pasta_sauce", 150], ["spinach", 100]], proteinAnchor: "beef_mince_5", carbAnchor: "pasta", time: 20 },
     { id: "chilli_naan", name: "Beef & bean chilli with naan", cuisine: "mexican", items: [["beef_mince_5", 200], ["kidney_beans", 150], ["pasta_sauce", 120], ["spinach", 80], ["naan", 1], ["peri_rub", 3]], proteinAnchor: "beef_mince_5", carbAnchor: "naan", time: 20 },
-    { id: "chicken_pasta", name: "Creamy chicken, pea & spinach rigatoni", cuisine: "italian", items: [["chicken_breast", 200], ["pasta", 110], ["greek_yoghurt", 60], ["peas", 100], ["spinach", 60]], proteinAnchor: "chicken_breast", carbAnchor: "pasta", time: 20 },
+    { id: "chicken_pasta", name: "Creamy chicken, broccoli & spinach rigatoni", cuisine: "italian", items: [["chicken_breast", 200], ["pasta", 110], ["greek_yoghurt", 60], ["broccoli", 100], ["spinach", 60]], proteinAnchor: "chicken_breast", carbAnchor: "pasta", time: 20 },
     { id: "teriyaki_rice_dinner", name: "Teriyaki chicken, rice, broccoli & edamame", cuisine: "japanese", items: [["chicken_breast", 220], ["rice", 150], ["broccoli", 120], ["edamame", 60], ["teriyaki_sauce", 30]], proteinAnchor: "chicken_breast", carbAnchor: "rice", time: 15 },
   ],
 };
@@ -812,6 +812,15 @@ function scoreWeek(week, targets, budgetCap, favour = [], leftovers = {}) {
  * Interpret standing rules and cravings into planner constraints.
  * Rules are free text, so we match loosely on meal names, cuisines and days.
  */
+/** Substring match with the false friends removed: disliking peas must not
+ *  block chickpeas, which contain the same letters. */
+const FALSE_FRIENDS = { peas: ["chickpeas"], pea: ["chickpea", "peanut", "peach", "pear"] };
+function hits(text, word) {
+  let s = text;
+  for (const f of FALSE_FRIENDS[word] || []) s = s.split(f).join("");
+  return s.includes(word);
+}
+
 /** Templates that use any disliked ingredient are never selected. */
 export function excludeDisliked(dislikes = []) {
   const bad = dislikes.map((d) => d.toLowerCase().trim()).filter(Boolean);
@@ -819,8 +828,8 @@ export function excludeDisliked(dislikes = []) {
   const blocked = {};
   Object.entries(templates).forEach(([slot, list]) => {
     blocked[slot] = list.filter((tpl) =>
-      tpl.items.some(([id]) => bad.some((b) => id.includes(b.replace(/\s+/g, "_")) || b.includes(id)))
-      || bad.some((b) => tpl.name.toLowerCase().includes(b))
+      tpl.items.some(([id]) => bad.some((b) => hits(id, b.replace(/\s+/g, "_")) || b.includes(id)))
+      || bad.some((b) => hits(tpl.name.toLowerCase(), b))
     ).map((tpl) => tpl.id);
   });
   return blocked;

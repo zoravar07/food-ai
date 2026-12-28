@@ -35,7 +35,6 @@ export const CARBS = {
 export const VEG = {
   broccoli: { key: "broccoli_frozen", app: "broccoli", name: "broccoli", g: 100 },
   spinach:  { key: "spinach_frozen",  app: "spinach",  name: "spinach", g: 80 },
-  peas:     { key: "peas_frozen",     app: "peas",     name: "peas", g: 100 },
   peppers:  { key: "peppers_frozen",  app: null,       name: "peppers", g: 100 },
   onions:   { key: "onions_frozen",   app: null,       name: "onions", g: 60 },
   edamame:  { key: "edamame",         app: "edamame",  name: "edamame", g: 80 },

@@ -19,7 +19,7 @@ const t = {
   bg: "#EFEEF7", panel: "#FFFFFF", card: "#FFFFFF", cardHi: "#E8E2FF",
   line: "#E1E0EE", text: "#161838", soft: "#484B6E", dim: "#686B8C",
   teal: "#1E8F63", amber: "#A8580F", peri: "#6D4AFF", coral: "#C2413B", violet: "#7A4FD6",
-  yolk: "#FFC83D", ink: "#171A4A", ink2: "#232766", inkText: "#C4C6EE", mint: "#2CB67D",
+  ink: "#171A4A", ink2: "#232766", inkText: "#C4C6EE", mint: "#2CB67D",
   shadow: "0 1px 2px rgba(23,26,74,.05), 0 8px 24px rgba(23,26,74,.07)",
 };
 const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif';
@@ -28,8 +28,8 @@ const AISLE = { produce: "Fruit & veg", meat: "Meat & fish", chilled: "Chilled",
 // VITE_AI_ENABLED=true (Vercel env or .env) and redeploy. Nothing is deleted.
 const AI_ON = import.meta.env.VITE_AI_ENABLED === "true";
 // Four tabs and a log button. The kitchen (pantry) lives inside Shop as a second view.
-const TABS_L = [{ id: "plan", label: "Plan", icon: "calendar-dots" }, { id: "groceries", label: "Shop", icon: "shopping-bag" }];
-const TABS_R = [{ id: "home", label: "Home", icon: "snowflake" }, { id: "settings", label: "Goals", icon: "target" }];
+const TABS_L = [{ id: "groceries", label: "Shop", icon: "shopping-bag" }, { id: "plan", label: "Plan", icon: "calendar-dots" }];
+const TABS_R = [{ id: "home", label: "Freezer", icon: "snowflake" }, { id: "settings", label: "Goals", icon: "target" }];
 
 // A log row holds a REAL estimate once it has macros on it — that only happens
 // when the AI worked them out from what he actually ate. The planned meal's
@@ -1188,7 +1188,7 @@ function App({ session }) {
       <style>{`
         *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
         html,body,#root{height:100%}
-        body{margin:0;background:${t.bg};overscroll-behavior:none;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+        html,body{margin:0;background:${t.ink};overscroll-behavior:none;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
         button{font-family:inherit;touch-action:manipulation}input,select,textarea{font-family:inherit;font-size:16px}
         input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid ${t.peri};outline-offset:2px}
         input,select,textarea{outline:none}
@@ -1213,13 +1213,14 @@ function App({ session }) {
         .cap{position:absolute;top:0;left:0;right:0;height:env(safe-area-inset-top);background:${t.ink};z-index:140;pointer-events:none}
         .tile{background:${t.card};border-radius:24px;box-shadow:${t.shadow};padding:16px;position:relative;overflow:hidden}
         .tile.ink{background:linear-gradient(160deg,${t.ink2},${t.ink});color:#fff}
-        .bar{position:absolute;left:14px;right:14px;bottom:var(--bar-gap);height:68px;border-radius:34px;background:rgba(255,255,255,.88);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);box-shadow:0 0 0 1px rgba(23,26,74,.05),0 16px 40px rgba(23,26,74,.18);display:grid;grid-template-columns:1fr 1fr 76px 1fr 1fr;align-items:center;z-index:150;padding:0 6px}
+        .bar{position:absolute;left:14px;right:14px;bottom:var(--bar-gap);height:68px;border-radius:34px;background:rgba(255,255,255,.88);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);box-shadow:0 0 0 1px rgba(23,26,74,.05),0 16px 40px rgba(23,26,74,.18);display:grid;grid-template-columns:repeat(5,1fr);align-items:center;z-index:150;padding:0 6px}
         .bar button.tab{background:none;border:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:56px;font-size:11px;font-weight:600;color:${t.dim};position:relative}
         .bar button.tab[aria-current]{color:${t.peri}}
         .bar button.tab[aria-current]:after{content:"";position:absolute;bottom:2px;width:5px;height:5px;border-radius:3px;background:${t.peri}}
-        .bar button.logbtn{width:64px;height:64px;border-radius:32px;border:none;background:${t.yolk};color:${t.ink};display:grid;place-items:center;margin:-22px auto 0;box-shadow:0 10px 24px rgba(200,140,0,.4),0 0 0 6px ${t.bg}}
+        .bar button.tab.log{color:${t.ink}}
+        .bar button.tab.log .plus{width:26px;height:26px;margin:-1px 0;border-radius:13px;background:${t.ink};color:#fff;display:grid;place-items:center}
         .press{transition:transform .16s var(--ease),background-color .16s}.press:active{transform:scale(.97)}
-        .bar button.logbtn:active{transform:scale(.94)}
+        .bar button.tab:active .plus,.bar button.tab:active svg{transform:scale(.92)}
         .seg{display:grid;grid-template-columns:1fr 1fr;padding:3px;background:#E3E1F0;border-radius:14px;margin:0 0 14px}
         .seg button{height:38px;border:none;border-radius:11px;background:none;font-size:15px;font-weight:600;color:${t.soft}}
         .seg button[aria-pressed="true"]{background:#fff;color:${t.text};box-shadow:0 1px 3px rgba(23,26,74,.14)}
@@ -1938,7 +1939,7 @@ function App({ session }) {
             <Icon name={x.icon} size={24} /><span>{x.label}</span>
           </button>
         ) : (
-          <button key="log" className="logbtn" aria-label="Log something" onClick={() => setLogSheet(true)}><Icon name="plus" size={30} /></button>
+          <button key="log" className="tab log" aria-label="Log something" onClick={() => setLogSheet(true)}><span className="plus"><Icon name="plus" size={16} /></span><span>Log</span></button>
         ))}
       </nav>
     </div>

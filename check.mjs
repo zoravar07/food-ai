@@ -25,7 +25,7 @@ const tg = calculateTargets({ age:19, height_cm:185, weight_kg:72.5, sex:"male",
 // the cap is shown to survive the Innocent and Estate Dairy offers ending.
 const CAP = Number(process.env.CAP || 68);
 if (process.env.PRICES === "regular") pricing.regular = true;
-const DISLIKES = (process.env.DISLIKES ?? "corn,salmon").split(",").filter(Boolean);
+const DISLIKES = (process.env.DISLIKES ?? "corn,salmon,peas").split(",").filter(Boolean);
 const RULES = [{ text: "Burger on Fridays", kind: "standing" }];
 // The app plans all 21 meals; eating out is marked per meal. OUT="Sat Dinner,Wed Lunch" tests open slots.
 const OUT = parseOut((process.env.OUT ?? "").split(",").filter(Boolean));
@@ -45,7 +45,7 @@ const allBlocked = new Set(Object.values(base.blocked).flat());
 const badIds = new Set();
 for (const [slot, list] of Object.entries(templates))
   for (const tpl of list)
-    if (tpl.items.some(([id]) => DISLIKES.some((d) => id.includes(d.replace(/\s+/g, "_")))))
+    if (tpl.items.some(([id]) => DISLIKES.some((d) => id.replace(/chickpea|peanut/g, "").includes(d.replace(/\s+/g, "_")))))   // chickpeas are not peas
       badIds.add(tpl.id);
 
 function checkWeek(w, label, pins, keepOut = OUT) {

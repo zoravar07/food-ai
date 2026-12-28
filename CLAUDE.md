@@ -187,14 +187,16 @@ gone; old saved values are ignored). Every meal is planned. Two per-meal actions
 ## UI (Bento, Dec 2026)
 
 Light theme, tokens in `t` at the top of App.jsx (ink navy anchor tiles, violet
-accent). Tab bar: Plan, Shop, centre Log button, Home, Goals; the pantry is the
+accent). Tab bar: Shop, Plan, Log (a normal tab that opens the log sheet), Freezer, Goals; the pantry is the
 "In the kitchen" view inside Shop (`tab === "pantry"`). The app is one fixed frame
 (`.app` position fixed, inset 0) with the page scrolling inside `.scroll`, so no layout
 depends on 100vh or 100dvh. Safe areas use `env(safe-area-inset-*)`; the strip under the iOS
 status bar is navy (`.cap`) because the installed app uses black-translucent.
 Mockups of all three directions: `docs/v2/mockups/` (branch feat/ui-mockups).
 Motion (Motion for React, `src/components/Motion.jsx`) is built except cook mode; the plan and what differs is in `docs/v2/MOTION_PLAN.md`. State always changes first, animation follows. Every moving piece has a `prefers-reduced-motion` fallback.
-Icons: Egg z on navy `#171A4A`, full-bleed PNGs in `public/icons`, splash in `public/splash`, yolk yellow `#FFC83D` (`t.yolk`) is the log button.
+Icons: Egg z on navy `#171A4A`, full-bleed PNGs in `public/icons`, splash in `public/splash`. Yolk yellow lives only in the app icon.
+Plain peas are gone from the food list and meals and are in the default dislikes; old saved plans are migrated on read (`migratePlan` in store.js). `hits()` in mealPlanner.js keeps a peas dislike from blocking chickpeas.
+HTML, body and the frame's top strip are navy so nothing pale shows behind the iOS status bar; iOS reads the status-bar style only when the app is added to the home screen, so it has to be re-added after that setting changes.
 
 ## Hob settings
 

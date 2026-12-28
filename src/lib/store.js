@@ -112,7 +112,7 @@ import { newVariety, checkAdjust, countsOf, eatenEntries, alreadyEaten } from ".
 export const DEFAULT_PROFILE = {
   age: 19, height_cm: 185, weight_kg: 72.5, sex: "male",
   training_days: 5, goal: "recomp", budget_cap: 68,
-  meals_per_day: 4, max_cook_minutes: 30, dislikes: ["corn"], notes: "",
+  meals_per_day: 4, max_cook_minutes: 30, dislikes: ["corn", "peas"], notes: "",
 };
 
 // Settings that need a profile column the database may not have yet
@@ -139,7 +139,32 @@ export async function getProfile() {
   // convention and would have collided the moment a second account existed.
   const { data, error } = await supabase.from("profile").select("*").limit(1).maybeSingle();
   if (error) throw error;
-  return data || DEFAULT_PROFILE;
+  return data ? withPeasDisliked(data) : DEFAULT_PROFILE;
+}
+
+// Plain peas were dropped from the food list and added to his dislikes. A profile
+// saved before that is topped up once; if he later removes the dislike it stays removed.
+const PEAS_FLAG = "hv-peas-disliked";
+function withPeasDisliked(p) {
+  try { if (localStorage.getItem(PEAS_FLAG)) return p; } catch {}
+  const dislikes = Array.from(new Set([...(p.dislikes || []), "peas"]));
+  try { localStorage.setItem(PEAS_FLAG, "1"); } catch {}
+  if (dislikes.length !== (p.dislikes || []).length) saveProfile({ dislikes }).catch(() => { try { localStorage.removeItem(PEAS_FLAG); } catch {} });
+  return { ...p, dislikes };
+}
+
+/** Plans saved while peas existed still open: the peas become broccoli, and the
+ *  two renamed meals keep their recipes. Anything without peas passes through untouched. */
+const LEGACY = [['"peas"', '"broccoli"'], ["burger_peas", "burger_greens"],
+  ["Chicken & pea egg-fried rice", "Chicken & broccoli egg-fried rice"],
+  ["Beef burger in a brioche bun with peas", "Beef burger in a brioche bun with broccoli"],
+  ["Creamy chicken, pea & spinach rigatoni", "Creamy chicken, broccoli & spinach rigatoni"]];
+export function migratePlan(row) {
+  if (!row?.plan) return row;
+  let s = JSON.stringify(row.plan);
+  if (!/peas|pea &|pea egg/.test(s)) return row;
+  for (const [a, b] of LEGACY) s = s.split(a).join(b);
+  return { ...row, plan: JSON.parse(s) };
 }
 
 export async function saveProfile(fields) {
@@ -357,7 +382,7 @@ export async function saveWeek(weekStart, plan, targets, budgetCap) {
 export async function getWeek(weekStart) {
   if (!supabase) {
     const rows = memory.weeks.filter((w) => w.week_start === weekStart);
-    return rows.find((w) => w.status !== "archived") || rows[0] || null;
+    return migratePlan(rows.find((w) => w.status !== "archived") || rows[0] || null);
   }
   // A week can hold several saved plans. Prefer the live one: reading the newest
   // row regardless of status could hand back a superseded plan and let an edit
@@ -366,13 +391,13 @@ export async function getWeek(weekStart) {
     const live = await supabase
       .from("weeks").select("*").eq("week_start", weekStart).neq("status", "archived")
       .order("created_at", { ascending: false }).limit(1);
-    if (!live.error && live.data?.[0]) return live.data[0];
+    if (!live.error && live.data?.[0]) return migratePlan(live.data[0]);
   }
   const { data, error } = await supabase
     .from("weeks").select("*").eq("week_start", weekStart)
     .order("created_at", { ascending: false }).limit(1);
   if (error) throw error;
-  return data?.[0] || null;
+  return migratePlan(data?.[0] || null);
 }
 
 export async function listWeeks(limit = 20) {
@@ -381,7 +406,7 @@ export async function listWeeks(limit = 20) {
     .from("weeks").select("id, week_start, plan, targets, created_at")
     .order("created_at", { ascending: false }).limit(limit);
   if (error) throw error;
-  return data || [];
+  return (data || []).map(migratePlan);
 }
 
 // ---------- Meal logs ----------

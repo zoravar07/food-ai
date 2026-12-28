@@ -10,7 +10,7 @@ const AISLES = {
   chilled: ["greek_yoghurt", "milk", "cheese", "feta", "eggs", "coconut_water", "guacamole", "pepperoni", "tikka_sauce", "pasta_sauce"],
   produce: ["cucumber", "zucchini", "peppers", "avocado", "asparagus", "cherry_tomato", "mushroom", "celery", "sweet_potato", "potato", "banana", "apple", "watermelon", "kiwi", "orange", "pineapple", "grapes"],
   bakery: ["sourdough", "pita", "tortilla", "naan", "burger_bun"],
-  frozen: ["berries", "edamame", "mango", "broccoli", "peas", "spinach"],
+  frozen: ["berries", "edamame", "mango", "broccoli", "spinach"],
   cupboard: ["rice", "oats", "pasta", "granola", "rice_noodles", "breadcrumbs", "flour", "peanut_butter_g", "olive_oil_g", "sesame_oil_g", "chickpeas", "kidney_beans", "teriyaki_sauce", "peri_sauce", "peri_rub"],
 };
 

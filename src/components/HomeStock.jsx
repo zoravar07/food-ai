@@ -137,7 +137,7 @@ export default function HomeStock({ ui, flash, today, profile, home, reloadHome,
   if (needsSetup) {
     return (
       <>
-        <h2 style={{ fontSize: 21, fontWeight: 700, margin: "0 0 12px" }}>Home meals</h2>
+        <h2 style={{ fontSize: 21, fontWeight: 700, margin: "0 0 12px" }}>Freezer</h2>
         <div style={{ background: t.card, boxShadow: t.shadow, borderRadius: 24, padding: "16px 18px", fontSize: 14.5, lineHeight: 1.6, color: t.soft }}>
           <div style={{ color: t.text, fontWeight: 600, marginBottom: 6 }}>One database step first</div>
           Open the Supabase SQL editor, paste in the file <b style={{ color: t.text }}>docs/v2/home_meals.sql</b>, and run it once. Then reload this page.
@@ -156,7 +156,7 @@ export default function HomeStock({ ui, flash, today, profile, home, reloadHome,
 
   return (
     <>
-      <h2 style={{ fontSize: 32, fontWeight: 600, letterSpacing: "-.03em", margin: "6px 0 6px" }}>Home meals</h2>
+      <h2 style={{ fontSize: 32, fontWeight: 600, letterSpacing: "-.03em", margin: "6px 0 6px" }}>Freezer</h2>
       <p style={{ fontSize: 13.5, color: t.soft, margin: "0 0 16px" }}>Packets in the freezer. {s.phase === "before" ? `Planning with them starts ${fmtDate(win.start)}.` : `Planned from ${fmtDate(win.start)} to ${fmtDate(win.end)}.`}</p>
 
       <section ref={tileRef} className="tile ink" style={{ padding: "20px 20px 22px", marginBottom: 22, touchAction: "pan-y" }}>
