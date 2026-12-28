@@ -11,7 +11,7 @@ const AISLES = {
   produce: ["cucumber", "zucchini", "peppers", "avocado", "asparagus", "cherry_tomato", "mushroom", "celery", "sweet_potato", "potato", "banana", "apple", "watermelon", "kiwi", "orange", "pineapple", "grapes"],
   bakery: ["sourdough", "pita", "tortilla", "naan", "burger_bun"],
   frozen: ["berries", "mango", "broccoli", "spinach", "prawns"],
-  cupboard: ["rice", "oats", "pasta", "granola", "rice_noodles", "breadcrumbs", "flour", "peanut_butter_g", "olive_oil_g", "sesame_oil_g", "soy_sauce", "wok_noodles", "peri_sauce", "peri_rub"],
+  cupboard: ["rice", "oats", "pasta", "granola", "rice_noodles", "breadcrumbs", "flour", "peanut_butter_g", "olive_oil_g", "sesame_oil_g", "soy_sauce", "honey", "wok_noodles", "peri_sauce", "peri_rub"],
 };
 
 function aisleFor(id) {

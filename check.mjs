@@ -7,7 +7,7 @@
 // generation hides bugs at low sample sizes — 100+ is the bar. Exits non-zero on
 // any failure so it can gate a commit.
 import { calculateTargets } from "./src/lib/macroEngine.js";
-import { generateWeek, excludeIngredients, mergeBlocked, excludeDisliked, interpretRules, templates, parseOut, dayTargets, usablePins, trimToBudget, weekCost, rebalanceAfterSwap, setMealOnDay, fitsDay, fruitCount, lateOn, FRUIT_PER_WEEK } from "./src/lib/mealPlanner.js";
+import { generateWeek, excludeIngredients, mergeBlocked, excludeDisliked, interpretRules, templates, parseOut, dayTargets, usablePins, trimToBudget, weekCost, rebalanceAfterSwap, setMealOnDay, fitsDay, proteinCounts, mainProtein, proteinMax, fruitCount, lateOn, FRUIT_PER_WEEK } from "./src/lib/mealPlanner.js";
 import { buildGroceryList } from "./src/lib/groceryListGenerator.js";
 import { allIngredients, pricing } from "./src/lib/foodDatabase.js";
 import { shopView } from "./src/lib/shopView.js";
@@ -21,9 +21,9 @@ const ANCHOR = process.env.ANCHOR || "2026-09-06";
 const DAYS = daysFrom(ANCHOR);
 
 const tg = calculateTargets({ age:19, height_cm:185, weight_kg:72.5, sex:"male", training_days:5, goal: process.env.GOAL || "recomp" });
-// CAP=65 to sweep another budget. PRICES=regular plans at shelf prices, so
+// CAP=72 to sweep another budget. The default is the hard £65 cap. PRICES=regular plans at shelf prices, so
 // the cap is shown to survive the Innocent and Estate Dairy offers ending.
-const CAP = Number(process.env.CAP || 68);
+const CAP = Number(process.env.CAP || 65);
 if (process.env.PRICES === "regular") pricing.regular = true;
 const DISLIKES = (process.env.DISLIKES ?? "corn,peas").split(",").filter(Boolean);
 const RULES = [{ text: "Burger on Fridays", kind: "standing" }];
@@ -32,6 +32,7 @@ const OUT = parseOut((process.env.OUT ?? "").split(",").filter(Boolean));
 const fullDays = { n: 0, hit: 0, kcal: 0, protein: 0 }, outDays = { n: 0, hit: 0, kcal: 0, protein: 0 };
 const N = Number(process.argv[2] || 150);
 
+const chickCounts = [], kindCounts = [];
 const tills = [], weeklies = [], kcals = [], proteins = [], burgers = [];
 const fails = {}; const bad = (k, d) => { (fails[k] ||= []).push(d); };
 const raw = interpretRules(RULES);
@@ -74,7 +75,7 @@ function checkWeek(w, label, pins, keepOut = OUT) {
   // hard minimum (150g chicken, 200g mince). Nothing is scaled up to chase calories.
   for (const d of w) for (const m of d.meals) for (const [id, q] of m.items) {
     if (id === "rice" && q > 250) bad(`${label}: RICE OVER ONE POUCH`, `${d.day} ${m.slot} ${q}g`);
-    if ((id === "chicken_breast" || id === "beef_mince_5") && q > 250) bad(`${label}: MEAT OVER 250g`, `${d.day} ${m.slot} ${id} ${q}g`);
+    if ((id === "chicken_breast" && q > 325 || id === "beef_mince_5" && q > 250)) bad(`${label}: MEAT OVER ITS FIXED PORTION`, `${d.day} ${m.slot} ${id} ${q}g`);
     if (id === "chicken_breast" && q < 150) bad(`${label}: CHICKEN UNDER 150g`, `${d.day} ${m.slot} ${q}g`);
     if (id === "salmon" && q !== 240) bad(`${label}: SALMON NOT THE WHOLE PACK`, `${d.day} ${m.slot} ${q}g`);
     if (id === "prawns" && q !== 200) bad(`${label}: PRAWNS NOT 200g`, `${d.day} ${m.slot} ${q}g`);
@@ -108,6 +109,18 @@ function checkWeek(w, label, pins, keepOut = OUT) {
     const distinct = new Set(w.map((d) => d.meals.find((m) => m.slot === slot)).filter((m) => m && !m.eatOut).map((m) => m.id)).size;
     if (distinct < floor) bad(`${label}: MONOTONOUS ${slot.toLowerCase()}s`, `${distinct} distinct in 7 days`);
   }
+  // Protein variety: three or more different main proteins, none past three
+  // meals, and never a third pack of chicken (650g, ~300g a meal).
+  const pcs = proteinCounts(w);
+  if (Object.keys(pcs).length < 3) bad(`${label}: PROTEIN VARIETY`, JSON.stringify(pcs));
+  for (const [p, n] of Object.entries(pcs)) if (n > proteinMax(p)) bad(`${label}: TOO MUCH ${p}`, `${n} meals`);
+  const chickenG = w.reduce((s, d) => s + d.meals.reduce((t, m) => t + (m.items.find(([id]) => id === "chicken_breast")?.[1] || 0), 0), 0);
+  if (Math.ceil(chickenG / 650) > 2) bad(`${label}: THIRD CHICKEN PACK`, `${chickenG}g`);
+  chickCounts.push(Math.ceil(chickenG / 650)); kindCounts.push(Object.keys(pcs).length);
+  // Snacks are ready to eat: pepperoni, granola or yoghurt, nothing to thaw or cook.
+  w.forEach((d) => d.meals.filter((m) => m.slot === "Snack").forEach((m) => {
+    if (m.items.some(([id]) => !["pepperoni", "granola", "greek_yoghurt"].includes(id))) bad(`${label}: SNACK NOT READY TO EAT`, m.name);
+  }));
   // Fruit once or twice a week, and nothing eaten past its date. A pinned
   // meal is exempt from the date rule: he asked for it on that day.
   if (fruitCount(w) > FRUIT_PER_WEEK) bad(`${label}: TOO MUCH FRUIT`, `${fruitCount(w)} fruit meals`);
@@ -156,6 +169,8 @@ function aiSwap(plan, day, slot) {
   const tryAll = (build, need) => { for (const c of candidates) { const t = build(c); if ((!need || varied(t.week)) && consider(t)) return t; } return null; };
   picked = tryAll(byTrim, true) || tryAll(byRebalance, true) || tryAll(byTrim, false) || tryAll(byRebalance, false);
   if (!picked) picked = cheapest;
+  // Mirrors App.jsx: a swap that breaks the cap is refused and the plan stays as it was.
+  if (picked.cost > CAP) return { plan, changed: false };
   return { plan: picked.week, changed: picked.tpl.id !== cur?.id };
 }
 
@@ -239,6 +254,7 @@ for (const skip of [["pasta"], ["wok_noodles", "edamame"], ["prawns", "salmon", 
   }
 }
 
+console.log(`protein variety: avg ${(kindCounts.reduce((x, y) => x + y, 0) / kindCounts.length).toFixed(1)} main proteins/wk, chicken packs avg ${(chickCounts.reduce((x, y) => x + y, 0) / chickCounts.length).toFixed(2)} (max ${Math.max(...chickCounts)})`);
 const keys = Object.keys(fails);
 if (!keys.length) {
   console.log(`\n${N} weeks + ${N * 2} AI swaps: ALL INVARIANTS HELD`);

@@ -111,6 +111,51 @@ export const recipes = {
     ],
     tip: "Thighs are forgiving — an extra minute won't dry them out like breast would.",
   },
+  teriyaki_chicken_bowl: {
+    blurb: "One sachet, no bottle left in the cupboard. Fifteen minutes.",
+    steps: [
+      "Slice the chicken into strips. Pan on {strips}, spray of oil, chicken in for 5 to 6 minutes, turning once.",
+      "Broccoli and the edamame in a covered bowl with a splash of water, 4 minutes in the microwave. Then the rice pouch, 2 minutes.",
+      "Tear the teriyaki sachet into the chicken pan for the last minute and turn until glossy. Serve over the rice with the greens.",
+    ],
+    tip: "The sachet is salty-sweet already, so no extra soy.",
+  },
+  hoisin_beef_noodles: {
+    blurb: "Mince, a hoisin sachet and a wok noodle pouch. One pan.",
+    steps: [
+      "Pan on {mince}, mince in, break it up and fry 5 to 6 minutes until browned.",
+      "Broccoli into the pan with a splash of water, lid on, 3 minutes.",
+      "Noodle pouch in, loosened with your fingers, then the hoisin sachet and the soy. Toss on {noodles} for 2 minutes until it clings.",
+    ],
+    tip: "Break the noodles apart before they go in or they stay in a lump.",
+  },
+  teriyaki_salmon_rice: {
+    blurb: "The whole pack of salmon, glazed. Eat it the day you shop or freeze it.",
+    steps: [
+      "Pat the salmon dry. Pan on {salmon}, skin side down, 4 minutes without moving it, then flip for 2.",
+      "Broccoli in a covered bowl with a splash of water, 4 minutes in the microwave. Rice pouch, 2 minutes.",
+      "Tip the teriyaki sachet and the mirin into the pan, spoon it over the salmon for a minute. Serve with the rice and broccoli.",
+    ],
+    tip: "Skin side down first, and leave it alone. That is what makes the skin crisp.",
+  },
+  veg_egg_fried_rice: {
+    blurb: "Three eggs, a rice pouch and whatever greens are in the freezer. Ten minutes.",
+    steps: [
+      "Broccoli and edamame in a covered bowl with a splash of water, 3 minutes in the microwave.",
+      "Pan on {stirfry}, spray of oil. Beat the eggs, pour in and scramble for a minute until just set.",
+      "Rice pouch in (squeeze it loose first), the greens, then the soy and sesame oil. Toss for 2 minutes until it steams.",
+    ],
+    tip: "Break the rice up in the bag before it goes in, and it fries instead of clumping.",
+  },
+  egg_noodles: {
+    blurb: "Eggs and a wok noodle pouch. Cheap, quick, and 20g of protein from the eggs alone.",
+    steps: [
+      "Broccoli and spinach in a covered bowl with a splash of water, 3 minutes in the microwave.",
+      "Pan on {noodles}, spray of oil. Eggs in, scramble for a minute.",
+      "Noodle pouch in, loosened by hand, then the greens, the soy and the sesame oil. Toss for 2 minutes.",
+    ],
+    tip: "Soy goes in last so the noodles stay glossy rather than soggy.",
+  },
   soy_sesame_bowl: {
     blurb: "Savoury, not sweet, and on the table in fifteen.",
     steps: [
@@ -216,7 +261,7 @@ export const recipes = {
       "Tip the diced sweet potato onto a tray, a few sprays of oil, salt and paprika. Air fryer 18 minutes at 200C, or oven 25, shaking halfway.",
       "With 12 minutes left on the wedges: pan on {burger} for a minute, burgers in, 5 minutes a side. Don't press them, that squeezes the juice out.",
       "Burgers out to rest 2 minutes. Hob down to {bun}, bun cut-side down in the same pan, about a minute.",
-      "Build: guacamole on the bottom half, burger, lid.",
+      "Build: burger on the bottom half, then the lid.",
     ],
     tip: "A toasted bun doesn't go soggy under the guac. It's the minute that makes it taste like a restaurant burger.",
   },
@@ -324,11 +369,11 @@ export const recipes = {
     tip: "Butterflying the chicken halves the cooking time and stops it drying out.",
   },
   egg_guac_toast: {
-    blurb: "Eight minutes. Eggs for the protein, guacamole for the fat.",
+    blurb: "Eight minutes. Eggs for the protein, peri-peri for the kick.",
     steps: [
       "Spinach in a bowl with a splash of water, 1 minute in the microwave, squeezed dry.",
       "Pan on {eggs_fry}, spray of oil, eggs in. About 3 minutes, until the whites are set.",
-      "Toast the sourdough, guacamole on, spinach, then the eggs, peri-peri sauce over.",
+      "Toast the sourdough, spinach on, then the eggs, peri-peri sauce over.",
     ],
     tip: "Squeeze the spinach properly or the toast goes soggy.",
   },
@@ -343,7 +388,7 @@ export const recipes = {
       "Slice the chicken into strips and toss with the rub and a spray of oil.",
       "Pan on {strips} for a minute to heat (induction gets there fast). Chicken in and leave it 3 minutes, turn, 3 more. Cut the thickest strip: no pink.",
       "Microwave the rice pouch, 2 minutes. Broccoli covered in the microwave, 4 minutes.",
-      "Rice and broccoli in the bowl, chicken on top, peri-peri sauce over, guacamole on the side.",
+      "Rice and broccoli in the bowl, chicken on top, peri-peri sauce over.",
     ],
     tip: "Rub the chicken before you do anything else. Even ten minutes sitting makes a difference.",
   },
@@ -357,10 +402,11 @@ export const recipes = {
     ],
     tip: "Brown the chicken first, don't just simmer it raw in the sauce. That's where the flavour comes from.",
   },
+  granola_snack: { blurb: "Dry, crunchy and ready.", steps: ["A handful of granola, straight from the box."], tip: "30g is about a small handful." },
   pepperoni_snack: { blurb: "Salty, high-protein, no cooking.", steps: ["Half the pack onto a plate."], tip: "Reseal the rest. It keeps for weeks unopened but only a few days once it's open." },
   cucumber_chilli: { blurb: "Barely any calories, high potassium, weirdly addictive.", steps: ["Slice the cucumber thickly.", "Squeeze over lemon or lime.", "Sprinkle chilli powder and salt."], tip: "Tajín if you can find it — it's exactly this in a bottle." },
   coconut_banana: { blurb: "Potassium hit, good after training.", steps: ["Pour the coconut water.", "Eat the banana."], tip: "Coconut water has more potassium than a sports drink, without the sugar." },
-  yoghurt_snack: { blurb: "20g protein for about 200 calories.", steps: ["Yoghurt in a bowl.", "Berries on top, honey if you want."], tip: "Buy the big tub — much cheaper than the small pots." },
+  yoghurt_snack: { blurb: "20g protein for about 200 calories.", steps: ["Yoghurt in a bowl.", "A spoon of granola on top if you have it."], tip: "Buy the big tub — much cheaper than the small pots." },
   banana_pb: { blurb: "Two ingredients, actually filling.", steps: ["Slice the banana.", "Spoon peanut butter over, or dip."], tip: "Cinnamon on top makes it taste like dessert." },
   cheese_tomato: { blurb: "Savoury snack that isn't crisps.", steps: ["Cube the cheese.", "Halve the tomatoes.", "Salt, pepper, olive oil if you're feeling it."], tip: "Never keep tomatoes in the fridge — it kills the flavour." },
   mango_granola_bowl: {

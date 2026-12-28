@@ -106,6 +106,11 @@ export const cookingSauces = [
   { id: "soy_sauce", name: "Soy sauce", kcal: 106, protein: 2.7, carbs: 23.7, fat: 0, sodium: 7000, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 730 },
   // From home: it is in the kitchen already, so it never goes on the shop list and costs nothing here.
   { id: "xo_sauce", name: "XO sauce (from home)", kcal: 420, protein: 14, carbs: 20, fat: 31, sodium: 3000, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 365 },
+  // Single-use stir-fry sachets (Blue Dragon style, ~120g, about £1): bought only in a week a meal needs one, so no bottle sits in the cupboard.
+  { id: "teriyaki_sachet", name: "Teriyaki stir-fry sachet", kcal: 110, protein: 1.5, carbs: 24, fat: 0.5, unit: "each", gPerUnit: 120, kcalPerUnit: 130, proteinPerUnit: 1.8, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 365 },
+  { id: "hoisin_sachet", name: "Hoisin stir-fry sachet", kcal: 130, protein: 1.5, carbs: 27, fat: 1.5, unit: "each", gPerUnit: 120, kcalPerUnit: 156, proteinPerUnit: 1.8, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 365 },
+  { id: "mirin_sachet", name: "Mirin sachet", kcal: 230, protein: 0.2, carbs: 43, fat: 0, unit: "each", gPerUnit: 30, kcalPerUnit: 69, proteinPerUnit: 0, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 365 },
+  { id: "honey", name: "Honey", kcal: 304, protein: 0.3, carbs: 82, fat: 0, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 730 },
   { id: "peri_sauce", name: "Peri-peri sauce", kcal: 49, protein: 0.6, carbs: 1.4, fat: 4.2, sodium: 2080, storageDays: { fridge: 42, freezer: 0 }, pantryLife: 365 },
   { id: "peri_rub", name: "Peri-peri seasoning rub", kcal: 250, protein: 8, carbs: 40, fat: 5, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 365 },
 ];
@@ -347,8 +352,14 @@ export const products = {
   edamame:        { fixed: true, life: 4, packs: [{ name: "M&S Edamame Beans", size: 160, price: 2.20, label: "160g bag" }] },
   // Amoy Straight to Wok, medium (udon or rice are the same price). One pouch is one portion.
   wok_noodles:    { default: 0, packs: [{ name: "Amoy Straight to Wok Noodles", size: 2, price: 2.15, label: "2 × 150g pouches" }] },
+  sesame_oil_g:   { default: 0, lastsWeeks: 12, packs: [{ name: "Sesame oil", size: 250, price: 3.00, label: "250ml bottle" }] },
   soy_sauce:      { default: 0, lastsWeeks: 8, packs: [{ name: "M&S Dark Soy Sauce", size: 150, price: 1.20, label: "150ml bottle" }] },
   // His own, from home: never on the list, costs nothing.
+  // Single-use sachets, ~£1 each, a whole sachet per meal. Estimates until the Ocado page is read.
+  teriyaki_sachet: { fixed: true, packs: [{ name: "Blue Dragon Teriyaki Stir Fry Sauce", size: 1, price: 1.00, label: "120g sachet" }] },
+  hoisin_sachet:   { fixed: true, packs: [{ name: "Blue Dragon Hoisin Stir Fry Sauce", size: 1, price: 1.00, label: "120g sachet" }] },
+  mirin_sachet:    { fixed: true, packs: [{ name: "Mirin sachet (or smallest mirin)", size: 1, price: 1.10, label: "single use" }] },
+  honey:           { default: 0, lastsWeeks: 20, packs: [{ name: "Clear Honey", size: 340, price: 2.50, label: "340g squeezy jar" }] },
   xo_sauce:       { fixed: true, home: true, packs: [{ name: "XO sauce (from home)", size: 240, price: 0, label: "from home" }] },
   chicken_breast: { fixed: true, life: 2, freezable: true, packs: [{ name: "Ocado British Chicken Breast Fillets", size: 650, price: 4.95, label: "650g pack" }] },
   beef_mince_5:   { fixed: true, life: 7, packs: [{ name: "Ocado Fresher For Longer Lean Beef Steak Mince 5%", size: 500, price: 5.05, label: "500g pack" }] },
@@ -598,6 +609,7 @@ export function kitchenAmount(id, qty) {
       : id === "sourdough" ? (qty === 1 ? "slice of sourdough" : "slices of sourdough")
       : id === "qp_burger" ? (qty === 1 ? "burger" : "burgers")
       : id === "wok_noodles" ? (qty === 1 ? "noodle pouch" : "noodle pouches")
+      : /_sachet$/.test(id) ? (qty === 1 ? "sachet" : "sachets")
       : id === "burger_bun" ? (qty === 1 ? "bun" : "buns")
       : id === "naan" ? (qty === 1 ? "naan" : "naans") : "";
     return noun ? `${qty} ${noun}` : `${qty}`;

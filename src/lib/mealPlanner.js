@@ -20,19 +20,19 @@ const WEEKLY_CAP = { salmon: 1, steak: 1, prawns: 2 };
 const SLOT_KCAL_CEILING = { Breakfast: 750, Lunch: 1150, Dinner: 1100, Snack: 300 };
 // Hard caps on how much of any one ingredient can land in a single meal.
 // Fixed portions, never scaled to chase calories: one rice pouch (250g) a meal,
-// chicken 200-250g (1.5-2 breasts from a 650g pack), mince 250g (half a 500g pack).
+// chicken ~300g (1.5-2 breasts; a 650g pack is two meals), mince 250g (half a 500g pack).
 // The calorie gap is made up from breakfast, snacks, sides, oil, PB and yoghurt.
-const INGREDIENT_MIN_G = { chicken_breast: 200, beef_mince_5: 250, salmon: 240, prawns: 200 };
+const INGREDIENT_MIN_G = { chicken_breast: 300, beef_mince_5: 250, salmon: 240, prawns: 200 };
 // Last resort only (a swap the user asked for that cannot otherwise fit the cap).
-const HARD_MIN_G = { chicken_breast: 150, beef_mince_5: 200, salmon: 240, prawns: 200 };
+const HARD_MIN_G = { chicken_breast: 200, beef_mince_5: 200, salmon: 240, prawns: 200 };
 const INGREDIENT_MAX_G = {
-  chicken_breast: 250, beef_mince_5: 250, salmon: 240, prawns: 200, wok_noodles: 1,
+  chicken_breast: 300, beef_mince_5: 250, salmon: 240, prawns: 200, wok_noodles: 1, teriyaki_sachet: 1, hoisin_sachet: 1, mirin_sachet: 1,
   // Rice is up to two pouches and pasta 200g dry: one pouch was the binding
   // limit on lunch in a third of planned days.
   oats: 90, rice: 250, pasta: 200, potato: 400, sweet_potato: 350, rice_noodles: 150,
   // Granola at 50g keeps it to a box a week, which is what he gets through.
   sourdough: 4, pita: 130, tortilla: 3, breadcrumbs: 60, greek_yoghurt: 300,
-  naan: 2, burger_bun: 2, qp_burger: 2, granola: 50, milk: 300,
+  naan: 2, burger_bun: 2, qp_burger: 2, granola: 42, milk: 300,
   peanut_butter_g: 30,
   berries: 200, banana: 150, mango: 200, cheese: 60, avocado: 100,
 };
@@ -47,26 +47,31 @@ const INGREDIENT_MAX_G = {
 // is the cheap, no-cook filler: toast and sandwiches, never cooking.
 export const templates = {
   breakfast: [
-    { id: "granola_bowl", name: "Protein granola & yoghurt", cuisine: "simple", items: [["greek_yoghurt", 130], ["granola", 45], ["milk", 150]], proteinAnchor: null, carbAnchor: "granola", time: 2, max: 7 },
-    { id: "granola_berry_bowl", name: "Protein granola, yoghurt & strawberries", cuisine: "simple", items: [["greek_yoghurt", 130], ["granola", 45], ["berries", 80], ["milk", 100]], proteinAnchor: null, carbAnchor: "granola", time: 2 },
-    { id: "mango_granola_bowl", name: "Protein granola, yoghurt & mango", cuisine: "simple", items: [["greek_yoghurt", 130], ["granola", 45], ["mango", 80], ["milk", 100]], proteinAnchor: null, carbAnchor: "granola", time: 2 },
+    { id: "granola_bowl", name: "Protein granola & yoghurt", cuisine: "simple", items: [["greek_yoghurt", 130], ["granola", 42], ["milk", 150]], proteinAnchor: null, carbAnchor: "granola", time: 2, max: 7 },
+    { id: "granola_berry_bowl", name: "Protein granola, yoghurt & strawberries", cuisine: "simple", items: [["greek_yoghurt", 130], ["granola", 42], ["berries", 80], ["milk", 100]], proteinAnchor: null, carbAnchor: "granola", time: 2 },
+    { id: "mango_granola_bowl", name: "Protein granola, yoghurt & mango", cuisine: "simple", items: [["greek_yoghurt", 130], ["granola", 42], ["mango", 80], ["milk", 100]], proteinAnchor: null, carbAnchor: "granola", time: 2 },
     { id: "eggs_sourdough", name: "Scrambled eggs & spinach on sourdough", cuisine: "simple", items: [["eggs", 3], ["sourdough", 2], ["spinach", 100], ["milk", 30]], proteinAnchor: "eggs", carbAnchor: "sourdough", time: 8, max: 3 },
     { id: "pb_toast_breakfast", name: "Peanut butter sourdough & yoghurt", cuisine: "simple", items: [["sourdough", 2], ["peanut_butter_g", 20], ["greek_yoghurt", 150]], proteinAnchor: null, carbAnchor: "sourdough", time: 4, max: 3 },
-    { id: "berry_smoothie", name: "Strawberry & peanut butter smoothie", cuisine: "simple", items: [["milk", 300], ["greek_yoghurt", 100], ["berries", 100], ["peanut_butter_g", 20]], proteinAnchor: null, carbAnchor: null, time: 3 },
+    { id: "berry_smoothie", name: "Strawberry & peanut butter smoothie", cuisine: "simple", items: [["milk", 300], ["greek_yoghurt", 100], ["berries", 100], ["peanut_butter_g", 20], ["honey", 8]], proteinAnchor: null, carbAnchor: null, time: 3 },
   ],
   lunch: [
-    { id: "peri_rice_bowl", name: "Peri-peri chicken, rice & broccoli", cuisine: "simple", items: [["chicken_breast", 200], ["rice", 250], ["broccoli", 100], ["peri_sauce", 25], ["peri_rub", 4], ["guacamole", 40]], proteinAnchor: "chicken_breast", carbAnchor: "rice", time: 15 },
-    { id: "soy_sesame_bowl", name: "Soy-sesame chicken, edamame & rice bowl", cuisine: "japanese", items: [["chicken_breast", 200], ["rice", 250], ["edamame", 80], ["broccoli", 80], ["soy_sauce", 20], ["sesame_oil_g", 5]], proteinAnchor: "chicken_breast", carbAnchor: "rice", time: 15 },
-    { id: "egg_fried_rice", name: "Chicken & broccoli egg-fried rice", cuisine: "chinese", items: [["chicken_breast", 200], ["eggs", 2], ["rice", 250], ["broccoli", 100], ["edamame", 40], ["spinach", 50], ["olive_oil_g", 5]], proteinAnchor: "chicken_breast", carbAnchor: "rice", time: 15 },
+    { id: "veg_egg_fried_rice", name: "Egg-fried rice with broccoli & edamame", cuisine: "chinese", items: [["eggs", 3], ["rice", 250], ["broccoli", 100], ["edamame", 40], ["soy_sauce", 15], ["sesame_oil_g", 5]], proteinAnchor: "eggs", carbAnchor: "rice", time: 12 },
+    { id: "teriyaki_chicken_bowl", name: "Teriyaki chicken, edamame & rice bowl", cuisine: "japanese", items: [["chicken_breast", 300], ["rice", 250], ["teriyaki_sachet", 1], ["edamame", 60], ["broccoli", 80]], proteinAnchor: "chicken_breast", carbAnchor: "rice", time: 15 },
+    { id: "peri_rice_bowl", name: "Peri-peri chicken, rice & broccoli", cuisine: "simple", items: [["chicken_breast", 300], ["rice", 250], ["broccoli", 100], ["peri_sauce", 25], ["peri_rub", 4]], proteinAnchor: "chicken_breast", carbAnchor: "rice", time: 15 },
+    { id: "soy_sesame_bowl", name: "Soy-sesame chicken, edamame & rice bowl", cuisine: "japanese", items: [["chicken_breast", 300], ["rice", 250], ["edamame", 80], ["broccoli", 80], ["soy_sauce", 20], ["sesame_oil_g", 5]], proteinAnchor: "chicken_breast", carbAnchor: "rice", time: 15 },
+    { id: "egg_fried_rice", name: "Chicken & broccoli egg-fried rice", cuisine: "chinese", items: [["chicken_breast", 300], ["eggs", 2], ["rice", 250], ["broccoli", 100], ["edamame", 40], ["spinach", 50], ["olive_oil_g", 5]], proteinAnchor: "chicken_breast", carbAnchor: "rice", time: 15 },
     { id: "chilli_rice_lunch", name: "Quick beef chilli rice", cuisine: "mexican", items: [["beef_mince_5", 250], ["pasta_sauce", 150], ["spinach", 80], ["rice", 250], ["peri_rub", 4]], proteinAnchor: "beef_mince_5", carbAnchor: "rice", time: 18 },
-    { id: "peri_chicken_sandwich", name: "Peri-peri chicken & guacamole sourdough sandwich", cuisine: "simple", items: [["chicken_breast", 200], ["sourdough", 2], ["guacamole", 40], ["spinach", 40], ["peri_sauce", 15], ["peri_rub", 3]], proteinAnchor: "chicken_breast", carbAnchor: "sourdough", time: 12 },
-    { id: "egg_guac_toast", name: "Peri-peri eggs & guacamole on sourdough", cuisine: "mediterranean", items: [["eggs", 3], ["sourdough", 2], ["guacamole", 40], ["spinach", 50], ["peri_sauce", 10]], proteinAnchor: "eggs", carbAnchor: "sourdough", time: 8 },
-    { id: "chicken_noodle_lunch", name: "Soy chicken & edamame wok noodles", cuisine: "chinese", items: [["chicken_breast", 200], ["wok_noodles", 1], ["edamame", 60], ["broccoli", 80], ["soy_sauce", 20], ["sesame_oil_g", 5]], proteinAnchor: "chicken_breast", carbAnchor: "wok_noodles", time: 12 },
+    { id: "peri_chicken_sandwich", name: "Peri-peri chicken sourdough sandwich", cuisine: "simple", items: [["chicken_breast", 300], ["sourdough", 2], ["spinach", 40], ["peri_sauce", 15], ["peri_rub", 3]], proteinAnchor: "chicken_breast", carbAnchor: "sourdough", time: 12 },
+    { id: "egg_guac_toast", name: "Peri-peri eggs on sourdough", cuisine: "mediterranean", items: [["eggs", 3], ["sourdough", 2], ["spinach", 50], ["peri_sauce", 10]], proteinAnchor: "eggs", carbAnchor: "sourdough", time: 8 },
+    { id: "chicken_noodle_lunch", name: "Soy chicken & edamame wok noodles", cuisine: "chinese", items: [["chicken_breast", 300], ["wok_noodles", 1], ["edamame", 60], ["broccoli", 80], ["soy_sauce", 20], ["sesame_oil_g", 5]], proteinAnchor: "chicken_breast", carbAnchor: "wok_noodles", time: 12 },
     { id: "prawn_noodle_lunch", name: "Prawn & broccoli wok noodles", cuisine: "chinese", items: [["prawns", 200], ["wok_noodles", 1], ["broccoli", 100], ["soy_sauce", 15], ["sesame_oil_g", 5]], proteinAnchor: "prawns", carbAnchor: "wok_noodles", time: 12 },
   ],
   snack: [
     // The only snack. A small handful a day rather than half a pack, so a 130g pack lasts most of a week.
-    { id: "pepperoni_snack", name: "Pepperoni slices", items: [["pepperoni", 30]], proteinAnchor: null, carbAnchor: null, time: 1, max: 7 },
+    { id: "pepperoni_snack", name: "Pepperoni slices", items: [["pepperoni", 18]], proteinAnchor: null, carbAnchor: null, time: 1, max: 7 },
+    // Straight from the cupboard or fridge, nothing to thaw or cook. Swap pool only (`optional`): a second box of granola or tub of yoghurt costs more than the snack is worth.
+    { id: "granola_snack", name: "Protein granola handful", items: [["granola", 30]], proteinAnchor: null, carbAnchor: null, time: 1, max: 3, optional: true },
+    { id: "yoghurt_snack", name: "Greek yoghurt pot", items: [["greek_yoghurt", 150]], proteinAnchor: null, carbAnchor: null, time: 1, max: 3, optional: true },
   ],
   dessert: [
     { id: "strawberry_dessert", name: "Warm strawberries", items: [["berries", 120]], proteinAnchor: null, carbAnchor: null, time: 2 },
@@ -74,18 +79,21 @@ export const templates = {
     { id: "mango_strawberry_dessert", name: "Mango & strawberries", items: [["mango", 60], ["berries", 60]], proteinAnchor: null, carbAnchor: null, time: 2 },
   ],
   dinner: [
+    { id: "egg_noodles", name: "Soy egg noodles with broccoli", cuisine: "chinese", items: [["eggs", 3], ["wok_noodles", 1], ["broccoli", 120], ["spinach", 50], ["soy_sauce", 15], ["sesame_oil_g", 5]], proteinAnchor: "eggs", carbAnchor: "wok_noodles", time: 12 },
+    { id: "hoisin_beef_noodles", name: "Hoisin beef wok noodles", cuisine: "chinese", items: [["beef_mince_5", 250], ["wok_noodles", 1], ["hoisin_sachet", 1], ["broccoli", 120], ["soy_sauce", 10]], proteinAnchor: "beef_mince_5", carbAnchor: "wok_noodles", time: 15 },
+    { id: "teriyaki_salmon_rice", name: "Teriyaki salmon, rice & broccoli", cuisine: "japanese", items: [["salmon", 240], ["rice", 250], ["teriyaki_sachet", 1], ["mirin_sachet", 1], ["broccoli", 120]], proteinAnchor: "salmon", carbAnchor: "rice", time: 18, max: 1 },
     // Ready-made quarter pounders in seeded buns, which is what his orders
     // show for burger night. The broccoli version comes first so "burger on
     // Fridays" pins it: the diced sweet potato for wedges is only good for
     // 4 days, and the burgers and buns freeze.
     { id: "burger_greens", name: "Beef burger in a seeded bun with broccoli", cuisine: "american", items: [["qp_burger", 1], ["burger_bun", 1], ["broccoli", 150]], proteinAnchor: "qp_burger", carbAnchor: null, time: 12, max: 3 },
-    { id: "burgers_wedges", name: "Beef burger in a seeded bun & sweet potato wedges", cuisine: "american", items: [["qp_burger", 1], ["burger_bun", 1], ["sweet_potato", 175], ["guacamole", 30]], proteinAnchor: "qp_burger", carbAnchor: "sweet_potato", time: 20, max: 4 },
-    { id: "peri_chicken_wedges", name: "Peri-peri chicken, sweet potato & broccoli", cuisine: "simple", items: [["chicken_breast", 220], ["sweet_potato", 175], ["broccoli", 120], ["peri_sauce", 25], ["peri_rub", 4]], proteinAnchor: "chicken_breast", carbAnchor: "sweet_potato", time: 22 },
-    { id: "tikka_naan", name: "Chicken tikka masala with naan", cuisine: "indian", items: [["chicken_breast", 200], ["tikka_sauce", 150], ["naan", 1], ["spinach", 100]], proteinAnchor: "chicken_breast", carbAnchor: "naan", time: 22 },
+    { id: "burgers_wedges", name: "Beef burger in a seeded bun & sweet potato wedges", cuisine: "american", items: [["qp_burger", 1], ["burger_bun", 1], ["sweet_potato", 175]], proteinAnchor: "qp_burger", carbAnchor: "sweet_potato", time: 20, max: 4 },
+    { id: "peri_chicken_wedges", name: "Peri-peri chicken, sweet potato & broccoli", cuisine: "simple", items: [["chicken_breast", 300], ["sweet_potato", 175], ["broccoli", 120], ["peri_sauce", 25], ["peri_rub", 4]], proteinAnchor: "chicken_breast", carbAnchor: "sweet_potato", time: 22 },
+    { id: "tikka_naan", name: "Chicken tikka masala with naan", cuisine: "indian", items: [["chicken_breast", 300], ["tikka_sauce", 150], ["naan", 1], ["spinach", 100]], proteinAnchor: "chicken_breast", carbAnchor: "naan", time: 22 },
     { id: "mince_pasta", name: "Beef mince & spinach rigatoni", cuisine: "italian", items: [["beef_mince_5", 250], ["pasta", 110], ["pasta_sauce", 150], ["spinach", 100]], proteinAnchor: "beef_mince_5", carbAnchor: "pasta", time: 20 },
     { id: "chilli_naan", name: "Beef chilli with naan", cuisine: "mexican", items: [["beef_mince_5", 250], ["pasta_sauce", 150], ["spinach", 80], ["naan", 1], ["peri_rub", 4]], proteinAnchor: "beef_mince_5", carbAnchor: "naan", time: 20 },
-    { id: "chicken_pasta", name: "Creamy chicken, broccoli & spinach rigatoni", cuisine: "italian", items: [["chicken_breast", 200], ["pasta", 110], ["greek_yoghurt", 60], ["broccoli", 100], ["spinach", 60]], proteinAnchor: "chicken_breast", carbAnchor: "pasta", time: 20 },
-    { id: "soy_rice_dinner", name: "Soy-sesame chicken, rice, broccoli & edamame", cuisine: "japanese", items: [["chicken_breast", 220], ["rice", 250], ["broccoli", 120], ["edamame", 60], ["soy_sauce", 20], ["sesame_oil_g", 5]], proteinAnchor: "chicken_breast", carbAnchor: "rice", time: 15 },
+    { id: "chicken_pasta", name: "Creamy chicken, broccoli & spinach rigatoni", cuisine: "italian", items: [["chicken_breast", 300], ["pasta", 110], ["greek_yoghurt", 60], ["broccoli", 100], ["spinach", 60]], proteinAnchor: "chicken_breast", carbAnchor: "pasta", time: 20 },
+    { id: "soy_rice_dinner", name: "Soy-sesame chicken, rice, broccoli & edamame", cuisine: "japanese", items: [["chicken_breast", 300], ["rice", 250], ["broccoli", 120], ["edamame", 60], ["soy_sauce", 20], ["sesame_oil_g", 5]], proteinAnchor: "chicken_breast", carbAnchor: "rice", time: 15 },
     { id: "salmon_greens_rice", name: "Crispy-skin salmon, rice & broccoli", cuisine: "japanese", items: [["salmon", 240], ["rice", 250], ["broccoli", 120], ["soy_sauce", 10], ["sesame_oil_g", 3]], proteinAnchor: "salmon", carbAnchor: "rice", time: 18, max: 1 },
     { id: "salmon_noodles", name: "Salmon & edamame wok noodles", cuisine: "chinese", items: [["salmon", 240], ["wok_noodles", 1], ["edamame", 60], ["broccoli", 80], ["soy_sauce", 15], ["sesame_oil_g", 5]], proteinAnchor: "salmon", carbAnchor: "wok_noodles", time: 18, max: 1 },
     { id: "xo_prawn_noodles", name: "XO prawn wok noodles", cuisine: "chinese", items: [["prawns", 200], ["wok_noodles", 1], ["broccoli", 120], ["soy_sauce", 10], ["xo_sauce", 20]], proteinAnchor: "prawns", carbAnchor: "wok_noodles", time: 12 },
@@ -109,6 +117,15 @@ export const lateOn = (tpl, dayIdx) => (tpl?.items || []).some(([id]) => tooLate
  *  the week going over its fruit? Every pass that moves meals asks this. */
 export function fitsDay(week, di, slot, tpl) {
   if (lateOn(tpl, di)) return false;
+  if (slot === "Lunch" || slot === "Dinner") {
+    const p = mainProtein(tpl);
+    const cur = week[di]?.meals.find((m) => m.slot === slot);
+    if (p && mainProtein(cur) !== p && (proteinCounts(week)[p] || 0) + 1 > proteinMax(p)) return false;
+    if (PREMIUM.includes(p) && mainProtein(cur) !== p) {
+      const other = PREMIUM.find((x) => x !== p);
+      if ((proteinCounts(week)[other] || 0) > (mainProtein(cur) === other ? 1 : 0)) return false;
+    }
+  }
   if (!hasFruit(tpl)) return true;
   const cur = week[di]?.meals.find((m) => m.slot === slot);
   return fruitCount(week) - (hasFruit(cur) ? 1 : 0) + 1 <= FRUIT_PER_WEEK;
@@ -143,6 +160,34 @@ export function dayTargets(targets, meals = []) {
   const k = out.reduce((a, m) => a + (OUT_SHARE[m.slot]?.kcal ?? 0.3), 0);
   const p = out.reduce((a, m) => a + (OUT_SHARE[m.slot]?.protein ?? 0.3), 0);
   return { ...targets, targetKcal: Math.round(targets.targetKcal * (1 - k)), protein: Math.round(targets.protein * (1 - p)) };
+}
+
+/** The main protein of a meal, for variety. Chicken, mince, burgers, salmon, prawns, eggs. */
+const MAIN_PROTEINS = ["chicken_breast", "beef_mince_5", "qp_burger", "salmon", "prawns", "eggs"];
+export const mainProtein = (tpl) => {
+  if (!tpl || tpl.eatOut) return null;
+  const ids = (tpl.items || []).map(([id]) => id);
+  if (tpl.proteinAnchor && MAIN_PROTEINS.includes(tpl.proteinAnchor)) return tpl.proteinAnchor;
+  return MAIN_PROTEINS.find((p) => ids.includes(p)) || null;
+};
+/** No protein more than this many lunches and dinners a week. */
+export const PROTEIN_MAX_MEALS = 3;
+/** Eggs get a fourth: with salmon and prawns taking turns there are only five proteins for 14 meals,
+ *  so three each cannot fill a week. Eggs are the cheapest and the only one that is not a pack. */
+export const proteinMax = (p) => (p === "eggs" ? 4 : PROTEIN_MAX_MEALS);
+/** Salmon (£4.55 a meal) and prawns (£3 a meal) are the treats. At £65 a week there is room for one
+ *  pack of one of them, so a week has salmon or prawns, not both. */
+export const PREMIUM = ["salmon", "prawns"];
+/** Chicken beyond this many meals means a second pack; prefer to stay at 2 (one 650g pack). */
+export const CHICKEN_PREFER = 2;
+export function proteinCounts(week) {
+  const c = {};
+  week.forEach((d) => d.meals.forEach((m) => {
+    if (m.slot !== "Lunch" && m.slot !== "Dinner") return;
+    const p = mainProtein(m);
+    if (p) c[p] = (c[p] || 0) + 1;
+  }));
+  return c;
 }
 
 /** How many times a template may appear in a week. */
@@ -338,7 +383,10 @@ function topUp(week, targets, budgetCap, leftovers = {}) {
       const tot = meals.reduce((a, m) => ({ kcal: a.kcal + m.kcal, protein: a.protein + m.protein }), { kcal: 0, protein: 0 });
       // This stopped at 92%, then 98%. Neither was a reason, just a number:
       // the day now goes all the way to its target.
-      if (tot.kcal >= dt.targetKcal && tot.protein >= dt.protein) break;
+      // Priorities: budget, protein, variety, then calories. The plan is not
+      // padded to close a calorie gap (he eats more than he plans, and logs it);
+      // it only tops up while protein is short.
+      if (tot.protein >= dt.protein) break;
 
       let bumped = false;
       const nextMeals = meals.map((m) => {
@@ -411,7 +459,7 @@ export function trimToBudget(week, targets, budgetCap, { leftovers = {}, floor =
 /** Cheapest template the rules allow in a slot. Shared by the last-resort paths
  *  in both generation and swap rebalancing so they agree on what "cheapest" is. */
 export function cheapestTemplate(slot, blocked = {}, exclude = null, ok = null) {
-  const all = templates[slot] || [];
+  const all = (templates[slot] || []).filter((t) => !t.optional);
   let allowed = all.filter((t) => !(blocked[slot] || []).includes(t.id));
   if (ok && allowed.some(ok)) allowed = allowed.filter(ok);
   if (exclude) allowed = allowed.filter((t) => !exclude.has(t.id));
@@ -471,6 +519,45 @@ export function rebalanceAfterSwap(week, targets, budgetCap, { protect = [], pin
   return out;
 }
 
+/** Random descent: try a pair of random meal changes at a time and keep any
+ *  that make the real shop cheaper. Single swaps stall on whole packs (dropping
+ *  one chicken meal saves nothing until the second pack is gone too), so this
+ *  moves two slots at once. Variety and protein rules are checked every move. */
+function randomDescent(week, targets, budgetCap, { held = [], blocked = {}, leftovers = {}, iters = 220 } = {}) {
+  let out = week, cost = weekCost(out, leftovers);
+  const isHeld = (day, slot) => held.some((h) => h.day === day && h.slot === slot);
+  const slots = ["Lunch", "Dinner", "Lunch", "Dinner", "Breakfast", "Snack"];
+  const pickMove = (w) => {
+    const di = Math.floor(Math.random() * w.length);
+    const slot = slots[Math.floor(Math.random() * slots.length)];
+    const cur = w[di].meals.find((m) => m.slot === slot);
+    if (!cur || cur.eatOut || isHeld(w[di].day, slot)) return null;
+    const key = slot.toLowerCase();
+    const pool = (templates[key] || []).filter((t) => !t.optional && t.id !== cur.id && !(blocked[key] || []).includes(t.id));
+    if (!pool.length) return null;
+    return { di, slot, tpl: pool[Math.floor(Math.random() * pool.length)] };
+  };
+  const goodWeek = (w) => ["Lunch", "Dinner"].every((slot) => {
+    const ids = w.map((d) => d.meals.find((m) => m.slot === slot)).filter((m) => m && !m.eatOut).map((m) => m.id);
+    const counts = {}; ids.forEach((id) => { counts[id] = (counts[id] || 0) + 1; });
+    const byId = (id) => Object.values(templates).flat().find((t) => t.id === id);
+    return new Set(ids).size >= 3 && Object.entries(counts).every(([id, c]) => c <= maxUses(byId(id) || {}));
+  }) && Object.keys(proteinCounts(w)).length >= 3;
+  for (let i = 0; i < iters && cost > budgetCap; i++) {
+    let next = out, ok = true;
+    for (let k = 0; k < 2 && ok; k++) {
+      const mv = pickMove(next);
+      if (!mv) { ok = k === 1; break; }
+      if (!fitsDay(next, mv.di, mv.slot, mv.tpl)) { ok = false; break; }
+      next = next.map((d, di) => (di === mv.di ? setMealOnDay(d, mv.slot, mv.tpl, targets) : d));
+    }
+    if (!ok || next === out || !goodWeek(next)) continue;
+    const c = weekCost(next, leftovers);
+    if (c < cost - 0.005) { out = next; cost = c; }
+  }
+  return out;
+}
+
 /** Swap meals by what they really save. enforceBudget ranks meals by price
  *  per gram, which stopped meaning much once packs are bought whole: dropping
  *  the "priciest" meal can save nothing if its chicken comes from a pack that's
@@ -493,7 +580,7 @@ function packAwareRebalance(week, targets, budgetCap, { held = [], blocked = {},
       if (cur?.eatOut) return;
       const counts = {};
       out.forEach((d) => { const id = d.meals.find((m) => m.slot === slot)?.id; if (id) counts[id] = (counts[id] || 0) + 1; });
-      for (const tpl of templates[key] || []) {
+      for (const tpl of (templates[key] || []).filter((t) => !t.optional)) {
         if (tpl.id === cur?.id || (blocked[key] || []).includes(tpl.id) || (counts[tpl.id] || 0) >= maxUses(tpl)) continue;
         if (!fitsDay(out, di, slot, tpl)) continue;
         const next = out.map((d, i) => (i !== di ? d : setMealOnDay(d, slot, tpl, targets)));
@@ -540,7 +627,7 @@ function enforceBudget(week, targets, budgetCap, maxSwaps = 20, pins = [], block
     // Pick the cheapest template NOT already on the menu — preserves variety while cutting cost.
     const blockedHere = blocked[slotKey] || [];
     let best = null;
-    templates[slotKey].forEach((tpl) => {
+    templates[slotKey].filter((t) => !t.optional).forEach((tpl) => {
       if (tpl.id === worst.currentId || inUse.has(tpl.id) || blockedHere.includes(tpl.id)) return;
       if (!fitsDay(current, worst.dayIdx, worst.slot, tpl)) return;
       const c = templateCost(tpl.items);
@@ -552,7 +639,7 @@ function enforceBudget(week, targets, budgetCap, maxSwaps = 20, pins = [], block
     if (!best) {
       const counts = {};
       current.forEach((d) => d.meals.filter((m) => m.slot === worst.slot).forEach((m) => { counts[m.id] = (counts[m.id] || 0) + 1; }));
-      templates[slotKey].forEach((tpl) => {
+      templates[slotKey].filter((t) => !t.optional).forEach((tpl) => {
         if (tpl.id === worst.currentId || blockedHere.includes(tpl.id)) return;
         if (!fitsDay(current, worst.dayIdx, worst.slot, tpl)) return;
         if ((counts[tpl.id] || 0) >= maxUses(tpl)) return; // never past a meal's weekly limit
@@ -629,7 +716,7 @@ function ensureFavourites(week, targets, options = {}, placed = []) {
   return out;
 }
 
-function generateCandidateWeek(targets, budgetCap = 65, options = {}) {
+export function generateCandidateWeek(targets, budgetCap = 65, options = {}) {
   // The week's day order comes from the anchor: a Tuesday shop gives Tue…Mon.
   const { favour = [], blocked = {}, leftovers = {}, days: dayOrder = DAY_NAMES } = options;
   const pins = usablePins(options.pins, blocked);
@@ -637,6 +724,7 @@ function generateCandidateWeek(targets, budgetCap = 65, options = {}) {
   const isOut = (day, slot) => outSlots.some((o) => o.day === day && o.slot === slot);
   const used = { breakfast: {}, lunch: {}, dinner: {}, snack: {}, dessert: {} };
   const expensiveCount = {};
+  const proteinUsed = {};
   const days = dayOrder;
 
   // Fruit is once or twice a week. One fruit dessert on a random night for
@@ -661,16 +749,21 @@ function generateCandidateWeek(targets, budgetCap = 65, options = {}) {
     const tpl = pinnedTpl(day, slot);
     if (tpl) { addToBasket(basket, tpl); const k = slot.toLowerCase(); used[k][tpl.id] = (used[k][tpl.id] || 0) + 1; if (hasFruit(tpl)) fruitUsed++; }
   }));
+  days.forEach((day) => ["Lunch", "Dinner"].forEach((slot) => { const tpl = pinnedTpl(day, slot); if (tpl && mainProtein(tpl)) proteinUsed[mainProtein(tpl)] = (proteinUsed[mainProtein(tpl)] || 0) + 1; }));
 
   const rawWeek = days.map((day, dayIndex) => {
     const choose = (slot) => {
       const k = slot.toLowerCase();
       if (isOut(day, slot)) return EAT_OUT;
       if (pinnedTpl(day, slot)) return pinnedTpl(day, slot); // already counted above
-      const ok = (t) => !lateOn(t, dayIndex) && (!hasFruit(t) || fruitUsed < FRUIT_PER_WEEK);
-      const tpl = pickNonRepeating(templates[k], used[k], expensiveCount, basket, blocked[k] || [], ok, dayIndex);
+      const lunchDinner = slot === "Lunch" || slot === "Dinner";
+      const ok = (t) => !lateOn(t, dayIndex) && (!hasFruit(t) || fruitUsed < FRUIT_PER_WEEK)
+        && !(lunchDinner && mainProtein(t) && (proteinUsed[mainProtein(t)] || 0) >= proteinMax(mainProtein(t)))
+        && !(lunchDinner && PREMIUM.includes(mainProtein(t)) && PREMIUM.some((x) => x !== mainProtein(t) && proteinUsed[x]));
+      const tpl = pickNonRepeating(templates[k].filter((t) => !t.optional), used[k], expensiveCount, basket, blocked[k] || [], ok, dayIndex);
       used[k][tpl.id] = (used[k][tpl.id] || 0) + 1;
       if (hasFruit(tpl)) fruitUsed++;
+      if (lunchDinner && mainProtein(tpl)) proteinUsed[mainProtein(tpl)] = (proteinUsed[mainProtein(tpl)] || 0) + 1;
       addToBasket(basket, tpl);
       tpl.items.forEach(([id]) => { if (WEEKLY_CAP[id]) expensiveCount[id] = (expensiveCount[id] || 0) + 1; });
       return tpl;
@@ -687,6 +780,10 @@ function generateCandidateWeek(targets, budgetCap = 65, options = {}) {
   });
 
   let planned = enforceBudget(rawWeek, targets, budgetCap, 20, pins, blocked, leftovers);
+  // Swapping by price per gram misses what whole packs do, so if the week is
+  // still over, swap by what each change really saves on the shop.
+  if (weekCost(planned, leftovers) > budgetCap) planned = packAwareRebalance(planned, targets, budgetCap, { held: pins, blocked, leftovers, rounds: 14 });
+  if (weekCost(planned, leftovers) > budgetCap) planned = randomDescent(planned, targets, budgetCap, { held: pins, blocked, leftovers });
 
   // Last resort: shave portions of the priciest *protein* items a little at a time.
   // Protein target has slack (we typically overshoot ~185g vs 174g), so small trims
@@ -772,7 +869,8 @@ function scoreWeek(week, targets, budgetCap, favour = [], leftovers = {}) {
 
   week.forEach((d) => {
     const dt = dayTargets(targets, d.meals);
-    score += Math.abs(d.totals.kcal - dt.targetKcal) * 0.05;
+    // Calories come last: budget, protein and variety first. A gap here is expected.
+    score += Math.abs(d.totals.kcal - dt.targetKcal) * 0.01;
     // Missing protein matters much more than slightly exceeding it.
     const pDiff = dt.protein - d.totals.protein;
     score += pDiff > 0 ? pDiff * 1.5 : Math.abs(pDiff) * 0.3;
@@ -796,6 +894,15 @@ function scoreWeek(week, targets, budgetCap, favour = [], leftovers = {}) {
       if (c > free) score += (c - free) * 8;
     });
   });
+
+  // Protein variety: at least three different main proteins, none past three
+  // meals, and chicken kept to one pack where it can be.
+  const pc = proteinCounts(week);
+  const kinds = Object.keys(pc).length;
+  if (kinds < 3) score += (3 - kinds) * 200;
+  if (kinds === 3) score += 8;
+  Object.entries(pc).forEach(([p, n]) => { if (n > proteinMax(p)) score += (n - proteinMax(p)) * 200; });
+  if ((pc.chicken_breast || 0) > CHICKEN_PREFER) score += ((pc.chicken_breast || 0) - CHICKEN_PREFER) * 25;
 
   // Reward meals the user has asked for (cravings / standing preferences)
   if (favour.length) {
@@ -983,10 +1090,11 @@ export function generateWeek(targets, budgetCap = 65, attempts = 60, options = {
   if (options.pins?.length) attempts = Math.max(attempts, 120);
   const leftovers = options.leftovers || {};
   let best = null, bestScore = Infinity;
-  let bestCompliant = null, bestCompliantScore = Infinity;
+  let bestCompliant = null, bestCompliantScore = Infinity, compliantSeen = 0;
   // A week with two different dinners is never "best", however it scores.
   const varied = (w) => ["Lunch", "Dinner"].every((slot) =>
-    new Set(w.map((d) => d.meals.find((m) => m.slot === slot)).filter((m) => m && !m.eatOut).map((m) => m.id)).size >= 3);
+    new Set(w.map((d) => d.meals.find((m) => m.slot === slot)).filter((m) => m && !m.eatOut).map((m) => m.id)).size >= 3)
+    && Object.keys(proteinCounts(w)).length >= 3 && Object.entries(proteinCounts(w)).every(([p, n]) => n <= proteinMax(p));
 
   for (let i = 0; i < attempts; i++) {
     const candidate = generateCandidateWeek(targets, budgetCap, options);
@@ -998,12 +1106,17 @@ export function generateWeek(targets, budgetCap = 65, attempts = 60, options = {
 
     if (sc < bestScore) { bestScore = sc; best = candidate; }
     const better = !bestCompliant || (varied(candidate) && !varied(bestCompliant)) || (varied(candidate) === varied(bestCompliant) && sc < bestCompliantScore);
+    // Nothing may be planned past its date (pinned meals are the one exception: he asked for them).
+    const gonePinned = (usablePins(options.pins, options.blocked) || []);
+    const stale = candidate.some((d, di) => d.meals.some((m) => !m.eatOut && lateOn(m, di) && !gonePinned.some((p) => p.day === d.day && p.slot === m.slot)));
+    if (stale) continue;
+    if (cost <= budgetCap) compliantSeen++;
     if (cost <= budgetCap && better) {
       bestCompliantScore = sc;
       bestCompliant = candidate;
     }
-    // Stop early once we have a good week that fits the budget.
-    if (bestCompliant && bestCompliantScore < 60 && varied(bestCompliant)) break;
+    // Stop once a few weeks that fit the budget and the variety rules have been compared.
+    if (bestCompliant && varied(bestCompliant) && (bestCompliantScore < 60 || compliantSeen >= 6)) break;
   }
 
   // Every attempt already ran the full swap-then-trim pipeline on its own candidate

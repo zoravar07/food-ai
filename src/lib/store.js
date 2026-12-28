@@ -111,7 +111,7 @@ import { newVariety, checkAdjust, countsOf, eatenEntries, alreadyEaten } from ".
 // ---------- Profile (editable settings) ----------
 export const DEFAULT_PROFILE = {
   age: 19, height_cm: 185, weight_kg: 72.5, sex: "male",
-  training_days: 5, goal: "recomp", budget_cap: 68,
+  training_days: 5, goal: "recomp", budget_cap: 65,
   meals_per_day: 4, max_cook_minutes: 30, dislikes: ["corn", "peas"], notes: "",
 };
 
@@ -139,7 +139,8 @@ export async function getProfile() {
   // convention and would have collided the moment a second account existed.
   const { data, error } = await supabase.from("profile").select("*").limit(1).maybeSingle();
   if (error) throw error;
-  return data ? withPeasDisliked(data) : DEFAULT_PROFILE;
+  // The old default was £68; the hard cap is now £65. Any other saved figure is his own and stays.
+  return data ? withPeasDisliked({ ...data, budget_cap: data.budget_cap === 68 ? 65 : data.budget_cap }) : DEFAULT_PROFILE;
 }
 
 // Plain peas were dropped from the food list and added to his dislikes. A profile
