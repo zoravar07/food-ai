@@ -37,7 +37,7 @@ const byId = new Map(allIngredients.map((i) => [i.id, i]));
 
 /** Just the number: what the week's food costs, as buildGroceryList reports it as `weeklyCost`, without
  *  building the list. The planner asks this thousands of times while it searches. */
-export function weeklyCostOf(week, leftovers = {}, haveEnough = []) {
+export function weeklyCostOf(week, leftovers = {}, haveEnough = [], till = false) {
   const totals = {}, uses = {};
   week.forEach((day, dayIdx) => day.meals.forEach((meal) => (meal.items || []).forEach(([id, qty]) => {
     if (id === "whey") return;
@@ -56,7 +56,7 @@ export function weeklyCostOf(week, leftovers = {}, haveEnough = []) {
       const fresh = packsForFreshness(id, uses[id] || []);
       if (fresh > pick.n) pick = { ...pick, n: fresh, cost: fresh * pick.pack.price };
     }
-    cost += staple ? stapleWeeklyCost(id, rawQty) : (pick ? pick.cost : 0);
+    cost += staple && !till ? stapleWeeklyCost(id, rawQty) : (pick ? pick.cost : 0);
   }
   return Math.round(cost * 100) / 100;
 }

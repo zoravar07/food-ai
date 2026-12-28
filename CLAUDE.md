@@ -20,7 +20,7 @@ Environment variables (`.env` locally, Vercel dashboard in production):
 19M, 185cm, ~72.5kg, trains 5x/week, wants a lean athletic build. Targets are
 derived, not hardcoded: ~2440 kcal, ~174g protein, high potassium, moderate sodium.
 Cooks fresh in a shared uni kitchen in London, ≤30 min, hates reheating leftovers.
-Budget is a hard £65 a week (set in Goals); only the first shop may go over, for the cupboard stock-up. If £65 cannot hit protein and calories the plan shows the shortfall; the cap does not move.
+Budget is a hard £65 a week at the Ocado checkout (set in Goals), measured on the till total with the pantry taken off, not an amortised cost; only the first shop may go over, for the cupboard stock-up. Every later shop is planned in till mode (`options.steady`, `scripts/till-check.mjs`). If £65 cannot hit protein and calories the plan shows the shortfall; the cap does not move.
 Cooks ~90% of meals and eats out 1-2 times a week, but the planner plans all 21
 meals. Eating out is marked per meal, never as a weekly setting (see "Eating out"
 below). Induction hob, numbered 1-9. Goal is Recomp (-8%, 2,554 kcal,
