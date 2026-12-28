@@ -292,6 +292,7 @@ function App({ session }) {
   const [confirmNew, setConfirmNew] = useState(false);
   const [ateOut, setAteOut] = useState(null);
   const [ateOutText, setAteOutText] = useState("");
+  const [ateOutKind, setAteOutKind] = useState("healthy");   // healthy | unhealthy: what he reckons the meal was
   const [overwrite, setOverwrite] = useState(null);
   const [home, setHome] = useState({ varieties: [], ledger: [], loaded: false, needsSetup: false });
   const [homeSheet, setHomeSheet] = useState(null);   // { meal, date, mode } picking packets from a plan card
@@ -461,7 +462,7 @@ function App({ session }) {
       const a = resolveAnchor({ lastShopDate: done[0]?.week_start });
       const curKey = weekStartFor(0, a), prevKey = weekStartFor(-1, a);
       const [cur, prev] = await Promise.all([store.getWeek(curKey), store.getWeek(prevKey)]);
-      setProfile(p); setTargets(calculateTargets(p));
+      setProfile(p); setTargets(calculateTargets(p)); store.setLogZone(store.prefFrom(p, "where_am_i", "Europe/London"));
       setShopped(done);
       setWeeks((w) => ({ ...w, ...(cur?.plan ? { [curKey]: cur.plan } : {}), ...(prev?.plan ? { [prevKey]: prev.plan } : {}) }));
       // Open on the shop you still owe. Once this week is bought, that's next week.
@@ -840,7 +841,7 @@ function App({ session }) {
     const note = text || existing?.note;
 
     setLogs((p) => ({ ...p, [`${date}|${meal.slot}`]: { log_date: date, slot: meal.slot, status: "ate_out", meal_name: name, note, ...mac } }));
-    try { await store.logMeal({ date, slot: meal.slot, status: "ate_out", mealName: name, note, ...mac }); } catch {}
+    try { await store.logMeal({ date, slot: meal.slot, status: "ate_out", mealName: name, note, outKind: ateOutKind, ...mac }); } catch {}
 
     if (text && AI_ON && !typedKcal) {
       // Pin where the estimate must land, or the model's own choice of day decides.
@@ -900,14 +901,14 @@ function App({ session }) {
   }
 
   /** Something eaten that isn't on the plan and isn't from the freezer. Numbers typed, no AI. */
-  async function logManual({ date, name, kcal, protein, carbs, fat }) {
+  async function logManual({ date, name, kcal, protein, carbs, fat, guess }) {
     const slot = nextExtraSlot(date);
     const k = Number(kcal) || 0, pr = Number(protein) || 0;
     const f = fat === "" || fat == null ? Math.round(k * 0.3 / 9) : Number(fat) || 0;
     const c = carbs === "" || carbs == null ? Math.max(0, Math.round((k - pr * 4 - f * 9) / 4)) : Number(carbs) || 0;
     const row = { log_date: date, slot, status: "eaten", meal_name: name?.trim() || "Something else", kcal: k, protein: pr, carbs: c, fat: f };
     setLogs((p) => ({ ...p, [`${date}|${slot}`]: row }));
-    try { await store.logMeal({ date, slot, status: "eaten", mealName: row.meal_name, kcal: k, protein: pr, carbs: c, fat: f }); } catch {}
+    try { await store.logMeal({ date, slot, status: "eaten", mealName: row.meal_name, kcal: k, protein: pr, carbs: c, fat: f, estimated: Boolean(guess) }); } catch {}
     flash(`${row.meal_name}, ${Math.round(k)} kcal`, async () => { setLogs((p) => { const n = { ...p }; delete n[`${date}|${slot}`]; return n; }); try { await store.clearMeal(date, slot); } catch {} });
   }
 
@@ -1385,7 +1386,12 @@ function App({ session }) {
                 </label>
               ))}
             </div>
-            <div style={{ fontSize: 12, color: t.dim, marginBottom: 14 }}>Carbs and fat are filled in as a typical split.</div>
+            <div style={{ fontSize: 12, color: t.dim, marginBottom: 10 }}>Carbs and fat are filled in as a typical split.</div>
+            <div style={{ display: "flex", gap: 8, marginBottom: 14 }} role="group" aria-label="How healthy was it">
+              {[["healthy", "Healthy"], ["unhealthy", "Unhealthy"]].map(([k, l]) => (
+                <Btn key={k} size="sm" kind={ateOutKind === k ? "solid" : "ghost"} style={chipBtn} onClick={() => setAteOutKind(k)}>{l}</Btn>
+              ))}
+            </div>
             <div style={{ display: "flex", gap: 8 }}>
               <Btn kind="good" size="lg" style={{ flex: 1 }} onClick={() => confirmAteOut(ateOutText, ateOutNum)}>
                 {Number(ateOutNum.kcal) > 0 ? "Log it" : hasEstimate(ateOut.existing) ? "Save" : "Mark as eaten out"}
@@ -1934,6 +1940,15 @@ function App({ session }) {
               {(pins.kcal || pins.protein) && <Btn size="sm" kind="ghost" onClick={() => resetPins()}>Back to automatic</Btn>}
             </Section>
 
+            <Section title="Where am I" note="Every meal you log is stamped with the clock of the place you were in, so late dinners land on the right day.">
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {[["Europe/London", "London"], ["Asia/Kuala_Lumpur", "Kuala Lumpur"]].map(([z, label]) => {
+                  const on = store.prefFrom(profile, "where_am_i", "Europe/London") === z;
+                  return <Btn key={z} size="sm" kind={on ? "solid" : "ghost"} style={chipBtn} onClick={async () => { store.setLogZone(z); setProfile((p) => ({ ...p, where_am_i: z })); await store.savePref("where_am_i", z); }}>{label}</Btn>;
+                })}
+              </div>
+            </Section>
+
             <Section title="Budget and cooking">
               <Field label="Weekly budget (£)" type="number" value={profile.budget_cap} onSave={(v) => saveField("budget_cap", +v)} />
               <Field label="Max cook time (min)" type="number" value={profile.max_cook_minutes} onSave={(v) => saveField("max_cook_minutes", +v)} />
@@ -2101,7 +2116,7 @@ function Modal({ title, body, children, onClose }) {
 }
 
 function ManualSheet({ date, snack, onClose, onSave }) {
-  const [f, setF] = useState({ name: "", kcal: "", protein: "", carbs: "", fat: "", savePreset: !!snack });
+  const [f, setF] = useState({ name: "", kcal: "", protein: "", carbs: "", fat: "", savePreset: !!snack, guess: false });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const box = { width: "100%", padding: "11px 12px", borderRadius: 10, background: t.card, border: `1px solid ${t.line}`, color: t.text, marginTop: 3, fontVariantNumeric: "tabular-nums" };
   return (
@@ -2115,6 +2130,9 @@ function ManualSheet({ date, snack, onClose, onSave }) {
           <label style={{ fontSize: 11, color: t.dim }}>fat g (optional)<input type="number" inputMode="decimal" value={f.fat} onChange={set("fat")} style={box} /></label>
         </div>
         <div style={{ fontSize: 12, color: t.dim, marginBottom: 10 }}>Left blank, carbs and fat are filled in as a typical split.</div>
+        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5, color: t.soft, marginBottom: 8 }}>
+          <input type="checkbox" checked={!!f.guess} onChange={(e) => setF({ ...f, guess: e.target.checked })} /> These numbers are a guess
+        </label>
         <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5, color: t.soft, marginBottom: 14 }}>
           <input type="checkbox" checked={!!f.savePreset} onChange={(e) => setF({ ...f, savePreset: e.target.checked })} /> Save as a snack preset
         </label>
