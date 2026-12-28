@@ -1136,7 +1136,8 @@ export function generateWeek(targets, budgetCap = 65, attempts = 60, options = {
   // A week with two different dinners is never "best", however it scores.
   const varied = (w) => ["Lunch", "Dinner"].every((slot) =>
     new Set(w.map((d) => d.meals.find((m) => m.slot === slot)).filter((m) => m && !m.eatOut).map((m) => m.id)).size >= 3)
-    && Object.keys(proteinCounts(w)).length >= 3 && Object.entries(proteinCounts(w)).every(([p, n]) => n <= proteinMax(p));
+    && Object.keys(proteinCounts(w)).length >= 3 && Object.entries(proteinCounts(w)).every(([p, n]) => n <= proteinMax(p))
+    && flavoursInWeek(w).size <= MAX_FLAVOURS;
 
   for (let i = 0; i < attempts; i++) {
     const candidate = generateCandidateWeek(targets, budgetCap, options);
