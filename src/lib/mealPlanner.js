@@ -4,12 +4,14 @@
 // an actual weekly budget ceiling by swapping out the priciest meals until the
 // whole week's grocery cost fits.
 
-import { allIngredients, estimateItemCost, weekCostOf, tooLate, products } from "./foodDatabase.js";
-import { buildGroceryList } from "./groceryListGenerator.js";
+import { allIngredients, estimateItemCost, weekCostOf, tooLate, products, isStaple } from "./foodDatabase.js";
+import { buildGroceryList, weeklyCostOf } from "./groceryListGenerator.js";
 import { DAY_NAMES } from "./weeks.js";
+import { toTemplates } from "./engine/generate.js";
 
 const allDb = allIngredients;
-const lookup = (id) => allDb.find((x) => x.id === id);
+const dbById = new Map(allDb.map((x) => [x.id, x]));
+const lookup = (id) => dbById.get(id);
 
 const WEEKLY_CAP = { salmon: 1, steak: 1, prawns: 2 };
 
@@ -102,6 +104,31 @@ export const templates = {
   ],
 };
 
+// The pattern engine's meals (src/lib/engine): method x flavour x protein x carb, built from the
+// same catalogue. A meal that suits both slots goes to one of them by a fixed hash so each appears
+// once. Gnocchi and gochujang are occasional, so they sit in the swap pool only (`optional`).
+const flavourById = {};
+{
+  const hash = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const eng = toTemplates();
+  const both = new Map();
+  for (const slot of ["lunch", "dinner"]) eng[slot].forEach((t) => both.set(t.id, (both.get(t.id) || []).concat(slot)));
+  for (const [id, slots] of both) {
+    const slot = slots.length === 1 ? slots[0] : (hash(id) % 2 ? "lunch" : "dinner");
+    const t = eng[slot].find((x) => x.id === id);
+    const optional = t.items.some(([i]) => i === "gnocchi" || i === "gochujang");
+    const tpl = { id: t.id, name: t.name, cuisine: t.cuisine, items: t.items, proteinAnchor: t.proteinAnchor, carbAnchor: t.carbAnchor, time: t.time, flavour: t.engine.flavour, engine: true, ...(optional ? { optional: true } : {}) };
+    templates[slot].push(tpl);
+    flavourById[tpl.id] = tpl.flavour;
+  }
+}
+/** Flavour bases in a week's lunches and dinners (Thai, Korean, Indian...). Two or three a week
+ *  means two or three jars of paste, not eight. */
+export const MAX_FLAVOURS = 3;
+const flavoursInWeek = (week, skipDi, skipSlot) => new Set(week.flatMap((d, di) => d.meals
+  .filter((m) => (m.slot === "Lunch" || m.slot === "Dinner") && !(di === skipDi && m.slot === skipSlot))
+  .map((m) => flavourById[m.id]).filter(Boolean)));
+
 // He has fruit once or twice a week, not daily. Every template with fruit in
 // it, in any slot, counts towards this.
 export const FRUIT_PER_WEEK = 2;
@@ -117,6 +144,10 @@ export const lateOn = (tpl, dayIdx) => (tpl?.items || []).some(([id]) => tooLate
  *  the week going over its fruit? Every pass that moves meals asks this. */
 export function fitsDay(week, di, slot, tpl) {
   if (lateOn(tpl, di)) return false;
+  if ((slot === "Lunch" || slot === "Dinner") && tpl.flavour) {
+    const have = flavoursInWeek(week, di, slot);
+    if (!have.has(tpl.flavour) && have.size >= MAX_FLAVOURS) return false;
+  }
   if (slot === "Lunch" || slot === "Dinner") {
     const p = mainProtein(tpl);
     const cur = week[di]?.meals.find((m) => m.slot === slot);
@@ -362,7 +393,7 @@ function buildDayMeals(b, l, s, d, fullTargets, dessert) {
 /** What the week actually costs to shop for. `leftovers` is what's already in the
  *  pantry; passing it makes the cap measure real spend rather than a full shop.
  *  Everything that checks the budget goes through here so the basis can't drift. */
-export const weekCost = (week, leftovers = {}) => buildGroceryList(week, leftovers).weeklyCost;
+export const weekCost = (week, leftovers = {}) => weeklyCostOf(week, leftovers);
 
 /** Close what's left of each day's calorie and protein gap with cheap
  *  fillers already in its meals, a step at a time, never past the cap.
@@ -519,6 +550,14 @@ export function rebalanceAfterSwap(week, targets, budgetCap, { protect = [], pin
   return out;
 }
 
+/** A random sample of `n`, so a pool of 150 meals is not tried in full for every day and slot. */
+function sampleOf(list, n) {
+  if (list.length <= n) return list;
+  const a = list.slice();
+  for (let i = 0; i < n; i++) { const j = i + Math.floor(Math.random() * (a.length - i)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a.slice(0, n);
+}
+
 /** Random descent: try a pair of random meal changes at a time and keep any
  *  that make the real shop cheaper. Single swaps stall on whole packs (dropping
  *  one chicken meal saves nothing until the second pack is gone too), so this
@@ -580,7 +619,7 @@ function packAwareRebalance(week, targets, budgetCap, { held = [], blocked = {},
       if (cur?.eatOut) return;
       const counts = {};
       out.forEach((d) => { const id = d.meals.find((m) => m.slot === slot)?.id; if (id) counts[id] = (counts[id] || 0) + 1; });
-      for (const tpl of (templates[key] || []).filter((t) => !t.optional)) {
+      for (const tpl of sampleOf((templates[key] || []).filter((t) => !t.optional), 26)) {
         if (tpl.id === cur?.id || (blocked[key] || []).includes(tpl.id) || (counts[tpl.id] || 0) >= maxUses(tpl)) continue;
         if (!fitsDay(out, di, slot, tpl)) continue;
         const next = out.map((d, i) => (i !== di ? d : setMealOnDay(d, slot, tpl, targets)));
@@ -725,6 +764,7 @@ export function generateCandidateWeek(targets, budgetCap = 65, options = {}) {
   const used = { breakfast: {}, lunch: {}, dinner: {}, snack: {}, dessert: {} };
   const expensiveCount = {};
   const proteinUsed = {};
+  const flavoursUsed = new Set();
   const days = dayOrder;
 
   // Fruit is once or twice a week. One fruit dessert on a random night for
@@ -759,11 +799,13 @@ export function generateCandidateWeek(targets, budgetCap = 65, options = {}) {
       const lunchDinner = slot === "Lunch" || slot === "Dinner";
       const ok = (t) => !lateOn(t, dayIndex) && (!hasFruit(t) || fruitUsed < FRUIT_PER_WEEK)
         && !(lunchDinner && mainProtein(t) && (proteinUsed[mainProtein(t)] || 0) >= proteinMax(mainProtein(t)))
-        && !(lunchDinner && PREMIUM.includes(mainProtein(t)) && PREMIUM.some((x) => x !== mainProtein(t) && proteinUsed[x]));
+        && !(lunchDinner && PREMIUM.includes(mainProtein(t)) && PREMIUM.some((x) => x !== mainProtein(t) && proteinUsed[x]))
+        && !(lunchDinner && t.flavour && !flavoursUsed.has(t.flavour) && flavoursUsed.size >= MAX_FLAVOURS);
       const tpl = pickNonRepeating(templates[k].filter((t) => !t.optional), used[k], expensiveCount, basket, blocked[k] || [], ok, dayIndex);
       used[k][tpl.id] = (used[k][tpl.id] || 0) + 1;
       if (hasFruit(tpl)) fruitUsed++;
       if (lunchDinner && mainProtein(tpl)) proteinUsed[mainProtein(tpl)] = (proteinUsed[mainProtein(tpl)] || 0) + 1;
+      if (lunchDinner && tpl.flavour) flavoursUsed.add(tpl.flavour);
       addToBasket(basket, tpl);
       tpl.items.forEach(([id]) => { if (WEEKLY_CAP[id]) expensiveCount[id] = (expensiveCount[id] || 0) + 1; });
       return tpl;
@@ -879,7 +921,7 @@ function scoreWeek(week, targets, budgetCap, favour = [], leftovers = {}) {
   // Penalise ingredient sprawl: every extra distinct ingredient is another thing
   // to buy, carry home and watch go off. Reusing a core set is the goal.
   const distinct = new Set();
-  week.forEach((d) => d.meals.forEach((m) => (m.items || []).forEach(([id]) => { if (id !== "whey") distinct.add(id); })));
+  week.forEach((d) => d.meals.forEach((m) => (m.items || []).forEach(([id]) => { if (id !== "whey" && !isStaple(id)) distinct.add(id); })));
   score += Math.max(0, distinct.size - 20) * 25;
 
   // Reward variety at lunch and dinner. Breakfast is left alone: the same
@@ -1094,7 +1136,8 @@ export function generateWeek(targets, budgetCap = 65, attempts = 60, options = {
   // A week with two different dinners is never "best", however it scores.
   const varied = (w) => ["Lunch", "Dinner"].every((slot) =>
     new Set(w.map((d) => d.meals.find((m) => m.slot === slot)).filter((m) => m && !m.eatOut).map((m) => m.id)).size >= 3)
-    && Object.keys(proteinCounts(w)).length >= 3 && Object.entries(proteinCounts(w)).every(([p, n]) => n <= proteinMax(p));
+    && Object.keys(proteinCounts(w)).length >= 3 && Object.entries(proteinCounts(w)).every(([p, n]) => n <= proteinMax(p))
+    && flavoursInWeek(w).size <= MAX_FLAVOURS;
 
   for (let i = 0; i < attempts; i++) {
     const candidate = generateCandidateWeek(targets, budgetCap, options);

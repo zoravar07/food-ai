@@ -11,17 +11,17 @@
 // here on purpose: a chickpea curry has ~12g protein, which fails the 35g a
 // main meal needs. They appear as stretchers inside chicken and mince meals.
 export const PROTEINS = {
-  chicken: { key: "chicken_breast", app: "chicken_breast", name: "chicken", g: 180, hob: "strips", mains: true },
-  mince:   { key: "beef_mince_5",   app: "beef_mince_5",   name: "beef mince", g: 180, hob: "mince", mains: true },
+  chicken: { key: "chicken_breast", app: "chicken_breast", name: "chicken", g: 300, hob: "strips", mains: true },
+  mince:   { key: "beef_mince_5",   app: "beef_mince_5",   name: "beef mince", g: 250, hob: "mince", mains: true },
   burger:  { key: "beef_burgers",   app: "qp_burger",      name: "beef burger", g: 1, unit: "each", hob: "burger", mains: true },
   egg:     { key: "eggs",           app: "eggs",           name: "eggs", g: 3, unit: "each", hob: "eggs_soft", mains: true },
   yoghurt: { key: "greek_yoghurt",  app: "greek_yoghurt",  name: "Greek yoghurt", g: 150, breakfastOnly: true },
 };
 
 export const CARBS = {
-  rice:     { key: "rice_pouch", app: "rice", name: "rice", g: 125, hob: null },
+  rice:     { key: "rice_pouch", app: "rice", name: "rice", g: 250, hob: null },
   pasta:    { key: "rigatoni",   app: "pasta", name: "rigatoni", g: 110, hob: "pasta" },
-  noodles:  { key: "noodles",    app: null,   name: "noodles", g: 150, hob: "stirfry" },
+  noodles:  { key: "noodles",    app: "wok_noodles", name: "wok noodles", g: 1, unit: "each", hob: "stirfry" },
   gnocchi:  { key: "gnocchi",    app: null,   name: "gnocchi", g: 200, hob: "gnocchi" },
   naan:     { key: "naan",       app: "naan", name: "naan", g: 1, unit: "each", hob: "naan" },
   wrap:     { key: "wraps",      app: "tortilla", name: "wraps", g: 2, unit: "each", hob: null },
