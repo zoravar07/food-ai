@@ -2,6 +2,7 @@
 // All persistence lives here. If Supabase isn't configured yet the app still runs,
 // falling back to in-memory state so nothing crashes before setup is complete.
 
+import { ZONES, DEFAULT_ZONE, eatenAtFor, slotKey, categoryOf } from "./foodTime.js";
 import { createClient } from "@supabase/supabase-js";
 
 const url = import.meta.env.VITE_SUPABASE_URL;
@@ -411,13 +412,28 @@ export async function listWeeks(limit = 20) {
 }
 
 // ---------- Meal logs ----------
-export async function logMeal({ date, slot, status, mealName, kcal, protein, carbs, fat, note }) {
-  const row = { log_date: date, slot, status, meal_name: mealName, kcal, protein, carbs, fat, note };
+// Where he is decides which clock a log is stamped in. The app sets it from Goals ("Where am I").
+let logZone = DEFAULT_ZONE;
+export function setLogZone(z) { logZone = ZONES.includes(z) ? z : DEFAULT_ZONE; }
+export const getLogZone = () => logZone;
+
+/** `outKind` (healthy | unhealthy) is asked for in the Ate out dialog. `estimated` marks a guess: ate-out
+ *  rows and home packets are always estimates, a typed manual entry only when he says so. */
+export async function logMeal({ date, slot, status, mealName, kcal, protein, carbs, fat, note, outKind, estimated, eatenAt }) {
+  const category = categoryOf({ status, note }, outKind);
+  const row = { log_date: date, slot, status, meal_name: mealName, kcal, protein, carbs, fat, note,
+    eaten_at: (eatenAt || eatenAtFor(date, logZone)).toISOString(), timezone: logZone, meal_slot: slotKey(slot), category,
+    estimated: Boolean(estimated) || status === "ate_out" || category === "home" };
   if (!supabase) {
     memory.logs = memory.logs.filter((l) => !(l.log_date === date && l.slot === slot)).concat(row);
     return row;
   }
-  const { data, error } = await supabase.from("meal_logs").upsert(row, { onConflict: "user_id,log_date,slot" }).select().single();
+  let { data, error } = await supabase.from("meal_logs").upsert(row, { onConflict: "user_id,log_date,slot" }).select().single();
+  if (error && /eaten_at|timezone|meal_slot|category|estimated/.test(error.message || "")) {
+    // The Zopro columns are not in this database yet (docs/v2/zopro_logs.sql): log the old way rather than lose the meal.
+    const { eaten_at, timezone, meal_slot, category: _c, estimated: _e, ...legacy } = row;
+    ({ data, error } = await supabase.from("meal_logs").upsert(legacy, { onConflict: "user_id,log_date,slot" }).select().single());
+  }
   if (error) throw error;
   return data;
 }
