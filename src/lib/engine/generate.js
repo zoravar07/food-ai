@@ -23,10 +23,11 @@ export const APP_ID = {
   mango_frozen: "mango", bananas: "banana", peri_peri: "peri_sauce",
   sesame_oil: "sesame_oil_g", olive_oil_spray: "olive_oil_g", peanut_butter: "peanut_butter_g",
   guacamole: "guacamole", pepperoni: "pepperoni", coconut_water: "coconut_water",
+  noodles: "wok_noodles", soy_sauce: "soy_sauce", salmon: "salmon", prawns: "prawns",
 };
 
 // Grams in one "each" item, for the calorie audit only.
-const UNIT_G = { eggs: 60, wraps: 62, naan: 90, sourdough: 45, burger_buns: 60, beef_burgers: 113 };
+const UNIT_G = { noodles: 150, eggs: 60, wraps: 62, naan: 90, sourdough: 45, burger_buns: 60, beef_burgers: 113 };
 
 const SAUCE_GROUP = { fry: "fry", pot: "pot", tray: "tray" };
 

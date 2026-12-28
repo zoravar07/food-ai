@@ -49,8 +49,8 @@ export const FLAVOURS = {
     sauce: {
       fry: [["fish_sauce", 8, "fish sauce"], ["soy_sauce", 8, "soy sauce"], ["lime_juice", 10, "lime juice"], ["garlic_frozen", 5, "garlic"]],
       pot: {
-        chicken: [["green_curry_paste", 40, "green curry paste"], ["coconut_milk", 165, "coconut milk"], ["fish_sauce", 6, "fish sauce"], ["lime_juice", 8, "lime juice"]],
-        _:       [["red_curry_paste", 40, "red curry paste"], ["coconut_milk", 165, "coconut milk"], ["fish_sauce", 6, "fish sauce"], ["lime_juice", 8, "lime juice"]],
+        chicken: [["green_curry_paste", 40, "green curry paste"], ["coconut_milk", 120, "coconut milk"], ["fish_sauce", 6, "fish sauce"], ["lime_juice", 8, "lime juice"]],
+        _:       [["red_curry_paste", 40, "red curry paste"], ["coconut_milk", 120, "coconut milk"], ["fish_sauce", 6, "fish sauce"], ["lime_juice", 8, "lime juice"]],
       },
     },
     sauceStep: {

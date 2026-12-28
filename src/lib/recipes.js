@@ -5,6 +5,9 @@
 // where a setting goes, and the recipe page shows the number with a button to
 // correct it. A correction is stored per technique, so fixing "browning mince"
 // once fixes it in every recipe that browns mince.
+import { generateAll } from "./engine/generate.js";
+import { EXTRA_HOB } from "./engine/patterns.js";
+
 export const HOB = {
   boil: { label: "Bringing pasta water to the boil", level: 9 },
   pasta: { label: "Keeping pasta at a rolling boil", level: 7 },
@@ -18,6 +21,7 @@ export const HOB = {
   bun: { label: "Toasting a bun in the pan", level: 5 },
   naan: { label: "Warming naan in a dry pan", level: 5 },
   noodles: { label: "Stir-frying wok noodles", level: 8 },
+  gnocchi: { label: "Pan-crisping gnocchi", level: 6 },
   salmon: { label: "Frying salmon skin-side down", level: 6 },
   prawns: { label: "Searing prawns", level: 8 },
   simmer: { label: "Simmering a sauce", level: 3 },
@@ -563,3 +567,11 @@ export const recipes = {
     tip: "Let the mince catch before stirring. That colour is the flavour.",
   },
 };
+
+for (const [k, v] of Object.entries(EXTRA_HOB)) if (!HOB[k]) HOB[k] = v;
+
+// Recipes for the pattern engine's meals, written by the engine from the same rules that built them.
+for (const m of generateAll().meals) {
+  if (m.engine.flavour === "breakfast" || recipes[m.id]) continue;
+  recipes[m.id] = { blurb: `${m.time} minutes, one go.`, steps: m.recipe.steps, tip: "" };
+}

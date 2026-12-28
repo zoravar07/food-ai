@@ -4,6 +4,7 @@
 // Corn intentionally excluded (disliked). No allergies on file.
 
 import { catalogue } from "./catalogue.js";
+import { APP_ID } from "./engine/generate.js";
 
 export const proteins = [
   { id: "chicken_breast", name: "Chicken breast", kcal: 165, protein: 31, carbs: 0, fat: 3.6, potassium: 256, storageDays: { fridge: 2, freezer: 270 }, tags: ["versatile"] },
@@ -124,7 +125,43 @@ export const fats = [
   { id: "sesame_oil_g", name: "Sesame oil", kcal: 884, protein: 0, carbs: 0, fat: 100, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 365 },
 ];
 
-export const allIngredients = [...proteins, ...carbs, ...veg, ...fruit, ...dairy, ...pantry, ...fats, ...cookingSauces];
+// Everything else in the catalogue that the pattern engine cooks with (pastes, spices, frozen veg,
+// cheese, gnocchi...). Built from the catalogue so the prices and macros have one source.
+function parsePack(pack) {
+  const s = String(pack || "").toLowerCase().trim();
+  let m;
+  if ((m = s.match(/^(\d+)\s*x\s*(\d+(?:\.\d+)?)\s*(?:g|ml)$/))) return +m[1] * +m[2];
+  if ((m = s.match(/^(\d+(?:\.\d+)?)\s*kg$/))) return +m[1] * 1000;
+  if ((m = s.match(/^(\d+(?:\.\d+)?)\s*l$/))) return +m[1] * 1000;
+  if ((m = s.match(/^(\d+(?:\.\d+)?)\s*(?:g|ml)$/))) return +m[1];
+  return 500;
+}
+const NICE = { wedges: "Potato wedges", peppers_frozen: "Frozen peppers", onions_frozen: "Frozen onions", mixed_veg_frozen: "Frozen mixed veg", garlic_frozen: "Frozen garlic", cheddar_light: "Light cheddar", light_mayo: "Light mayo", peri_peri: "Peri-peri sauce" };
+const baseIds = new Set([...proteins, ...carbs, ...veg, ...fruit, ...dairy, ...pantry, ...fats, ...cookingSauces].map((x) => x.id));
+export const extraIngredients = [];
+export const extraProducts = {};
+export const extraAisle = {};
+for (const [key, it] of Object.entries(catalogue.items)) {
+  const id = APP_ID[key] || key;
+  if (baseIds.has(id) || it.tier === "home" || key === "peas_frozen") continue;
+  const mac = it.macros_per_100, shelf = it.shelf_days || {};
+  extraIngredients.push({
+    id, name: NICE[key] || key.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()),
+    kcal: mac.kcal, protein: mac.protein, carbs: mac.carbs, fat: mac.fat, fibre: mac.fibre || 0,
+    storageDays: { fridge: Math.min(shelf.opened || 0, 7), freezer: it.tier === "freezer" ? 180 : 0 }, pantryLife: shelf.unopened || 365,
+  });
+  const size = parsePack(it.pick.pack);
+  const prod = { default: 0, estimate: false, packs: [{ name: it.pick.name, size, price: it.pick.price, label: it.pick.pack }] };
+  if (it.tier === "cupboard") prod.lastsWeeks = size <= 100 ? 40 : 12;
+  else if (it.tier === "per_plan" && (shelf.opened || 0) >= 28) prod.lastsWeeks = Math.min(8, Math.floor(shelf.opened / 7));
+  else if (it.tier === "per_plan" && shelf.opened) prod.opened = shelf.opened;
+  const fresh = shelf.ocado_guaranteed ?? shelf.unopened;
+  if (it.tier !== "freezer" && it.tier !== "cupboard" && fresh && fresh <= 14) prod.life = fresh;
+  extraProducts[id] = prod;
+  extraAisle[id] = it.tier === "freezer" ? "frozen" : ["mozzarella", "cheddar_light", "gnocchi"].includes(key) ? "chilled" : "cupboard";
+}
+
+export const allIngredients = [...proteins, ...carbs, ...veg, ...fruit, ...dairy, ...pantry, ...fats, ...cookingSauces, ...extraIngredients];
 
 // Macros read off the Ocado product pages (docs/v2/ingredient_catalogue.json,
 // macros_source "ocado_label") replace the generic table values. The map is
@@ -414,6 +451,8 @@ export const products = {
   pasta_sauce:    { default: 0, opened: 3, packs: [{ name: "Dolmio Bolognese Smooth Tomato Sauce", size: 450, price: 2.60, label: "450g jar" }] },
   peri_sauce:     { default: 0, lastsWeeks: 1.5, packs: [{ name: "Nando's Peri-Peri Sauce Medium", size: 500, price: 3.50, regular: 4.50, offerEnds: "2026-12-29", label: "500g bottle" }] },
 };
+// The engine's extra ingredients: prices and pack sizes from the catalogue, never overriding a product set above.
+for (const [id, prod] of Object.entries(extraProducts)) if (!products[id]) products[id] = prod;
 
 /** Plan at shelf prices instead of current offers. Used by the validation
  *  sweep to show the cap still holds when an offer ends. */
@@ -431,7 +470,24 @@ function livePrice(pk) {
 
 /** The product for an ingredient. Anything he has never bought is built from
  *  the old estimate tables, so the whole app prices through one path. */
+// productFor sits under every cost the planner computes, thousands of times a week plan, so what it
+// returns is cached. The cache is dropped when the pricing mode or the clock function changes, and
+// at least every few seconds so an offer lapsing at midnight is picked up.
+const productCache = new Map();
+let cacheState = { regular: null, clock: null, at: 0 };
 export function productFor(id) {
+  const now = Date.now();
+  if (cacheState.regular !== pricing.regular || cacheState.clock !== pricingClock.today || now - cacheState.at > 5000) {
+    productCache.clear();
+    cacheState = { regular: pricing.regular, clock: pricingClock.today, at: now };
+  }
+  if (productCache.has(id)) return productCache.get(id);
+  const out = buildProduct(id);
+  productCache.set(id, out);
+  return out;
+}
+
+function buildProduct(id) {
   if (products[id]) {
     const p = { default: 0, ...products[id] };
     return { ...p, packs: p.packs.map((pk) => ({ ...pk, price: livePrice(pk) })) };

@@ -7,7 +7,8 @@
 // generation hides bugs at low sample sizes — 100+ is the bar. Exits non-zero on
 // any failure so it can gate a commit.
 import { calculateTargets } from "./src/lib/macroEngine.js";
-import { generateWeek, excludeIngredients, mergeBlocked, excludeDisliked, interpretRules, templates, parseOut, dayTargets, usablePins, trimToBudget, weekCost, rebalanceAfterSwap, setMealOnDay, fitsDay, proteinCounts, mainProtein, proteinMax, fruitCount, lateOn, FRUIT_PER_WEEK } from "./src/lib/mealPlanner.js";
+import { generateWeek, excludeIngredients, mergeBlocked, excludeDisliked, interpretRules, templates, parseOut, dayTargets, usablePins, trimToBudget, weekCost, rebalanceAfterSwap, setMealOnDay, fitsDay, proteinCounts, mainProtein, proteinMax, MAX_FLAVOURS, fruitCount, lateOn, FRUIT_PER_WEEK } from "./src/lib/mealPlanner.js";
+import { recipes } from "./src/lib/recipes.js";
 import { buildGroceryList } from "./src/lib/groceryListGenerator.js";
 import { allIngredients, pricing } from "./src/lib/foodDatabase.js";
 import { shopView } from "./src/lib/shopView.js";
@@ -32,7 +33,9 @@ const OUT = parseOut((process.env.OUT ?? "").split(",").filter(Boolean));
 const fullDays = { n: 0, hit: 0, kcal: 0, protein: 0 }, outDays = { n: 0, hit: 0, kcal: 0, protein: 0 };
 const N = Number(process.argv[2] || 150);
 
-const chickCounts = [], kindCounts = [];
+const chickCounts = [], kindCounts = [], flavCounts = [];
+let swapping = false;
+const engineFlavour = Object.fromEntries(Object.values(templates).flat().filter((t) => t.flavour).map((t) => [t.id, t.flavour]));
 const tills = [], weeklies = [], kcals = [], proteins = [], burgers = [];
 const fails = {}; const bad = (k, d) => { (fails[k] ||= []).push(d); };
 const raw = interpretRules(RULES);
@@ -117,6 +120,11 @@ function checkWeek(w, label, pins, keepOut = OUT) {
   const chickenG = w.reduce((s, d) => s + d.meals.reduce((t, m) => t + (m.items.find(([id]) => id === "chicken_breast")?.[1] || 0), 0), 0);
   if (Math.ceil(chickenG / 650) > 2) bad(`${label}: THIRD CHICKEN PACK`, `${chickenG}g`);
   chickCounts.push(Math.ceil(chickenG / 650)); kindCounts.push(Object.keys(pcs).length);
+  // Two or three flavour bases a week, and every planned meal has a recipe.
+  const flav = new Set(w.flatMap((d) => d.meals.filter((m) => m.slot === "Lunch" || m.slot === "Dinner").map((m) => engineFlavour[m.id]).filter(Boolean)));
+  if (flav.size > MAX_FLAVOURS) bad(`${label}: TOO MANY FLAVOUR BASES`, [...flav].join(","));
+  flavCounts.push(flav.size);
+  w.forEach((d) => d.meals.forEach((m) => { if (!m.eatOut && m.slot !== "Shake" && !recipes[m.id]) bad(`${label}: NO RECIPE`, m.id); }));
   // Snacks are ready to eat: pepperoni, granola or yoghurt, nothing to thaw or cook.
   w.forEach((d) => d.meals.filter((m) => m.slot === "Snack").forEach((m) => {
     if (m.items.some(([id]) => !["pepperoni", "granola", "greek_yoghurt"].includes(id))) bad(`${label}: SNACK NOT READY TO EAT`, m.name);
@@ -254,7 +262,7 @@ for (const skip of [["pasta"], ["wok_noodles", "edamame"], ["prawns", "salmon", 
   }
 }
 
-console.log(`protein variety: avg ${(kindCounts.reduce((x, y) => x + y, 0) / kindCounts.length).toFixed(1)} main proteins/wk, chicken packs avg ${(chickCounts.reduce((x, y) => x + y, 0) / chickCounts.length).toFixed(2)} (max ${Math.max(...chickCounts)})`);
+console.log(`flavour bases avg ${(flavCounts.reduce((x, y) => x + y, 0) / flavCounts.length).toFixed(1)}/wk | protein variety: avg ${(kindCounts.reduce((x, y) => x + y, 0) / kindCounts.length).toFixed(1)} main proteins/wk, chicken packs avg ${(chickCounts.reduce((x, y) => x + y, 0) / chickCounts.length).toFixed(2)} (max ${Math.max(...chickCounts)})`);
 const keys = Object.keys(fails);
 if (!keys.length) {
   console.log(`\n${N} weeks + ${N * 2} AI swaps: ALL INVARIANTS HELD`);

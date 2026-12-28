@@ -3,7 +3,7 @@
 // buy things: "2 avocados", "1 × 300g jar" peanut butter, "2 × 650g pack"
 // chicken — whole packs of the products he really buys, priced as such.
 
-import { allIngredients, shoppingGuide, choosePacks, productFor, isStaple, stapleWeeklyCost, packsForFreshness, toFreeze, kitchenAmount } from "./foodDatabase.js";
+import { extraAisle, allIngredients, shoppingGuide, choosePacks, productFor, isStaple, stapleWeeklyCost, packsForFreshness, toFreeze, kitchenAmount } from "./foodDatabase.js";
 
 const AISLES = {
   meat: ["chicken_breast", "chicken_thigh", "salmon", "steak", "beef_mince_5", "turkey_mince", "pork_tenderloin", "qp_burger", "lean_burger"],
@@ -15,6 +15,7 @@ const AISLES = {
 };
 
 function aisleFor(id) {
+  if (extraAisle[id]) return extraAisle[id];
   for (const [aisle, ids] of Object.entries(AISLES)) if (ids.includes(id)) return aisle;
   return "cupboard";
 }
@@ -30,6 +31,34 @@ function describe(pick) {
     return `${n} ${plural}`;
   }
   return `${n} × ${pack.label}`;
+}
+
+const byId = new Map(allIngredients.map((i) => [i.id, i]));
+
+/** Just the number: what the week's food costs, as buildGroceryList reports it as `weeklyCost`, without
+ *  building the list. The planner asks this thousands of times while it searches. */
+export function weeklyCostOf(week, leftovers = {}, haveEnough = []) {
+  const totals = {}, uses = {};
+  week.forEach((day, dayIdx) => day.meals.forEach((meal) => (meal.items || []).forEach(([id, qty]) => {
+    if (id === "whey") return;
+    totals[id] = (totals[id] || 0) + qty;
+    (uses[id] ||= []).push({ day: dayIdx, dayName: day.day, qty });
+  })));
+  let cost = 0;
+  for (const [id, rawQty] of Object.entries(totals)) {
+    if (!byId.has(id)) continue;
+    if (productFor(id)?.home) continue;
+    const staple = isStaple(id);
+    const owned = leftovers[id] || 0;
+    const needed = Math.max(0, rawQty - owned);
+    let pick = needed > 0 && !haveEnough.includes(id) ? choosePacks(id, needed) : null;
+    if (pick && !owned) {
+      const fresh = packsForFreshness(id, uses[id] || []);
+      if (fresh > pick.n) pick = { ...pick, n: fresh, cost: fresh * pick.pack.price };
+    }
+    cost += staple ? stapleWeeklyCost(id, rawQty) : (pick ? pick.cost : 0);
+  }
+  return Math.round(cost * 100) / 100;
 }
 
 export function buildGroceryList(week, leftovers = {}, haveEnough = []) {
