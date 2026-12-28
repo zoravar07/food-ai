@@ -1,4 +1,7 @@
-# Motion plan (for approval, nothing built yet)
+# Motion plan (built on feat/motion, except cook mode)
+
+Built: dial and rolling numbers, bars, recipe open and close, day swipe, shop tick flight, frost, recipe parallax, press states. Not built: cook mode (full-screen steps and timers), by decision.
+Difference from the table below: the recipe grows out of the tapped card with a clip-path instead of a `layoutId` shared element, because the card stays mounted underneath and a shared element needs it to leave. Code is in `src/components/Motion.jsx`.
 
 Stack: Motion for React (`motion/react`, about 35 kB gzipped) for springs, shared layout and
 gestures. Plain CSS for presses and the frost. No GSAP: nothing here needs a timeline.

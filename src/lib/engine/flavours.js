@@ -45,7 +45,7 @@ export const FLAVOURS = {
 
   thai: {
     name: "Thai", label: "Thai", cuisine: "thai", rice: "jasmine",
-    veg: ["peppers", "broccoli", "peas", "edamame", "mixed", "spinach"],
+    veg: ["peppers", "broccoli", "edamame", "mixed", "spinach"],
     sauce: {
       fry: [["sweet_chilli", 20, "sweet chilli sauce"], ["fish_sauce", 8, "fish sauce"], ["soy_sauce", 8, "soy sauce"], ["lime_juice", 10, "lime juice"], ["garlic_frozen", 5, "garlic"]],
       pot: {
@@ -67,7 +67,7 @@ export const FLAVOURS = {
 
   mexican: {
     name: "Mexican", label: "Chipotle", cuisine: "mexican", rice: "jasmine",
-    veg: ["peppers", "onions", "spinach", "broccoli", "peas"],
+    veg: ["peppers", "onions", "spinach", "broccoli"],
     sauce: {
       fry: [["fajita_seasoning", 8, "fajita seasoning"], ["chipotle_paste", 8, "chipotle paste"], ["lime_juice", 8, "lime juice"], ["guacamole", 40, "guacamole"]],
       pot: [["chopped_tomatoes", 200, "chopped tomatoes"], ["chipotle_paste", 10, "chipotle paste"], ["cumin", 2, "cumin"], ["smoked_paprika", 2, "smoked paprika"], ["garlic_frozen", 5, "garlic"]],
@@ -91,7 +91,7 @@ export const FLAVOURS = {
   indian: {
     name: "Indian", label: "Tikka", cuisine: "indian", rice: "jasmine",
     sauceFirst: ["fry"],
-    veg: ["spinach", "peas", "peppers", "onions", "broccoli"],
+    veg: ["spinach", "peppers", "onions", "broccoli"],
     sauce: {
       fry: [["tikka_paste", 35, "tikka paste"], ["greek_yoghurt", 50, "Greek yoghurt"], ["garam_masala", 2, "garam masala"], ["lemon_juice", 8, "lemon juice"]],
       pot: [["tikka_paste", 35, "tikka paste"], ["chopped_tomatoes", 150, "chopped tomatoes"], ["greek_yoghurt", 40, "Greek yoghurt"], ["garam_masala", 2, "garam masala"], ["garlic_frozen", 5, "garlic"]],
@@ -115,7 +115,7 @@ export const FLAVOURS = {
 
   italian: {
     name: "Italian", label: "Tomato & garlic", cuisine: "italian", rice: null,
-    veg: ["spinach", "peppers", "peas", "broccoli", "onions"],
+    veg: ["spinach", "peppers", "broccoli", "onions"],
     sauce: {
       fry: [["pesto", 30, "pesto"], ["mozzarella", 40, "mozzarella"], ["lemon_juice", 6, "lemon juice"]],
       pot: [["chopped_tomatoes", 250, "chopped tomatoes"], ["garlic_frozen", 6, "garlic"], ["oregano", 1, "oregano"], ["black_pepper", 1, "black pepper"]],
@@ -138,7 +138,7 @@ export const FLAVOURS = {
 
   japanese: {
     name: "Japanese", label: "Teriyaki", cuisine: "japanese", rice: "sticky",
-    veg: ["broccoli", "edamame", "peas", "spinach", "mixed"],
+    veg: ["broccoli", "edamame", "spinach", "mixed"],
     sauce: {
       fry: [["teriyaki", 30, "teriyaki sauce"], ["soy_sauce", 6, "soy sauce"], ["mirin", 8, "mirin"], ["sesame_oil", 4, "sesame oil"]],
       pot: [["teriyaki", 35, "teriyaki sauce"], ["soy_sauce", 6, "soy sauce"], ["mirin", 8, "mirin"]],
@@ -161,7 +161,7 @@ export const FLAVOURS = {
 
   chinese: {
     name: "Chinese", label: "Hoisin", cuisine: "chinese", rice: "jasmine",
-    veg: ["peppers", "broccoli", "peas", "onions", "mixed"],
+    veg: ["peppers", "broccoli", "onions", "mixed"],
     sauce: {
       fry: [["hoisin", 20, "hoisin"], ["soy_sauce", 10, "soy sauce"], ["oyster_sauce", 10, "oyster sauce"], ["garlic_frozen", 5, "garlic"], ["cornflour", 3, "cornflour"]],
       pot: [["sweet_chilli", 40, "sweet chilli sauce"], ["soy_sauce", 10, "soy sauce"], ["cornflour", 4, "cornflour"], ["garlic_frozen", 5, "garlic"]],
@@ -181,7 +181,7 @@ export const FLAVOURS = {
   middle_eastern: {
     name: "Middle Eastern", label: "Harissa", cuisine: "middle eastern", rice: "jasmine",
     sauceFirst: ["fry"],
-    veg: ["peppers", "spinach", "onions", "broccoli", "peas"],
+    veg: ["peppers", "spinach", "onions", "broccoli"],
     sauce: {
       fry: [["harissa", 15, "harissa"], ["tahini", 15, "tahini"], ["greek_yoghurt", 50, "Greek yoghurt"], ["lemon_juice", 10, "lemon juice"], ["cumin", 2, "cumin"]],
       pot: [["harissa", 20, "harissa"], ["chopped_tomatoes", 250, "chopped tomatoes"], ["cumin", 2, "cumin"], ["garlic_frozen", 5, "garlic"]],
@@ -206,7 +206,7 @@ export const FLAVOURS = {
     patty: true,
     name: "Greek", label: "Lemon & oregano", cuisine: "greek", rice: "jasmine",
     sauceFirst: ["fry"],
-    veg: ["peppers", "onions", "spinach", "peas", "broccoli"],
+    veg: ["peppers", "onions", "spinach", "broccoli"],
     sauce: {
       fry: [["greek_yoghurt", 70, "Greek yoghurt"], ["lemon_juice", 12, "lemon juice"], ["oregano", 1, "oregano"], ["garlic_frozen", 5, "garlic"]],
       pot: [["chopped_tomatoes", 250, "chopped tomatoes"], ["oregano", 2, "oregano"], ["garlic_frozen", 6, "garlic"], ["lemon_juice", 10, "lemon juice"]],
@@ -229,7 +229,7 @@ export const FLAVOURS = {
   american: {
     patty: true,
     name: "American", label: "Cheese & smoked paprika", cuisine: "american", rice: null,
-    veg: ["peas", "broccoli", "peppers", "onions", "spinach"],
+    veg: ["broccoli", "peppers", "onions", "spinach"],
     sauce: {
       fry: [["cheddar_light", 30, "cheddar"], ["light_mayo", 15, "light mayo"], ["smoked_paprika", 2, "smoked paprika"]],
       tray: [["cheddar_light", 40, "cheddar"], ["smoked_paprika", 2, "smoked paprika"], ["onion_granules", 2, "onion granules"]],
@@ -241,7 +241,7 @@ export const FLAVOURS = {
       tray: "Dust everything with the smoked paprika and onion granules, and scatter the cheddar over for the last 5 minutes.",
     },
     names: { "panfry.burger": "burger", "panfry.chicken": "chicken melt", "panfry.mince": "cheeseburger", "assembly.chicken": "chicken melt", "assembly.egg": "egg & cheese", "traybake.mince": "loaded cheeseburger", "simmer.mince.pasta": "cheeseburger pasta!", "simmer.chicken.pasta": "cheesy chicken pasta!" },
-    // burger+bun and burger+sweet potato are the hand-written classics (burger_peas, burgers_wedges).
+    // burger+bun and burger+sweet potato are the hand-written classics (burger_greens, burgers_wedges).
     allow: {
       panfry:   [...X(["burger"], ["wedges", "wrap"]), ...X(["chicken"], ["bun", "wedges"]), ...X(["mince"], ["bun", "wrap"])],
       assembly: [...X(["chicken"], ["sourdough", "wrap"]), ...X(["egg"], ["bun", "sourdough"])],
@@ -252,7 +252,7 @@ export const FLAVOURS = {
 
   peri: {
     name: "Peri-peri", label: "Peri-peri", cuisine: "portuguese", rice: "jasmine",
-    veg: ["broccoli", "peppers", "peas", "spinach", "onions"],
+    veg: ["broccoli", "peppers", "spinach", "onions"],
     sauce: {
       fry: [["peri_peri", 30, "peri-peri sauce"], ["lemon_juice", 8, "lemon juice"], ["garlic_frozen", 5, "garlic"]],
       pot: [["peri_peri", 60, "peri-peri sauce"], ["chopped_tomatoes", 150, "chopped tomatoes"], ["garlic_frozen", 5, "garlic"]],

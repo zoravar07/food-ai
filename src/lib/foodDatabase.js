@@ -51,7 +51,6 @@ export const veg = [
   // He doesn't buy fresh veg, so the veg he'll actually eat is frozen: no
   // waste, microwaves in minutes.
   { id: "broccoli", name: "Frozen broccoli florets", kcal: 34, protein: 2.8, carbs: 4, fat: 0.4, fibre: 2.6, potassium: 316, storageDays: { fridge: 2, freezer: 365 } },
-  { id: "peas", name: "Frozen garden peas", kcal: 71, protein: 5.4, carbs: 9.7, fat: 0.8, fibre: 5.1, potassium: 244, storageDays: { fridge: 2, freezer: 365 } },
   { id: "asparagus", name: "Asparagus", kcal: 20, protein: 2.2, carbs: 3.9, fat: 0.1, storageDays: { fridge: 4, freezer: 240 } },
   { id: "spinach", name: "Frozen leaf spinach", kcal: 23, protein: 2.9, carbs: 1.1, fat: 0.4, fibre: 2.2, potassium: 466, storageDays: { fridge: 2, freezer: 365 } },
   { id: "cucumber", name: "Cucumber", kcal: 15, protein: 0.7, carbs: 3.6, fat: 0.1, fibre: 0.5, potassium: 147, storageDays: { fridge: 7, freezer: 0 } },
@@ -131,7 +130,7 @@ const VERIFIED = {
   chicken_breast: "chicken_breast", beef_mince_5: "beef_mince_5", eggs: "eggs", qp_burger: "beef_burgers",
   pepperoni: "pepperoni", rice: "rice_pouch", oats: "oats", sourdough: "sourdough", naan: "naan",
   burger_bun: "burger_buns", tortilla: "wraps", granola: "protein_granola", broccoli: "broccoli_frozen",
-  peas: "peas_frozen", spinach: "spinach_frozen", edamame: "edamame", chickpeas: "chickpeas",
+  spinach: "spinach_frozen", edamame: "edamame", chickpeas: "chickpeas",
   kidney_beans: "kidney_beans", guacamole: "guacamole", berries: "berries_frozen", mango: "mango_frozen",
   milk: "milk", coconut_water: "coconut_water", greek_yoghurt: "greek_yoghurt", peri_sauce: "peri_peri",
   peanut_butter_g: "peanut_butter", peppers: "peppers_frozen",
@@ -353,7 +352,6 @@ export const products = {
   // Frozen and tinned keep for weeks, so like a cupboard staple they're costed
   // by what's used rather than the whole bag.
   broccoli:       { fixed: true, staple: true, packs: [{ name: "Ocado Frozen Broccoli Florets", size: 1000, price: 1.30, label: "1kg bag" }] },
-  peas:           { fixed: true, staple: true, packs: [{ name: "Ocado Frozen Garden Peas", size: 910, price: 1.60, label: "910g bag" }] },
   spinach:        { fixed: true, staple: true, packs: [{ name: "Ocado Frozen Leaf Spinach", size: 900, price: 1.70, label: "900g bag" }] },
   edamame:        { fixed: true, staple: true, packs: [{ name: "Ocado Frozen Edamame Beans", size: 600, price: 2.80, label: "600g bag" }] },
   mango:          { fixed: true, staple: true, packs: [{ name: "Ocado Frozen Mango Chunks", size: 500, price: 3.10, label: "500g bag" }] },

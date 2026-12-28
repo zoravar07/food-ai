@@ -13,12 +13,13 @@ import { DAY_NAMES, DAY_NAMES_LONG, iso, weekStartFor, dateForDay, weekLabel,
          todayIndex, dayOffsetToday, daysFrom, resolveAnchor } from "./lib/weeks.js";
 import { shopView } from "./lib/shopView.js";
 import { Icon, Illus, mealKind, DayDial } from "./components/Kit.jsx";
+import { motion, AnimatePresence, Roll, Bar, Bump, SwipeDay, Flights, RecipeShell, Parallax } from "./components/Motion.jsx";
 
 const t = {
   bg: "#EFEEF7", panel: "#FFFFFF", card: "#FFFFFF", cardHi: "#E8E2FF",
   line: "#E1E0EE", text: "#161838", soft: "#484B6E", dim: "#686B8C",
   teal: "#1E8F63", amber: "#A8580F", peri: "#6D4AFF", coral: "#C2413B", violet: "#7A4FD6",
-  yolk: "#FFC83D", ink: "#171A4A", ink2: "#232766", inkText: "#C4C6EE", mint: "#2CB67D",
+  ink: "#171A4A", ink2: "#232766", inkText: "#C4C6EE", mint: "#2CB67D",
   shadow: "0 1px 2px rgba(23,26,74,.05), 0 8px 24px rgba(23,26,74,.07)",
 };
 const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif';
@@ -27,8 +28,8 @@ const AISLE = { produce: "Fruit & veg", meat: "Meat & fish", chilled: "Chilled",
 // VITE_AI_ENABLED=true (Vercel env or .env) and redeploy. Nothing is deleted.
 const AI_ON = import.meta.env.VITE_AI_ENABLED === "true";
 // Four tabs and a log button. The kitchen (pantry) lives inside Shop as a second view.
-const TABS_L = [{ id: "plan", label: "Plan", icon: "calendar-dots" }, { id: "groceries", label: "Shop", icon: "shopping-bag" }];
-const TABS_R = [{ id: "home", label: "Home", icon: "snowflake" }, { id: "settings", label: "Goals", icon: "target" }];
+const TABS_L = [{ id: "groceries", label: "Shop", icon: "shopping-bag" }, { id: "plan", label: "Plan", icon: "calendar-dots" }];
+const TABS_R = [{ id: "home", label: "Freezer", icon: "snowflake" }, { id: "settings", label: "Goals", icon: "target" }];
 
 // A log row holds a REAL estimate once it has macros on it — that only happens
 // when the AI worked them out from what he actually ate. The planned meal's
@@ -105,17 +106,18 @@ function Step({ text, hob, onHob }) {
   return parts.map((p, i) => (i % 2 && HOB[p] ? <HobSetting key={i} k={p} hob={hob} onHob={onHob} /> : <React.Fragment key={i}>{p}</React.Fragment>));
 }
 
-function RecipePage({ meal, onBack, hob = {}, onHob = () => {} }) {
+function RecipePage({ meal, from, onBack, hob = {}, onHob = () => {} }) {
+  const sc = useRef(null);
   const r = recipes[meal.id];
   const usesHob = (r?.steps || []).some((s) => /\{\w+\}/.test(s));
   const mac = analyseDay([meal], allIngredients);
   const tile = { background: t.card, borderRadius: 24, boxShadow: t.shadow };
   const h = { fontSize: 17, fontWeight: 600, margin: "0 0 4px", letterSpacing: "-.01em" };
   return (
-    <div style={{ position: "fixed", inset: 0, background: t.bg, zIndex: 200, overflowY: "auto", WebkitOverflowScrolling: "touch", overscrollBehavior: "contain", fontFamily: FONT, color: t.text }}>
-      <div style={{ background: `linear-gradient(160deg,${t.ink2},${t.ink})`, height: "calc(250px + env(safe-area-inset-top))", padding: "calc(env(safe-area-inset-top) + 48px) 70px 0", position: "relative" }}>
+    <RecipeShell from={from} innerRef={sc} style={{ position: "fixed", inset: 0, background: t.bg, zIndex: 200, overflowY: "auto", WebkitOverflowScrolling: "touch", overscrollBehavior: "contain", fontFamily: FONT, color: t.text }}>
+      <div style={{ background: t.ink, height: "calc(250px + env(safe-area-inset-top))", padding: "calc(env(safe-area-inset-top) + 48px) 70px 0", position: "relative", overflow: "hidden" }}>
         <button aria-label="Back" onClick={onBack} className="press" style={{ position: "absolute", top: "calc(env(safe-area-inset-top) + 6px)", left: 14, width: 44, height: 44, borderRadius: 22, border: "none", background: "rgba(255,255,255,.14)", color: "#fff", display: "grid", placeItems: "center" }}><Icon name="caret-left" size={22} /></button>
-        <div style={{ height: "100%", filter: "drop-shadow(0 12px 18px rgba(0,0,0,.3))" }}><Illus kind={mealKind(meal)} id="recipe" /></div>
+        <Parallax scrollRef={sc} style={{ height: "100%", filter: "drop-shadow(0 12px 18px rgba(0,0,0,.3))" }}><Illus kind={mealKind(meal)} id="recipe" /></Parallax>
       </div>
 
       <div style={{ padding: "18px 16px 0", paddingBottom: "calc(env(safe-area-inset-bottom) + 60px)", maxWidth: 560, margin: "0 auto" }}>
@@ -167,7 +169,7 @@ function RecipePage({ meal, onBack, hob = {}, onHob = () => {} }) {
           </div>
         )}
       </div>
-    </div>
+    </RecipeShell>
   );
 }
 
@@ -207,7 +209,7 @@ function MealCard({ meal, log, onOpen, onMark, onReplace, onHome, onPlanOut, onP
   const kcal = Math.round(out ? (log?.kcal || 0) : meal.kcal);
   const protein = Math.round(out ? (log?.protein || 0) : meal.protein);
   return (
-    <div style={{ ...tileStyle, opacity: log?.status === "skipped" ? .55 : 1, boxShadow: missing.length && !out ? `inset 0 0 0 1.5px rgba(194,65,59,.45), ${t.shadow}` : t.shadow }}>
+    <div data-card style={{ ...tileStyle, opacity: log?.status === "skipped" ? .55 : 1, boxShadow: missing.length && !out ? `inset 0 0 0 1.5px rgba(194,65,59,.45), ${t.shadow}` : t.shadow }}>
       <div style={{ display: "flex", alignItems: "flex-start", gap: 4 }}>
         <button aria-label={done ? "Eaten, tap to undo" : "Mark as eaten"} onClick={() => !readOnly && onMark(meal, done ? null : "eaten")}
           style={{ background: "none", border: "none", padding: 0, margin: "-8px 2px -8px -8px", width: 48, height: 48, flexShrink: 0, display: "grid", placeItems: "center", opacity: readOnly ? .4 : 1 }}>
@@ -215,7 +217,7 @@ function MealCard({ meal, log, onOpen, onMark, onReplace, onHome, onPlanOut, onP
         </button>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 13, fontWeight: 600, color: t.soft, marginBottom: 2 }}>{meal.slot}{meal.time ? `, ${meal.time} min` : ""}</div>
-          <div onClick={() => onOpen(meal)} style={{ fontSize: 17, fontWeight: 600, lineHeight: 1.25, cursor: "pointer", textWrap: "balance" }}>
+          <div onClick={(e) => onOpen(meal, e.currentTarget)} style={{ fontSize: 17, fontWeight: 600, lineHeight: 1.25, cursor: "pointer", textWrap: "balance" }}>
             {out && log?.meal_name ? log.meal_name : meal.name}
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 5 }}>
@@ -229,7 +231,7 @@ function MealCard({ meal, log, onOpen, onMark, onReplace, onHome, onPlanOut, onP
 
       {(!readOnly || onPlanOut) && (
         <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
-          {!out && <Btn size="sm" kind="solid" style={chipBtn} onClick={() => onOpen(meal)}>Recipe</Btn>}
+          {!out && <Btn size="sm" kind="solid" style={chipBtn} onClick={(e) => onOpen(meal, e.currentTarget)}>Recipe</Btn>}
           {!out && onReplace && !readOnly && <Btn size="sm" kind="solid" style={chipBtn} onClick={() => onReplace(meal)}>Replace</Btn>}
           {!readOnly && <Btn size="sm" kind="solid" style={{ ...chipBtn, color: out ? t.amber : "#3B22C4" }}
             onClick={() => onMark(meal, ateOutNow && !hasEstimate(log) ? null : "ate_out")}>{ateOutNow ? "Edit" : "Ate out"}</Btn>}
@@ -260,6 +262,9 @@ function App({ session }) {
   const [checked, setChecked] = useState({});
   const [custom, setCustom] = useState([]);
   const [openMeal, setOpenMeal] = useState(null);
+  const [openFrom, setOpenFrom] = useState(null);   // the card the recipe grows out of
+  const swipeDir = useRef(0);
+  const [flights, setFlights] = useState([]);
   const [guide, setGuide] = useState({});
   const [chat, setChat] = useState([]);
   const [input, setInput] = useState("");
@@ -1119,6 +1124,21 @@ function App({ session }) {
   }
 
   /* ------- derived ------- */
+  function flyToBasket(el) {
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const b = el.getBoundingClientRect(), pill = document.querySelector(".basketpill")?.getBoundingClientRect();
+    if (!pill) return;
+    const topEdge = 70;   // the count scrolls away; fly towards the top of the screen if so
+    const y1 = pill.bottom < topEdge ? topEdge : pill.top + pill.height / 2;
+    setFlights((fs) => [...fs, { id: Date.now() + Math.random(), x0: b.left + b.width / 2, y0: b.top + b.height / 2, x1: pill.left + pill.width / 2, y1 }]);
+  }
+  function openRecipe(meal, el) { setOpenFrom(el?.closest?.("[data-card]") || null); setOpenMeal(meal); }
+  function stepDay(dir) {
+    swipeDir.current = dir;
+    if (dir > 0) { if (dayIdx < 6) setDayIdx(dayIdx + 1); else if (weekOffset < 8) { setWeekOffset(weekOffset + 1); setDayIdx(0); loadWeekIfNeeded(weekOffset + 1); } }
+    else if (dayIdx > 0) setDayIdx(dayIdx - 1);
+    else if (weekOffset > -8) { setWeekOffset(weekOffset - 1); setDayIdx(6); loadWeekIfNeeded(weekOffset - 1); }
+  }
   const dayLog = (slot) => logs[`${iso(dateForDay(weekOffset, dayIdx, anchor))}|${slot}`];
   const consumed = (() => {
     const acc = { kcal: 0, protein: 0, carbs: 0, fat: 0, fibre: 0, potassium: 0 };
@@ -1168,7 +1188,7 @@ function App({ session }) {
       <style>{`
         *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
         html,body,#root{height:100%}
-        body{margin:0;background:${t.bg};overscroll-behavior:none;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+        html,body{margin:0;background:linear-gradient(${t.ink} 50%,${t.bg} 50%);overscroll-behavior:none;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
         button{font-family:inherit;touch-action:manipulation}input,select,textarea{font-family:inherit;font-size:16px}
         input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid ${t.peri};outline-offset:2px}
         input,select,textarea{outline:none}
@@ -1177,7 +1197,7 @@ function App({ session }) {
         .stack>*+*{margin-top:12px}
         @media(min-width:900px){.wrap{max-width:560px;margin:0 auto}}
         :root{
-          --bar-gap:max(calc(env(safe-area-inset-bottom) - 8px),12px);
+          --bar-h:calc(62px + env(safe-area-inset-bottom));--nav-h:0px;
           --il-ghost:#E2DEF7;--il-line:#A9A6D0;--il-surface:#fff;--il-fill:#D6D2EE;--il-fill-soft:#EAE6FA;--il-stroke-soft:#8F8CB8;--il-accent:#6D4AFF;--il-accent-soft:#DDD6FF;--il-shadow-c:#171A4A;--il-shadow-o:.16;
           --ease:cubic-bezier(.23,1,.32,1);
         }
@@ -1187,19 +1207,20 @@ function App({ session }) {
            home screen, and that was what pushed the bottom off the screen. */
         .app{position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden;background:${t.bg}}
         .scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
-          padding-top:calc(env(safe-area-inset-top) + 8px);padding-bottom:calc(68px + var(--bar-gap) + 36px)}
+          padding-top:calc(env(safe-area-inset-top) + 8px);padding-bottom:24px}
         /* iOS draws white clock text over the page when installed (black-translucent),
            so the strip under the status bar is navy. It only exists on a notched phone. */
         .cap{position:absolute;top:0;left:0;right:0;height:env(safe-area-inset-top);background:${t.ink};z-index:140;pointer-events:none}
         .tile{background:${t.card};border-radius:24px;box-shadow:${t.shadow};padding:16px;position:relative;overflow:hidden}
         .tile.ink{background:linear-gradient(160deg,${t.ink2},${t.ink});color:#fff}
-        .bar{position:absolute;left:14px;right:14px;bottom:var(--bar-gap);height:68px;border-radius:34px;background:rgba(255,255,255,.88);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);box-shadow:0 0 0 1px rgba(23,26,74,.05),0 16px 40px rgba(23,26,74,.18);display:grid;grid-template-columns:1fr 1fr 76px 1fr 1fr;align-items:center;z-index:150;padding:0 6px}
+        .bar{flex:none;height:var(--bar-h);padding:0 6px env(safe-area-inset-bottom);background:#fff;border-top:1px solid #E1E0EE;display:grid;grid-template-columns:repeat(5,1fr);align-items:center;position:relative;z-index:150}
         .bar button.tab{background:none;border:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:56px;font-size:11px;font-weight:600;color:${t.dim};position:relative}
         .bar button.tab[aria-current]{color:${t.peri}}
         .bar button.tab[aria-current]:after{content:"";position:absolute;bottom:2px;width:5px;height:5px;border-radius:3px;background:${t.peri}}
-        .bar button.logbtn{width:64px;height:64px;border-radius:32px;border:none;background:${t.yolk};color:${t.ink};display:grid;place-items:center;margin:-22px auto 0;box-shadow:0 10px 24px rgba(200,140,0,.4),0 0 0 6px ${t.bg}}
+        .bar button.tab.log{color:${t.ink}}
+        .bar button.tab.log .plus{width:26px;height:26px;margin:-1px 0;border-radius:13px;background:${t.ink};color:#fff;display:grid;place-items:center}
         .press{transition:transform .16s var(--ease),background-color .16s}.press:active{transform:scale(.97)}
-        .bar button.logbtn:active{transform:scale(.94)}
+        .bar button.tab:active .plus,.bar button.tab:active svg{transform:scale(.92)}
         .seg{display:grid;grid-template-columns:1fr 1fr;padding:3px;background:#E3E1F0;border-radius:14px;margin:0 0 14px}
         .seg button{height:38px;border:none;border-radius:11px;background:none;font-size:15px;font-weight:600;color:${t.soft}}
         .seg button[aria-pressed="true"]{background:#fff;color:${t.text};box-shadow:0 1px 3px rgba(23,26,74,.14)}
@@ -1208,7 +1229,7 @@ function App({ session }) {
       <div className="cap" aria-hidden="true" />
 
       {toast && (
-        <div style={{ position: "fixed", top: "calc(env(safe-area-inset-top) + 12px)", left: 12, right: 12, zIndex: 300, display: "flex", justifyContent: "center" }}>
+        <div style={{ position: "fixed", bottom: "calc(var(--bar-h) + 12px)", left: 12, right: 12, zIndex: 300, display: "flex", justifyContent: "center" }}>
           <div style={{ background: t.cardHi, border: `1px solid ${t.line}`, color: t.text, padding: "11px 16px", borderRadius: 20, fontSize: 14, fontWeight: 600, display: "flex", alignItems: "center", gap: 14, boxShadow: "0 12px 32px rgba(23,26,74,.22)" }}>
             {toast.msg}
             {toast.undo && <button onClick={runUndo}
@@ -1225,7 +1246,8 @@ function App({ session }) {
         </Modal>
       )}
 
-      {openMeal && <RecipePage meal={openMeal} onBack={() => setOpenMeal(null)} hob={hob} onHob={saveHob} />}
+      <AnimatePresence>{openMeal && <RecipePage key="recipe" from={openFrom} meal={openMeal} onBack={() => setOpenMeal(null)} hob={hob} onHob={saveHob} />}</AnimatePresence>
+      <Flights flights={flights} done={(id) => setFlights((fs) => fs.filter((f) => f.id !== id))} />
 
       {confirmNew && (
         <Modal onClose={() => setConfirmNew(false)} title="Generate a new plan?"
@@ -1354,7 +1376,7 @@ function App({ session }) {
                   {DAYS.map((d, i) => {
                     const on = i === dayIdx, isToday = weekOffset === 0 && i === sinceShop;
                     return (
-                      <button key={d} onClick={() => setDayIdx(i)}
+                      <button key={d} onClick={() => { swipeDir.current = Math.sign(i - dayIdx); setDayIdx(i); }}
                         style={{ flex: "1 0 60px", background: on ? t.cardHi : "transparent", border: `1px solid ${on ? t.peri : t.line}`, borderRadius: 18, padding: "10px 4px", display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
                         <span style={{ fontSize: 11, fontWeight: 700, color: isToday ? t.peri : t.soft }}>{d}</span>
                         <span style={{ fontVariantNumeric: "tabular-nums", fontSize: 16, fontWeight: 600, color: t.text }}>{dateForDay(weekOffset, i, anchor).getDate()}</span>
@@ -1363,16 +1385,21 @@ function App({ session }) {
                   })}
                 </div>
 
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 12 }}>
+                  <Btn size="sm" kind="ghost" aria-label="Previous day" disabled={dayIdx === 0 && weekOffset <= -8} onClick={() => stepDay(-1)}>← Prev</Btn>
+                  <div style={{ fontSize: 15, fontWeight: 700 }}>{dateForDay(weekOffset, dayIdx, anchor).toLocaleDateString("en-GB", { weekday: "long" })}</div>
+                  <Btn size="sm" kind="ghost" aria-label="Next day" disabled={dayIdx === 6 && weekOffset >= 8} onClick={() => stepDay(1)}>Next →</Btn>
+                </div>
+
+                <SwipeDay id={`${weekOffset}:${dayIdx}`} dir={swipeDir.current} canPrev={dayIdx > 0 || weekOffset > -8} canNext={dayIdx < 6 || weekOffset < 8} onStep={stepDay}>
                 {(() => {
                   const dateIso = iso(dateForDay(weekOffset, dayIdx, anchor));
                   const nextMeal = day.meals.find((m) => !m.eatOut && !dayLog(m.slot));
                   const bar = (label, value, target, unit, color) => (
                     <div key={label} className="tile" style={{ padding: "14px 16px" }}>
                       <div style={{ fontSize: 13, color: t.soft }}>{label}</div>
-                      <div style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.03em", marginTop: 2 }}>{Math.round(value)}<span style={{ fontSize: 14, fontWeight: 400, color: t.soft }}> {unit}</span></div>
-                      <div style={{ height: 6, borderRadius: 3, background: t.line, marginTop: 10, overflow: "hidden" }}>
-                        <div style={{ height: "100%", width: `${Math.min(100, (value / target) * 100)}%`, background: color, borderRadius: 3 }} />
-                      </div>
+                      <div style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.03em", marginTop: 2 }}><Roll value={value} /><span style={{ fontSize: 14, fontWeight: 400, color: t.soft }}> {unit}</span></div>
+                      <div style={{ marginTop: 10 }}><Bar pct={value / target} color={color} /></div>
                       <div style={{ fontSize: 13, color: t.soft, marginTop: 6 }}>of {Math.round(target)} {unit}</div>
                     </div>
                   );
@@ -1382,12 +1409,12 @@ function App({ session }) {
                         <DayDial eaten={consumed.kcal} target={targets.targetKcal} proteinEaten={consumed.protein} proteinTarget={targets.protein} />
                       </div>
                       {nextMeal && weekOffset === 0 && dateIso === iso(new Date()) && (
-                        <section className="tile" style={{ gridColumn: "1 / -1", display: "grid", gridTemplateColumns: "1fr 92px", gap: 10, padding: 18 }}>
+                        <section data-card className="tile" style={{ gridColumn: "1 / -1", display: "grid", gridTemplateColumns: "1fr 92px", gap: 10, padding: 18 }}>
                           <div>
                             <span style={{ display: "inline-flex", height: 26, alignItems: "center", padding: "0 10px", borderRadius: 13, background: t.cardHi, color: "#3B22C4", fontSize: 13, fontWeight: 600 }}>Cook next, {nextMeal.slot.toLowerCase()}</span>
                             <h2 style={{ fontSize: 20, lineHeight: 1.2, fontWeight: 600, letterSpacing: "-.015em", margin: "8px 0 4px" }}>{nextMeal.name}</h2>
                             <div style={{ fontSize: 13.5, color: t.soft, marginBottom: 12 }}>{nextMeal.time ? `${nextMeal.time} min, ` : ""}{Math.round(nextMeal.kcal)} kcal, {Math.round(nextMeal.protein)} g protein</div>
-                            <Btn kind="primary" size="md" onClick={() => setOpenMeal(nextMeal)} style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><Icon name="play" size={18} />Start cooking</Btn>
+                            <Btn kind="primary" size="md" onClick={(e) => openRecipe(nextMeal, e.currentTarget)} style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><Icon name="play" size={18} />Start cooking</Btn>
                           </div>
                           <div style={{ width: 92, height: 92, alignSelf: "end" }}><Illus kind={mealKind(nextMeal)} id="next" /></div>
                         </section>
@@ -1398,7 +1425,7 @@ function App({ session }) {
                         {[["Fibre", consumed.fibre, targets.fiber, "g"], ["Potassium", consumed.potassium, targets.potassium, "mg"]].map(([l, v, tg, u]) => (
                           <div key={l}>
                             <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: t.soft }}><span>{l}</span><span>{Math.round(v)} of {Math.round(tg)} {u}</span></div>
-                            <div style={{ height: 6, borderRadius: 3, background: t.line, marginTop: 10, overflow: "hidden" }}><div style={{ height: "100%", width: `${Math.min(100, (v / tg) * 100)}%`, background: t.mint, borderRadius: 3 }} /></div>
+                            <div style={{ marginTop: 10 }}><Bar pct={v / tg} color={t.mint} /></div>
                           </div>
                         ))}
                       </div>
@@ -1409,12 +1436,13 @@ function App({ session }) {
 
                 <div className="stack" style={{ marginBottom: 18 }}>
                   {day.meals.map((m, i) => (
-                    <MealCard key={i} meal={m} log={dayLog(m.slot)} onOpen={setOpenMeal} onMark={mark} onReplace={AI_ON ? replaceMeal : null} readOnly={weekOffset !== 0} missing={missingFor(m, weekOffset, dayIdx)}
+                    <MealCard key={i} meal={m} log={dayLog(m.slot)} onOpen={openRecipe} onMark={mark} onReplace={AI_ON ? replaceMeal : null} readOnly={weekOffset !== 0} missing={missingFor(m, weekOffset, dayIdx)}
                       onPlanOut={!m.eatOut && ["Breakfast", "Lunch", "Dinner"].includes(m.slot) && !dayLog(m.slot) && iso(dateForDay(weekOffset, dayIdx, anchor)) >= iso(new Date()) ? (mm) => planOut(mm) : null}
                       onPlanBack={m.eatOut && !dayLog(m.slot) && iso(dateForDay(weekOffset, dayIdx, anchor)) >= iso(new Date()) ? (mm) => planBack(mm) : null}
                       onHome={Object.values(homeCounts).some((n) => n > 0) ? (mm) => setHomeSheet({ meal: mm, date: iso(dateForDay(weekOffset, dayIdx, anchor)), mode: "instead" }) : null} />
                   ))}
                 </div>
+                </SwipeDay>
 
                 {weekOffset === 0 && (() => {
                   const date = iso(dateForDay(weekOffset, dayIdx, anchor));
@@ -1591,7 +1619,7 @@ function App({ session }) {
             })()}
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", margin: "0 0 14px" }}>
               <span style={{ fontSize: 13, fontWeight: 600, background: t.card, boxShadow: t.shadow, borderRadius: 100, padding: "6px 12px", fontVariantNumeric: "tabular-nums" }}>{grocery.items.length} items</span>
-              {view.canEditItems && <span className="basketpill" style={{ fontSize: 13, fontWeight: 600, background: Object.values(checked).some(Boolean) ? t.mint : t.card, color: Object.values(checked).some(Boolean) ? "#fff" : t.soft, boxShadow: t.shadow, borderRadius: 100, padding: "6px 12px", fontVariantNumeric: "tabular-nums" }}>{Object.values(checked).filter(Boolean).length} in basket</span>}
+              {view.canEditItems && <span className="basketpill" style={{ fontSize: 13, fontWeight: 600, background: Object.values(checked).some(Boolean) ? t.mint : t.card, color: Object.values(checked).some(Boolean) ? "#fff" : t.soft, boxShadow: t.shadow, borderRadius: 100, padding: "6px 12px", fontVariantNumeric: "tabular-nums" }}><Bump n={Object.values(checked).filter(Boolean).length}><Roll value={Object.values(checked).filter(Boolean).length} /> in basket</Bump></span>}
               {view.bought && !view.readOnly && <span style={{ fontSize: 13, color: t.teal }}>Already shopped, this is what's still missing</span>}
             </div>
 
@@ -1616,7 +1644,7 @@ function App({ session }) {
                   {sec.items.map((it, ri) => (
                     <div key={it.id} style={{ borderTop: ri ? `1px solid ${t.line}` : "none" }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", opacity: checked[it.id] ? .5 : 1 }}>
-                        <button className="tick" aria-label={checked[it.id] ? `Untick ${it.name}` : `Tick ${it.name}`} aria-pressed={!!checked[it.id]} onClick={() => view.canEditItems && setChecked((p) => ({ ...p, [it.id]: !p[it.id] }))}
+                        <button className="tick" aria-label={checked[it.id] ? `Untick ${it.name}` : `Tick ${it.name}`} aria-pressed={!!checked[it.id]} onClick={(e) => { if (!view.canEditItems) return; if (!checked[it.id]) flyToBasket(e.currentTarget); setChecked((p) => ({ ...p, [it.id]: !p[it.id] })); }}
                           style={{ width: 30, height: 30, borderRadius: 15, border: `2px solid ${checked[it.id] ? t.mint : "#C9C8DE"}`, background: checked[it.id] ? t.mint : "transparent", color: "#fff", display: "grid", placeItems: "center", flexShrink: 0, opacity: view.canEditItems ? 1 : .4 }}>
                           {checked[it.id] ? <Icon name="check" size={16} /> : null}
                         </button>
@@ -1917,7 +1945,7 @@ function App({ session }) {
             <Icon name={x.icon} size={24} /><span>{x.label}</span>
           </button>
         ) : (
-          <button key="log" className="logbtn" aria-label="Log something" onClick={() => setLogSheet(true)}><Icon name="plus" size={30} /></button>
+          <button key="log" className="tab log" aria-label="Log something" onClick={() => setLogSheet(true)}><span className="plus"><Icon name="plus" size={16} /></span><span>Log</span></button>
         ))}
       </nav>
     </div>
@@ -1971,7 +1999,7 @@ function App({ session }) {
 /* ---------------- small components ---------------- */
 function Modal({ title, body, children, onClose }) {
   return (
-    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(23,26,74,.45)", zIndex: 250, display: "flex", alignItems: "flex-end", justifyContent: "center", padding: "0 10px max(calc(env(safe-area-inset-bottom) - 4px), 10px)" }}>
+    <div onClick={onClose} style={{ position: "fixed", inset: "0 0 var(--bar-h) 0", background: "rgba(23,26,74,.45)", zIndex: 250, display: "flex", alignItems: "flex-end", justifyContent: "center", padding: "0 10px 10px" }}>
       <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} style={{ background: t.panel, borderRadius: 32, padding: "22px 22px 22px", width: "100%", maxWidth: 440, maxHeight: "88%", overflowY: "auto", boxShadow: "0 24px 60px rgba(23,26,74,.3)" }}>
         <h3 style={{ margin: "0 0 8px", fontSize: 21, fontWeight: 600, letterSpacing: "-.015em" }}>{title}</h3>
         {body && <p style={{ fontSize: 15, color: t.soft, margin: "0 0 18px", lineHeight: 1.5 }}>{body}</p>}

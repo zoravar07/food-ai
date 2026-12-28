@@ -88,7 +88,7 @@ for (const m of meals) {
     const own = new Set(Object.values(f.sauce).flatMap((g) => (Array.isArray(g) ? g : Object.values(g).flat())).map((s) => s[0]));
     const base = new Set([m.engine.protein, m.engine.carb].flatMap(() => []));
     for (const k of keys) {
-      const known = own.has(k) || ["olive_oil_spray"].includes(k) || MAIN_CARBS.includes(k) || ["chicken_breast", "beef_mince_5", "beef_burgers", "eggs"].includes(k) || ["broccoli_frozen", "spinach_frozen", "peas_frozen", "peppers_frozen", "onions_frozen", "edamame", "mixed_veg_frozen", "kidney_beans", "black_beans", "chickpeas"].includes(k);
+      const known = own.has(k) || ["olive_oil_spray"].includes(k) || MAIN_CARBS.includes(k) || ["chicken_breast", "beef_mince_5", "beef_burgers", "eggs"].includes(k) || ["broccoli_frozen", "spinach_frozen", "peppers_frozen", "onions_frozen", "edamame", "mixed_veg_frozen", "kidney_beans", "black_beans", "chickpeas"].includes(k);
       check(known, `${m.id}: ${k} is not part of the ${f.name} base`);
     }
   }

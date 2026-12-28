@@ -25,7 +25,7 @@ const tg = calculateTargets({ age:19, height_cm:185, weight_kg:72.5, sex:"male",
 // the cap is shown to survive the Innocent and Estate Dairy offers ending.
 const CAP = Number(process.env.CAP || 68);
 if (process.env.PRICES === "regular") pricing.regular = true;
-const DISLIKES = (process.env.DISLIKES ?? "corn,salmon").split(",").filter(Boolean);
+const DISLIKES = (process.env.DISLIKES ?? "corn,salmon,peas").split(",").filter(Boolean);
 const RULES = [{ text: "Burger on Fridays", kind: "standing" }];
 // The app plans all 21 meals; eating out is marked per meal. OUT="Sat Dinner,Wed Lunch" tests open slots.
 const OUT = parseOut((process.env.OUT ?? "").split(",").filter(Boolean));
@@ -45,7 +45,7 @@ const allBlocked = new Set(Object.values(base.blocked).flat());
 const badIds = new Set();
 for (const [slot, list] of Object.entries(templates))
   for (const tpl of list)
-    if (tpl.items.some(([id]) => DISLIKES.some((d) => id.includes(d.replace(/\s+/g, "_")))))
+    if (tpl.items.some(([id]) => DISLIKES.some((d) => id.replace(/chickpea|peanut/g, "").includes(d.replace(/\s+/g, "_")))))   // chickpeas are not peas
       badIds.add(tpl.id);
 
 function checkWeek(w, label, pins, keepOut = OUT) {
@@ -70,6 +70,14 @@ function checkWeek(w, label, pins, keepOut = OUT) {
   }
   const planned = w.reduce((a, d) => a + d.meals.filter((m) => ["Breakfast", "Lunch", "Dinner"].includes(m.slot) && !m.eatOut).length, 0);
   if (planned !== 21 - keepOut.length) bad(`${label}: WRONG MEAL COUNT`, `${planned} planned`);
+  // Fixed portions: one rice pouch, chicken and mince never above 250g, a meal's meat never under the
+  // hard minimum (150g chicken, 200g mince). Nothing is scaled up to chase calories.
+  for (const d of w) for (const m of d.meals) for (const [id, q] of m.items) {
+    if (id === "rice" && q > 250) bad(`${label}: RICE OVER ONE POUCH`, `${d.day} ${m.slot} ${q}g`);
+    if ((id === "chicken_breast" || id === "beef_mince_5") && q > 250) bad(`${label}: MEAT OVER 250g`, `${d.day} ${m.slot} ${id} ${q}g`);
+    if (id === "chicken_breast" && q < 150) bad(`${label}: CHICKEN UNDER 150g`, `${d.day} ${m.slot} ${q}g`);
+    if (id === "beef_mince_5" && q < 200) bad(`${label}: MINCE UNDER 200g`, `${d.day} ${m.slot} ${q}g`);
+  }
   burgers.push(w.filter((d) => /burger/.test(d.meals.find((m) => m.slot === "Dinner")?.id || "")).length);
 
   const listed = new Set(g.items.map((x) => x.id));

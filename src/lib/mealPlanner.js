@@ -19,10 +19,17 @@ const WEEKLY_CAP = { salmon: 1, steak: 1 };
 // a training day's lunch, not an excessive one.
 const SLOT_KCAL_CEILING = { Breakfast: 750, Lunch: 1150, Dinner: 1100, Snack: 300 };
 // Hard caps on how much of any one ingredient can land in a single meal.
+// Fixed portions, never scaled to chase calories: one rice pouch (250g) a meal,
+// chicken 200-250g (1.5-2 breasts from a 650g pack), mince 250g (half a 500g pack).
+// The calorie gap is made up from breakfast, snacks, sides, oil, PB and yoghurt.
+const INGREDIENT_MIN_G = { chicken_breast: 200, beef_mince_5: 250 };
+// Last resort only (a swap the user asked for that cannot otherwise fit the cap).
+const HARD_MIN_G = { chicken_breast: 150, beef_mince_5: 200 };
 const INGREDIENT_MAX_G = {
+  chicken_breast: 250, beef_mince_5: 250,
   // Rice is up to two pouches and pasta 200g dry: one pouch was the binding
   // limit on lunch in a third of planned days.
-  oats: 90, rice: 500, pasta: 200, potato: 400, sweet_potato: 350, rice_noodles: 150,
+  oats: 90, rice: 250, pasta: 200, potato: 400, sweet_potato: 350, rice_noodles: 150,
   // Granola at 50g keeps it to a box a week, which is what he gets through.
   sourdough: 4, pita: 130, tortilla: 3, breadcrumbs: 60, greek_yoghurt: 300,
   naan: 2, burger_bun: 2, qp_burger: 2, granola: 50, chickpeas: 240, milk: 300,
@@ -48,11 +55,11 @@ export const templates = {
     { id: "berry_smoothie", name: "Strawberry & peanut butter smoothie", cuisine: "simple", items: [["milk", 300], ["greek_yoghurt", 100], ["berries", 100], ["peanut_butter_g", 20]], proteinAnchor: null, carbAnchor: null, time: 3 },
   ],
   lunch: [
-    { id: "peri_rice_bowl", name: "Peri-peri chicken, rice & beans", cuisine: "simple", items: [["chicken_breast", 200], ["rice", 125], ["kidney_beans", 80], ["peri_sauce", 25], ["peri_rub", 4], ["guacamole", 40]], proteinAnchor: "chicken_breast", carbAnchor: "rice", time: 15 },
-    { id: "teriyaki_bowl", name: "Chicken teriyaki & edamame rice bowl", cuisine: "japanese", items: [["chicken_breast", 180], ["rice", 125], ["edamame", 80], ["broccoli", 80], ["teriyaki_sauce", 30]], proteinAnchor: "chicken_breast", carbAnchor: "rice", time: 15 },
-    { id: "egg_fried_rice", name: "Chicken & pea egg-fried rice", cuisine: "chinese", items: [["chicken_breast", 160], ["eggs", 2], ["rice", 150], ["peas", 80], ["edamame", 40], ["spinach", 50], ["olive_oil_g", 5]], proteinAnchor: "chicken_breast", carbAnchor: "rice", time: 15 },
-    { id: "chilli_rice_lunch", name: "Quick beef & bean chilli rice", cuisine: "mexican", items: [["beef_mince_5", 180], ["kidney_beans", 140], ["pasta_sauce", 100], ["spinach", 50], ["rice", 125], ["peri_rub", 3]], proteinAnchor: "beef_mince_5", carbAnchor: "rice", time: 18 },
-    { id: "peri_chicken_sandwich", name: "Peri-peri chicken & guacamole sourdough sandwich", cuisine: "simple", items: [["chicken_breast", 160], ["sourdough", 2], ["guacamole", 40], ["spinach", 40], ["peri_sauce", 15], ["peri_rub", 3]], proteinAnchor: "chicken_breast", carbAnchor: "sourdough", time: 12 },
+    { id: "peri_rice_bowl", name: "Peri-peri chicken, rice & beans", cuisine: "simple", items: [["chicken_breast", 200], ["rice", 250], ["kidney_beans", 80], ["peri_sauce", 25], ["peri_rub", 4], ["guacamole", 40]], proteinAnchor: "chicken_breast", carbAnchor: "rice", time: 15 },
+    { id: "teriyaki_bowl", name: "Chicken teriyaki & edamame rice bowl", cuisine: "japanese", items: [["chicken_breast", 200], ["rice", 250], ["edamame", 80], ["broccoli", 80], ["teriyaki_sauce", 30]], proteinAnchor: "chicken_breast", carbAnchor: "rice", time: 15 },
+    { id: "egg_fried_rice", name: "Chicken & broccoli egg-fried rice", cuisine: "chinese", items: [["chicken_breast", 200], ["eggs", 2], ["rice", 250], ["broccoli", 100], ["edamame", 40], ["spinach", 50], ["olive_oil_g", 5]], proteinAnchor: "chicken_breast", carbAnchor: "rice", time: 15 },
+    { id: "chilli_rice_lunch", name: "Quick beef & bean chilli rice", cuisine: "mexican", items: [["beef_mince_5", 250], ["kidney_beans", 140], ["pasta_sauce", 100], ["spinach", 50], ["rice", 250], ["peri_rub", 3]], proteinAnchor: "beef_mince_5", carbAnchor: "rice", time: 18 },
+    { id: "peri_chicken_sandwich", name: "Peri-peri chicken & guacamole sourdough sandwich", cuisine: "simple", items: [["chicken_breast", 200], ["sourdough", 2], ["guacamole", 40], ["spinach", 40], ["peri_sauce", 15], ["peri_rub", 3]], proteinAnchor: "chicken_breast", carbAnchor: "sourdough", time: 12 },
     { id: "chickpea_egg_toast", name: "Smashed chickpeas, eggs & guacamole on sourdough", cuisine: "mediterranean", items: [["eggs", 3], ["chickpeas", 120], ["sourdough", 2], ["guacamole", 30], ["peri_sauce", 10]], proteinAnchor: "eggs", carbAnchor: "sourdough", time: 8 },
   ],
   snack: [
@@ -73,17 +80,17 @@ export const templates = {
   ],
   dinner: [
     // Ready-made quarter pounders in brioche buns, which is what his orders
-    // show for burger night. The peas version comes first so "burger on
+    // show for burger night. The broccoli version comes first so "burger on
     // Fridays" pins it: the diced sweet potato for wedges is only good for
     // 4 days, and the burgers and buns freeze.
-    { id: "burger_peas", name: "Beef burger in a brioche bun with peas", cuisine: "american", items: [["qp_burger", 1], ["burger_bun", 1], ["peas", 150]], proteinAnchor: "qp_burger", carbAnchor: null, time: 12, max: 3 },
+    { id: "burger_greens", name: "Beef burger in a brioche bun with broccoli", cuisine: "american", items: [["qp_burger", 1], ["burger_bun", 1], ["broccoli", 150]], proteinAnchor: "qp_burger", carbAnchor: null, time: 12, max: 3 },
     { id: "burgers_wedges", name: "Beef burger in a brioche bun & sweet potato wedges", cuisine: "american", items: [["qp_burger", 1], ["burger_bun", 1], ["sweet_potato", 175], ["guacamole", 30]], proteinAnchor: "qp_burger", carbAnchor: "sweet_potato", time: 20, max: 4 },
     { id: "peri_chicken_wedges", name: "Peri-peri chicken, sweet potato & broccoli", cuisine: "simple", items: [["chicken_breast", 220], ["sweet_potato", 175], ["broccoli", 120], ["peri_sauce", 25], ["peri_rub", 4]], proteinAnchor: "chicken_breast", carbAnchor: "sweet_potato", time: 22 },
     { id: "tikka_naan", name: "Chicken & chickpea tikka masala with naan", cuisine: "indian", items: [["chicken_breast", 200], ["tikka_sauce", 150], ["chickpeas", 100], ["naan", 1], ["spinach", 100]], proteinAnchor: "chicken_breast", carbAnchor: "naan", time: 22 },
-    { id: "mince_pasta", name: "Beef mince & spinach rigatoni", cuisine: "italian", items: [["beef_mince_5", 200], ["pasta", 110], ["pasta_sauce", 150], ["spinach", 100]], proteinAnchor: "beef_mince_5", carbAnchor: "pasta", time: 20 },
-    { id: "chilli_naan", name: "Beef & bean chilli with naan", cuisine: "mexican", items: [["beef_mince_5", 200], ["kidney_beans", 150], ["pasta_sauce", 120], ["spinach", 80], ["naan", 1], ["peri_rub", 3]], proteinAnchor: "beef_mince_5", carbAnchor: "naan", time: 20 },
-    { id: "chicken_pasta", name: "Creamy chicken, pea & spinach rigatoni", cuisine: "italian", items: [["chicken_breast", 200], ["pasta", 110], ["greek_yoghurt", 60], ["peas", 100], ["spinach", 60]], proteinAnchor: "chicken_breast", carbAnchor: "pasta", time: 20 },
-    { id: "teriyaki_rice_dinner", name: "Teriyaki chicken, rice, broccoli & edamame", cuisine: "japanese", items: [["chicken_breast", 220], ["rice", 150], ["broccoli", 120], ["edamame", 60], ["teriyaki_sauce", 30]], proteinAnchor: "chicken_breast", carbAnchor: "rice", time: 15 },
+    { id: "mince_pasta", name: "Beef mince & spinach rigatoni", cuisine: "italian", items: [["beef_mince_5", 250], ["pasta", 110], ["pasta_sauce", 150], ["spinach", 100]], proteinAnchor: "beef_mince_5", carbAnchor: "pasta", time: 20 },
+    { id: "chilli_naan", name: "Beef & bean chilli with naan", cuisine: "mexican", items: [["beef_mince_5", 250], ["kidney_beans", 150], ["pasta_sauce", 120], ["spinach", 80], ["naan", 1], ["peri_rub", 3]], proteinAnchor: "beef_mince_5", carbAnchor: "naan", time: 20 },
+    { id: "chicken_pasta", name: "Creamy chicken, broccoli & spinach rigatoni", cuisine: "italian", items: [["chicken_breast", 200], ["pasta", 110], ["greek_yoghurt", 60], ["broccoli", 100], ["spinach", 60]], proteinAnchor: "chicken_breast", carbAnchor: "pasta", time: 20 },
+    { id: "teriyaki_rice_dinner", name: "Teriyaki chicken, rice, broccoli & edamame", cuisine: "japanese", items: [["chicken_breast", 220], ["rice", 250], ["broccoli", 120], ["edamame", 60], ["teriyaki_sauce", 30]], proteinAnchor: "chicken_breast", carbAnchor: "rice", time: 15 },
   ],
 };
 
@@ -229,6 +236,7 @@ function scaleItem(items, anchorId, factor) {
       : Math.max(20, Math.round((qty * factor) / 10) * 10);
     const cap = INGREDIENT_MAX_G[id];
     if (cap !== undefined) scaled = Math.min(scaled, cap);
+    if (INGREDIENT_MIN_G[id] !== undefined) scaled = Math.max(scaled, INGREDIENT_MIN_G[id]);
     return [id, scaled];
   });
 }
@@ -294,7 +302,7 @@ function buildDayMeals(b, l, s, d, fullTargets, dessert) {
   const carbScale = Math.min(1.8, Math.max(0.7, 1 + gap / Math.max(after1.kcal, 1)));
 
   const meals = pass1.map((m) => {
-    const scaledItems = scalable.has(m.slot) && m.carbAnchor ? scaleItem(m.items, m.carbAnchor, carbScale) : m.items;
+    const scaledItems = m.slot === "Breakfast" && m.carbAnchor ? scaleItem(m.items, m.carbAnchor, carbScale) : m.items;
     const items = capMealCalories({ ...m, items: scaledItems });
     return { ...m, items, ...macrosForItems(items) };
   });
@@ -319,7 +327,7 @@ function topUp(week, targets, budgetCap, leftovers = {}) {
   // Every bump is checked against the real weekly cost before it's kept.
   // Milk, sourdough and peanut butter are about 0.2p a kcal; rice pouches
   // and granola nearer 0.3p.
-  const CHEAP_FILLERS = ["sourdough", "milk", "peanut_butter_g", "rice", "pasta", "sweet_potato", "naan", "granola", "chickpeas", "eggs"];
+  const CHEAP_FILLERS = ["sourdough", "milk", "peanut_butter_g", "greek_yoghurt", "granola", "eggs"];
   let runningWeek = week;
   return week.map((day, dayIdx) => {
     let meals = day.meals;
@@ -389,7 +397,7 @@ export function trimToBudget(week, targets, budgetCap, { leftovers = {}, floor =
           ? (unitCost > 2 ? 0.85 : unitCost > 1 ? 0.9 : 0.95)
           : (unitCost > 2 ? 0.88 : unitCost > 1 ? 0.93 : 0.97); // trim pricey proteins faster
         const items = m.items.map(([id, qty]) =>
-          id === m.proteinAnchor ? [id, Math.max(floor, Math.round((qty * cutRate) / 10) * 10)] : [id, qty]
+          id === m.proteinAnchor ? [id, Math.max(floor, (hard ? HARD_MIN_G : INGREDIENT_MIN_G)[id] ?? 0, Math.round((qty * cutRate) / 10) * 10)] : [id, qty]
         );
         return { ...m, items, ...macrosForItems(items) };
       });
@@ -692,7 +700,7 @@ function generateCandidateWeek(targets, budgetCap = 65, options = {}) {
           if (id !== m.proteinAnchor) return [id, qty];
           const ing = lookup(id);
           if (ing.unit === "each" || ing.unit === "scoop") return [id, qty];
-          return [id, Math.max(140, Math.round((qty * 0.94) / 10) * 10)];
+          return [id, Math.max(140, INGREDIENT_MIN_G[id] ?? 0, Math.round((qty * 0.94) / 10) * 10)];
         });
         return { ...m, items, ...macrosForItems(items) };
       });
@@ -812,6 +820,15 @@ function scoreWeek(week, targets, budgetCap, favour = [], leftovers = {}) {
  * Interpret standing rules and cravings into planner constraints.
  * Rules are free text, so we match loosely on meal names, cuisines and days.
  */
+/** Substring match with the false friends removed: disliking peas must not
+ *  block chickpeas, which contain the same letters. */
+const FALSE_FRIENDS = { peas: ["chickpeas"], pea: ["chickpea", "peanut", "peach", "pear"] };
+function hits(text, word) {
+  let s = text;
+  for (const f of FALSE_FRIENDS[word] || []) s = s.split(f).join("");
+  return s.includes(word);
+}
+
 /** Templates that use any disliked ingredient are never selected. */
 export function excludeDisliked(dislikes = []) {
   const bad = dislikes.map((d) => d.toLowerCase().trim()).filter(Boolean);
@@ -819,8 +836,8 @@ export function excludeDisliked(dislikes = []) {
   const blocked = {};
   Object.entries(templates).forEach(([slot, list]) => {
     blocked[slot] = list.filter((tpl) =>
-      tpl.items.some(([id]) => bad.some((b) => id.includes(b.replace(/\s+/g, "_")) || b.includes(id)))
-      || bad.some((b) => tpl.name.toLowerCase().includes(b))
+      tpl.items.some(([id]) => bad.some((b) => hits(id, b.replace(/\s+/g, "_")) || b.includes(id)))
+      || bad.some((b) => hits(tpl.name.toLowerCase(), b))
     ).map((tpl) => tpl.id);
   });
   return blocked;
