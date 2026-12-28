@@ -19,8 +19,8 @@ export const APP_ID = {
   greek_yoghurt: "greek_yoghurt", milk: "milk", rice_pouch: "rice", rigatoni: "pasta", naan: "naan",
   wraps: "tortilla", sourdough: "sourdough", burger_buns: "burger_bun", sweet_potato: "sweet_potato",
   oats: "oats", spinach_frozen: "spinach", broccoli_frozen: "broccoli", edamame: "edamame",
-  chickpeas: "chickpeas", kidney_beans: "kidney_beans", protein_granola: "granola", berries_frozen: "berries",
-  mango_frozen: "mango", bananas: "banana", teriyaki: "teriyaki_sauce", peri_peri: "peri_sauce",
+  protein_granola: "granola", berries_frozen: "berries",
+  mango_frozen: "mango", bananas: "banana", peri_peri: "peri_sauce",
   sesame_oil: "sesame_oil_g", olive_oil_spray: "olive_oil_g", peanut_butter: "peanut_butter_g",
   guacamole: "guacamole", pepperoni: "pepperoni", coconut_water: "coconut_water",
 };

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { analyseDay, targetsFor, GOALS } from "./lib/macroEngine.js";
-import { generateWeek, templates, EAT_OUT, interpretRules, excludeDisliked, trimToBudget, weekCost, rebalanceAfterSwap, setMealOnDay, appliedRules, fitsDay, parseOut } from "./lib/mealPlanner.js";
+import { generateWeek, templates, EAT_OUT, interpretRules, excludeDisliked, excludeIngredients, mergeBlocked, trimToBudget, weekCost, rebalanceAfterSwap, setMealOnDay, appliedRules, fitsDay, parseOut } from "./lib/mealPlanner.js";
 import { buildGroceryList } from "./lib/groceryListGenerator.js";
 import { allIngredients, kitchenAmount, macrosFor, products } from "./lib/foodDatabase.js";
 import { catalogue } from "./lib/catalogue.js";
@@ -259,6 +259,11 @@ function App({ session }) {
   const [pantry, setPantry] = useState([]);
   const [rules, setRules] = useState([]);
   const [haveEnough, setHaveEnough] = useState([]);
+  // "Skip this shop": ingredients taken off one week's list, so the planner leaves out the meals that need them.
+  // Kept on this device, per week (it is a decision about one shop, not a setting).
+  const [skips, setSkips] = useState(() => { try { return JSON.parse(localStorage.getItem("hv-skips") || "{}"); } catch { return {}; } });
+  const skipsFor = (key) => skips[key] || [];
+  const blockedFor = (prof, key) => mergeBlocked(excludeDisliked(prof.dislikes || []), excludeIngredients(skipsFor(key)));
   const [checked, setChecked] = useState({});
   const [custom, setCustom] = useState([]);
   const [openMeal, setOpenMeal] = useState(null);
@@ -622,7 +627,7 @@ function App({ session }) {
     // Callers can pass rules explicitly: React state lags a just-saved rule by a
     // render, and generating without it would silently drop what he just asked for.
     const rs = rulesArg || rules;
-    const opts = { ...interpretRules(rs), blocked: excludeDisliked(prof.dislikes || []), days: daysFrom(weekStartFor(offset, anchor)),
+    const opts = { ...interpretRules(rs), blocked: blockedFor(prof, weekStartFor(offset, anchor)), days: daysFrom(weekStartFor(offset, anchor)),
       out: plannedOutFor(weekStartFor(offset, anchor)) };
     const p = generateWeek(tg, prof.budget_cap || 68, 60, opts);
     const key = weekStartFor(offset, anchor);
@@ -656,7 +661,7 @@ function App({ session }) {
     try {
       const tg = calculateTargets(profile);
       const cap = profile.budget_cap || 68;
-      const opts = { ...interpretRules(rules), blocked: excludeDisliked(profile.dislikes || []), days: daysFrom(todayKey), out: plannedOutFor(todayKey) };
+      const opts = { ...interpretRules(rules), blocked: blockedFor(profile, todayKey), days: daysFrom(todayKey), out: plannedOutFor(todayKey) };
       const p = generateWeek(tg, cap, 60, opts);
       await store.startWeek(todayKey, p, tg, cap);
       const spent = appliedRules(p, opts.matched).filter((m) => m.kind === "craving" && m.id);
@@ -904,6 +909,25 @@ function App({ session }) {
       await store.setPantryItem(id, before.name, before.quantity, before.unit, { category: before.category, low: before.low });
       loadPantry();
     } : null);
+  }
+
+  /** Take an item off this shop, not just off the list: the meals that need it are swapped out too. */
+  async function skipShop(id, on) {
+    const key = shopKey;
+    const nextFor = on ? [...skipsFor(key).filter((x) => x !== id), id] : skipsFor(key).filter((x) => x !== id);
+    const next = { ...skips, [key]: nextFor };
+    skips[key] = nextFor;                       // makePlan reads it in this same tick
+    setSkips(next);
+    try { localStorage.setItem("hv-skips", JSON.stringify(next)); } catch {}
+    const name = (allIngredients.find((x) => x.id === id)?.name || id).toLowerCase();
+    await makePlan(shopOffset, profile, { quiet: true });
+    flash(on ? `Skipping ${name} this shop. Meals that need it are swapped out` : `${name} is back in the plan`, async () => {
+      const again = skipsFor(key).filter((x) => x !== id);
+      const back = { ...next, [key]: on ? again : [...nextFor, id] };
+      skips[key] = back[key]; setSkips(back);
+      try { localStorage.setItem("hv-skips", JSON.stringify(back)); } catch {}
+      await makePlan(shopOffset, profile, { quiet: true });
+    });
   }
 
   async function toggleEnough(id, on) {
@@ -1665,6 +1689,12 @@ function App({ session }) {
                             Have it
                           </Btn>
                         )}
+                        {view.canEditItems && !it.custom && (
+                          <Btn size="sm" kind="ghost" aria-label={`Skip ${it.name} this shop`} style={{ flexShrink: 0, color: t.soft }}
+                            onClick={(e) => { e.stopPropagation(); skipShop(it.id, true); }}>
+                            Skip
+                          </Btn>
+                        )}
                       </div>
                       {guide[it.id] && (it.usedIn?.length > 0 || it.guide) && (
                         <div style={{ padding: "4px 16px 16px 58px" }}>
@@ -1709,6 +1739,18 @@ function App({ session }) {
                   {haveEnough.map((id) => {
                     const ing = allIngredients.find((x) => x.id === id);
                     return <Btn key={id} size="sm" onClick={() => toggleEnough(id, false)} style={{ borderRadius: 100 }}>{ing?.name || id} <span style={{ color: t.peri }}>+ add back</span></Btn>;
+                  })}
+                </div>
+              </div>
+            )}
+
+            {skipsFor(shopKey).length > 0 && view.canEditItems && (
+              <div style={{ marginBottom: 20 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: t.soft, marginBottom: 9 }}>Skipped this shop. Meals that need these are left out</div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
+                  {skipsFor(shopKey).map((id) => {
+                    const ing = allIngredients.find((x) => x.id === id);
+                    return <Btn key={id} size="sm" onClick={() => skipShop(id, false)} style={{ borderRadius: 100 }}>{ing?.name || id} <span style={{ color: t.peri }}>+ put back</span></Btn>;
                   })}
                 </div>
               </div>

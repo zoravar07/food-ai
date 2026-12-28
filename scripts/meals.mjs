@@ -48,15 +48,15 @@ const fails = [];
 const check = (cond, msg) => { if (!cond) fails.push(msg); };
 
 // Plain statements of what must never appear together. Ingredient keys.
-const ASIAN_SAUCES = ["gochujang", "teriyaki", "red_curry_paste", "green_curry_paste", "fish_sauce", "oyster_sauce", "hoisin", "mirin", "soy_sauce", "sesame_oil"];
+const ASIAN_SAUCES = ["gochujang", "red_curry_paste", "green_curry_paste", "fish_sauce", "oyster_sauce", "soy_sauce", "sesame_oil"];
 const FRUITS = ["berries_frozen", "mango_frozen", "bananas"];
-const SAVOURY_BASES = [...ASIAN_SAUCES, "tikka_paste", "harissa", "chipotle_paste", "fajita_seasoning", "pesto", "peri_peri", "tahini", "chopped_tomatoes", "coconut_milk", "garam_masala", "cumin", "mozzarella", "cheddar_light"];
+const SAVOURY_BASES = [...ASIAN_SAUCES, "tikka_paste", "harissa", "chipotle_paste", "fajita_seasoning", "pesto", "peri_peri", "tahini", "passata", "chopped_tomatoes", "coconut_milk", "garam_masala", "cumin", "mozzarella", "cheddar_light"];
 const NEVER = [
-  { name: "Asian sauce with sourdough, oats, brioche bun, naan or rigatoni", a: ASIAN_SAUCES, b: ["sourdough", "oats", "burger_buns", "naan", "rigatoni"] },
+  { name: "Asian sauce with sourdough, oats, seeded bun, naan or rigatoni", a: ASIAN_SAUCES, b: ["sourdough", "oats", "burger_buns", "naan", "rigatoni"] },
   { name: "fruit with any savoury base", a: FRUITS, b: SAVOURY_BASES },
   { name: "fruit with chicken, mince, burger or rice", a: FRUITS, b: ["chicken_breast", "beef_mince_5", "beef_burgers", "rice_pouch"] },
-  { name: "two sauce families in one meal (tikka + harissa, gochujang + pesto...)", a: ["tikka_paste", "gochujang", "harissa", "teriyaki", "red_curry_paste", "green_curry_paste", "peri_peri", "chipotle_paste"], b: ["tikka_paste", "gochujang", "harissa", "teriyaki", "red_curry_paste", "green_curry_paste", "peri_peri", "chipotle_paste"], sameOk: true },
-  { name: "brioche bun with rice, pasta, noodles or gnocchi", a: ["burger_buns"], b: ["rice_pouch", "rigatoni", "noodles", "gnocchi"] },
+  { name: "two sauce families in one meal (tikka + harissa, gochujang + pesto...)", a: ["tikka_paste", "gochujang", "harissa", "red_curry_paste", "green_curry_paste", "peri_peri", "chipotle_paste"], b: ["tikka_paste", "gochujang", "harissa", "red_curry_paste", "green_curry_paste", "peri_peri", "chipotle_paste"], sameOk: true },
+  { name: "seeded bun with rice, pasta, noodles or gnocchi", a: ["burger_buns"], b: ["rice_pouch", "rigatoni", "noodles", "gnocchi"] },
   { name: "oats with meat", a: ["oats"], b: ["chicken_breast", "beef_mince_5", "beef_burgers"] },
   { name: "whey in any meal", a: ["whey"], b: ["whey"], sameOk: false, anyOf: true },
 ];

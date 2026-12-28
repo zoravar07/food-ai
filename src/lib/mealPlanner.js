@@ -11,7 +11,7 @@ import { DAY_NAMES } from "./weeks.js";
 const allDb = allIngredients;
 const lookup = (id) => allDb.find((x) => x.id === id);
 
-const WEEKLY_CAP = { salmon: 1, steak: 1 };
+const WEEKLY_CAP = { salmon: 1, steak: 1, prawns: 2 };
 
 // Sanity ceilings: no single meal should ever exceed these, regardless of how
 // short the day is on calories. Prevents absurd outputs like a 770-kcal bowl of oats.
@@ -22,17 +22,17 @@ const SLOT_KCAL_CEILING = { Breakfast: 750, Lunch: 1150, Dinner: 1100, Snack: 30
 // Fixed portions, never scaled to chase calories: one rice pouch (250g) a meal,
 // chicken 200-250g (1.5-2 breasts from a 650g pack), mince 250g (half a 500g pack).
 // The calorie gap is made up from breakfast, snacks, sides, oil, PB and yoghurt.
-const INGREDIENT_MIN_G = { chicken_breast: 200, beef_mince_5: 250 };
+const INGREDIENT_MIN_G = { chicken_breast: 200, beef_mince_5: 250, salmon: 240, prawns: 200 };
 // Last resort only (a swap the user asked for that cannot otherwise fit the cap).
-const HARD_MIN_G = { chicken_breast: 150, beef_mince_5: 200 };
+const HARD_MIN_G = { chicken_breast: 150, beef_mince_5: 200, salmon: 240, prawns: 200 };
 const INGREDIENT_MAX_G = {
-  chicken_breast: 250, beef_mince_5: 250,
+  chicken_breast: 250, beef_mince_5: 250, salmon: 240, prawns: 200, wok_noodles: 1,
   // Rice is up to two pouches and pasta 200g dry: one pouch was the binding
   // limit on lunch in a third of planned days.
   oats: 90, rice: 250, pasta: 200, potato: 400, sweet_potato: 350, rice_noodles: 150,
   // Granola at 50g keeps it to a box a week, which is what he gets through.
   sourdough: 4, pita: 130, tortilla: 3, breadcrumbs: 60, greek_yoghurt: 300,
-  naan: 2, burger_bun: 2, qp_burger: 2, granola: 50, chickpeas: 240, milk: 300,
+  naan: 2, burger_bun: 2, qp_burger: 2, granola: 50, milk: 300,
   peanut_butter_g: 30,
   berries: 200, banana: 150, mango: 200, cheese: 60, avocado: 100,
 };
@@ -55,23 +55,18 @@ export const templates = {
     { id: "berry_smoothie", name: "Strawberry & peanut butter smoothie", cuisine: "simple", items: [["milk", 300], ["greek_yoghurt", 100], ["berries", 100], ["peanut_butter_g", 20]], proteinAnchor: null, carbAnchor: null, time: 3 },
   ],
   lunch: [
-    { id: "peri_rice_bowl", name: "Peri-peri chicken, rice & beans", cuisine: "simple", items: [["chicken_breast", 200], ["rice", 250], ["kidney_beans", 80], ["peri_sauce", 25], ["peri_rub", 4], ["guacamole", 40]], proteinAnchor: "chicken_breast", carbAnchor: "rice", time: 15 },
-    { id: "teriyaki_bowl", name: "Chicken teriyaki & edamame rice bowl", cuisine: "japanese", items: [["chicken_breast", 200], ["rice", 250], ["edamame", 80], ["broccoli", 80], ["teriyaki_sauce", 30]], proteinAnchor: "chicken_breast", carbAnchor: "rice", time: 15 },
+    { id: "peri_rice_bowl", name: "Peri-peri chicken, rice & broccoli", cuisine: "simple", items: [["chicken_breast", 200], ["rice", 250], ["broccoli", 100], ["peri_sauce", 25], ["peri_rub", 4], ["guacamole", 40]], proteinAnchor: "chicken_breast", carbAnchor: "rice", time: 15 },
+    { id: "soy_sesame_bowl", name: "Soy-sesame chicken, edamame & rice bowl", cuisine: "japanese", items: [["chicken_breast", 200], ["rice", 250], ["edamame", 80], ["broccoli", 80], ["soy_sauce", 20], ["sesame_oil_g", 5]], proteinAnchor: "chicken_breast", carbAnchor: "rice", time: 15 },
     { id: "egg_fried_rice", name: "Chicken & broccoli egg-fried rice", cuisine: "chinese", items: [["chicken_breast", 200], ["eggs", 2], ["rice", 250], ["broccoli", 100], ["edamame", 40], ["spinach", 50], ["olive_oil_g", 5]], proteinAnchor: "chicken_breast", carbAnchor: "rice", time: 15 },
-    { id: "chilli_rice_lunch", name: "Quick beef & bean chilli rice", cuisine: "mexican", items: [["beef_mince_5", 250], ["kidney_beans", 140], ["pasta_sauce", 100], ["spinach", 50], ["rice", 250], ["peri_rub", 3]], proteinAnchor: "beef_mince_5", carbAnchor: "rice", time: 18 },
+    { id: "chilli_rice_lunch", name: "Quick beef chilli rice", cuisine: "mexican", items: [["beef_mince_5", 250], ["pasta_sauce", 150], ["spinach", 80], ["rice", 250], ["peri_rub", 4]], proteinAnchor: "beef_mince_5", carbAnchor: "rice", time: 18 },
     { id: "peri_chicken_sandwich", name: "Peri-peri chicken & guacamole sourdough sandwich", cuisine: "simple", items: [["chicken_breast", 200], ["sourdough", 2], ["guacamole", 40], ["spinach", 40], ["peri_sauce", 15], ["peri_rub", 3]], proteinAnchor: "chicken_breast", carbAnchor: "sourdough", time: 12 },
-    { id: "chickpea_egg_toast", name: "Smashed chickpeas, eggs & guacamole on sourdough", cuisine: "mediterranean", items: [["eggs", 3], ["chickpeas", 120], ["sourdough", 2], ["guacamole", 30], ["peri_sauce", 10]], proteinAnchor: "eggs", carbAnchor: "sourdough", time: 8 },
+    { id: "egg_guac_toast", name: "Peri-peri eggs & guacamole on sourdough", cuisine: "mediterranean", items: [["eggs", 3], ["sourdough", 2], ["guacamole", 40], ["spinach", 50], ["peri_sauce", 10]], proteinAnchor: "eggs", carbAnchor: "sourdough", time: 8 },
+    { id: "chicken_noodle_lunch", name: "Soy chicken & edamame wok noodles", cuisine: "chinese", items: [["chicken_breast", 200], ["wok_noodles", 1], ["edamame", 60], ["broccoli", 80], ["soy_sauce", 20], ["sesame_oil_g", 5]], proteinAnchor: "chicken_breast", carbAnchor: "wok_noodles", time: 12 },
+    { id: "prawn_noodle_lunch", name: "Prawn & broccoli wok noodles", cuisine: "chinese", items: [["prawns", 200], ["wok_noodles", 1], ["broccoli", 100], ["soy_sauce", 15], ["sesame_oil_g", 5]], proteinAnchor: "prawns", carbAnchor: "wok_noodles", time: 12 },
   ],
   snack: [
-    { id: "pepperoni_snack", name: "Pepperoni slices", items: [["pepperoni", 40]], proteinAnchor: null, carbAnchor: null, time: 1, max: 2 },
-    { id: "edamame_snack", name: "Salted edamame", items: [["edamame", 120]], proteinAnchor: null, carbAnchor: null, time: 4, max: 3 },
-    { id: "pb_yoghurt", name: "Peanut butter yoghurt", items: [["greek_yoghurt", 150], ["peanut_butter_g", 15]], proteinAnchor: null, carbAnchor: null, time: 1, max: 3 },
-    { id: "pb_toast_snack", name: "Peanut butter on sourdough", items: [["sourdough", 2], ["peanut_butter_g", 20]], proteinAnchor: null, carbAnchor: null, time: 3, max: 3 },
-    // Coconut water is the biggest potassium source he already buys: 330ml
-    // is ~800mg, as much as the edamame alongside it.
-    { id: "coconut_edamame", name: "Coconut water & salted edamame", items: [["coconut_water", 330], ["edamame", 100]], proteinAnchor: null, carbAnchor: null, time: 4, max: 3 },
-    { id: "coconut_mango", name: "Coconut water & mango", items: [["coconut_water", 330], ["mango", 80]], proteinAnchor: null, carbAnchor: null, time: 1 },
-    { id: "yoghurt_snack", name: "Yoghurt & strawberries", items: [["greek_yoghurt", 150], ["berries", 80]], proteinAnchor: null, carbAnchor: null, time: 2 },
+    // The only snack. A small handful a day rather than half a pack, so a 130g pack lasts most of a week.
+    { id: "pepperoni_snack", name: "Pepperoni slices", items: [["pepperoni", 30]], proteinAnchor: null, carbAnchor: null, time: 1, max: 7 },
   ],
   dessert: [
     { id: "strawberry_dessert", name: "Warm strawberries", items: [["berries", 120]], proteinAnchor: null, carbAnchor: null, time: 2 },
@@ -79,18 +74,23 @@ export const templates = {
     { id: "mango_strawberry_dessert", name: "Mango & strawberries", items: [["mango", 60], ["berries", 60]], proteinAnchor: null, carbAnchor: null, time: 2 },
   ],
   dinner: [
-    // Ready-made quarter pounders in brioche buns, which is what his orders
+    // Ready-made quarter pounders in seeded buns, which is what his orders
     // show for burger night. The broccoli version comes first so "burger on
     // Fridays" pins it: the diced sweet potato for wedges is only good for
     // 4 days, and the burgers and buns freeze.
-    { id: "burger_greens", name: "Beef burger in a brioche bun with broccoli", cuisine: "american", items: [["qp_burger", 1], ["burger_bun", 1], ["broccoli", 150]], proteinAnchor: "qp_burger", carbAnchor: null, time: 12, max: 3 },
-    { id: "burgers_wedges", name: "Beef burger in a brioche bun & sweet potato wedges", cuisine: "american", items: [["qp_burger", 1], ["burger_bun", 1], ["sweet_potato", 175], ["guacamole", 30]], proteinAnchor: "qp_burger", carbAnchor: "sweet_potato", time: 20, max: 4 },
+    { id: "burger_greens", name: "Beef burger in a seeded bun with broccoli", cuisine: "american", items: [["qp_burger", 1], ["burger_bun", 1], ["broccoli", 150]], proteinAnchor: "qp_burger", carbAnchor: null, time: 12, max: 3 },
+    { id: "burgers_wedges", name: "Beef burger in a seeded bun & sweet potato wedges", cuisine: "american", items: [["qp_burger", 1], ["burger_bun", 1], ["sweet_potato", 175], ["guacamole", 30]], proteinAnchor: "qp_burger", carbAnchor: "sweet_potato", time: 20, max: 4 },
     { id: "peri_chicken_wedges", name: "Peri-peri chicken, sweet potato & broccoli", cuisine: "simple", items: [["chicken_breast", 220], ["sweet_potato", 175], ["broccoli", 120], ["peri_sauce", 25], ["peri_rub", 4]], proteinAnchor: "chicken_breast", carbAnchor: "sweet_potato", time: 22 },
-    { id: "tikka_naan", name: "Chicken & chickpea tikka masala with naan", cuisine: "indian", items: [["chicken_breast", 200], ["tikka_sauce", 150], ["chickpeas", 100], ["naan", 1], ["spinach", 100]], proteinAnchor: "chicken_breast", carbAnchor: "naan", time: 22 },
+    { id: "tikka_naan", name: "Chicken tikka masala with naan", cuisine: "indian", items: [["chicken_breast", 200], ["tikka_sauce", 150], ["naan", 1], ["spinach", 100]], proteinAnchor: "chicken_breast", carbAnchor: "naan", time: 22 },
     { id: "mince_pasta", name: "Beef mince & spinach rigatoni", cuisine: "italian", items: [["beef_mince_5", 250], ["pasta", 110], ["pasta_sauce", 150], ["spinach", 100]], proteinAnchor: "beef_mince_5", carbAnchor: "pasta", time: 20 },
-    { id: "chilli_naan", name: "Beef & bean chilli with naan", cuisine: "mexican", items: [["beef_mince_5", 250], ["kidney_beans", 150], ["pasta_sauce", 120], ["spinach", 80], ["naan", 1], ["peri_rub", 3]], proteinAnchor: "beef_mince_5", carbAnchor: "naan", time: 20 },
+    { id: "chilli_naan", name: "Beef chilli with naan", cuisine: "mexican", items: [["beef_mince_5", 250], ["pasta_sauce", 150], ["spinach", 80], ["naan", 1], ["peri_rub", 4]], proteinAnchor: "beef_mince_5", carbAnchor: "naan", time: 20 },
     { id: "chicken_pasta", name: "Creamy chicken, broccoli & spinach rigatoni", cuisine: "italian", items: [["chicken_breast", 200], ["pasta", 110], ["greek_yoghurt", 60], ["broccoli", 100], ["spinach", 60]], proteinAnchor: "chicken_breast", carbAnchor: "pasta", time: 20 },
-    { id: "teriyaki_rice_dinner", name: "Teriyaki chicken, rice, broccoli & edamame", cuisine: "japanese", items: [["chicken_breast", 220], ["rice", 250], ["broccoli", 120], ["edamame", 60], ["teriyaki_sauce", 30]], proteinAnchor: "chicken_breast", carbAnchor: "rice", time: 15 },
+    { id: "soy_rice_dinner", name: "Soy-sesame chicken, rice, broccoli & edamame", cuisine: "japanese", items: [["chicken_breast", 220], ["rice", 250], ["broccoli", 120], ["edamame", 60], ["soy_sauce", 20], ["sesame_oil_g", 5]], proteinAnchor: "chicken_breast", carbAnchor: "rice", time: 15 },
+    { id: "salmon_greens_rice", name: "Crispy-skin salmon, rice & broccoli", cuisine: "japanese", items: [["salmon", 240], ["rice", 250], ["broccoli", 120], ["soy_sauce", 10], ["sesame_oil_g", 3]], proteinAnchor: "salmon", carbAnchor: "rice", time: 18, max: 1 },
+    { id: "salmon_noodles", name: "Salmon & edamame wok noodles", cuisine: "chinese", items: [["salmon", 240], ["wok_noodles", 1], ["edamame", 60], ["broccoli", 80], ["soy_sauce", 15], ["sesame_oil_g", 5]], proteinAnchor: "salmon", carbAnchor: "wok_noodles", time: 18, max: 1 },
+    { id: "xo_prawn_noodles", name: "XO prawn wok noodles", cuisine: "chinese", items: [["prawns", 200], ["wok_noodles", 1], ["broccoli", 120], ["soy_sauce", 10], ["xo_sauce", 20]], proteinAnchor: "prawns", carbAnchor: "wok_noodles", time: 12 },
+    { id: "prawn_fried_rice", name: "Prawn & egg fried rice", cuisine: "chinese", items: [["prawns", 200], ["eggs", 2], ["rice", 250], ["broccoli", 100], ["spinach", 50], ["olive_oil_g", 5], ["soy_sauce", 10]], proteinAnchor: "prawns", carbAnchor: "rice", time: 15 },
+    { id: "beef_noodles", name: "Beef & broccoli wok noodles", cuisine: "chinese", items: [["beef_mince_5", 250], ["wok_noodles", 1], ["broccoli", 120], ["soy_sauce", 20], ["sesame_oil_g", 5]], proteinAnchor: "beef_mince_5", carbAnchor: "wok_noodles", time: 15 },
   ],
 };
 
@@ -827,6 +827,24 @@ function hits(text, word) {
   let s = text;
   for (const f of FALSE_FRIENDS[word] || []) s = s.split(f).join("");
   return s.includes(word);
+}
+
+/** Templates that use any of these exact ingredient ids. Used by "Skip this shop": the item is
+ *  off this week's list, so the meals that need it are not planned. */
+export function excludeIngredients(ids = []) {
+  if (!ids.length) return {};
+  const blocked = {};
+  Object.entries(templates).forEach(([slot, list]) => {
+    blocked[slot] = list.filter((tpl) => tpl.items.some(([id]) => ids.includes(id))).map((tpl) => tpl.id);
+  });
+  return blocked;
+}
+
+/** Two blocked maps ({slot: [template ids]}) as one. */
+export function mergeBlocked(a = {}, b = {}) {
+  const out = {};
+  for (const slot of new Set([...Object.keys(a), ...Object.keys(b)])) out[slot] = Array.from(new Set([...(a[slot] || []), ...(b[slot] || [])]));
+  return out;
 }
 
 /** Templates that use any disliked ingredient are never selected. */

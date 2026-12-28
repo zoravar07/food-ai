@@ -30,8 +30,8 @@ top-up stops. Big foodie — lunches and dinners must
 vary. Breakfast is the same granola bowl most days, by his choice.
 Shops on Ocado. Buys no fresh fruit or veg: frozen and tinned only. Often has
 no time to cook, so the library leans on assembly and microwave meals.
-Microwave rice pouches only, never dry rice. Jason's sourdough for toast and
-sandwiches. No tinned fish of any kind.
+Microwave rice pouches only, never dry rice. Amoy wok noodle pouches (one per meal) are the other planner carb. Jason's sourdough for toast and
+sandwiches. No tinned fish of any kind. No tinned pulses or tomatoes (coconut milk and passata stay), no sweet sauces, no peas.
 
 Whey is a standalone shake, never mixed into food. Creatine daily (no calories).
 Dislikes corn. Fruit once or twice a week, not daily (`FRUIT_PER_WEEK`).
@@ -208,6 +208,17 @@ Carb scaling is breakfast only. The calorie gap is closed from breakfast, milk, 
 sourdough and eggs (`CHEAP_FILLERS`); if the day is still short it shows short. check.mjs asserts it.
 The Plan tab steps days with Prev/Next buttons; there is no swipe. Tab bar is a solid dock (flex child
 of `.app`), Log sheets and the undo toast sit above it.
+
+## Ingredient list (Dec 2026)
+
+Salmon is the whole 240g pack per meal; prawns are 200g, two meals per 400g bag (prefer the biggest raw
+peeled king prawns at the lowest price per kg that week); edamame is M&S fresh (short life, planned early
+in the week); noodles are one Amoy pouch per meal, two to a pack; XO sauce is `home: true` in `products`,
+so it is never on the shop list and costs nothing. Burgers are Ocado Reduced Fat quarter pounders in Ocado
+Large Seeded buns. Snacks are pepperoni only (30g a day, Ocado 130g pack). Coconut water is a category: the
+cheapest 1L that week. The catalogue (`docs/v2/build_catalogue.py`, then `export_js.py`) and `foodDatabase.js`
+move together. "Skip" on a Shop row (`skipShop` in App.jsx) takes the ingredient off that week's list and
+rebuilds the draft without the meals that use it (`excludeIngredients`); it is per week, on this device.
 
 ## Hob settings
 

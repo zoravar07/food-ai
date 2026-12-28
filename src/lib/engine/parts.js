@@ -26,7 +26,7 @@ export const CARBS = {
   naan:     { key: "naan",       app: "naan", name: "naan", g: 1, unit: "each", hob: "naan" },
   wrap:     { key: "wraps",      app: "tortilla", name: "wraps", g: 2, unit: "each", hob: null },
   sourdough:{ key: "sourdough",  app: "sourdough", name: "sourdough", g: 2, unit: "each", hob: null },
-  bun:      { key: "burger_buns",app: "burger_bun", name: "brioche bun", g: 1, unit: "each", hob: "bun" },
+  bun:      { key: "burger_buns",app: "burger_bun", name: "seeded bun", g: 1, unit: "each", hob: "bun" },
   sweetpot: { key: "sweet_potato", app: "sweet_potato", name: "sweet potato", g: 175, hob: null },
   wedges:   { key: "wedges",     app: null,   name: "potato wedges", g: 180, hob: null },
   oats:     { key: "oats",       app: "oats", name: "oats", g: 50, hob: null },
@@ -41,12 +41,9 @@ export const VEG = {
   mixed:    { key: "mixed_veg_frozen",app: null,       name: "mixed veg", g: 100 },
 };
 
-// Stretchers add bulk and a little protein to a meal. Never the anchor.
-export const STRETCH = {
-  kidney: { key: "kidney_beans", app: "kidney_beans", name: "kidney beans", g: 120 },
-  black:  { key: "black_beans",  app: null,           name: "black beans", g: 120 },
-  chickpea: { key: "chickpeas",  app: "chickpeas",    name: "chickpeas", g: 120 },
-};
+// No stretchers: tinned beans and chickpeas are off the ingredient list. Kept as an empty table
+// so the engine's @stretch step simply has nothing to add.
+export const STRETCH = {};
 
 export const FRUIT = {
   berries: { key: "berries_frozen", app: "berries", name: "strawberry", g: 100 },

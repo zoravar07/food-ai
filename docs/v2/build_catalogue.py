@@ -39,17 +39,23 @@ def add(key, q, n, tier, mac, shelf, uses, notes="", alts=()):
                   uses=uses, notes=notes,
                   alternatives=[prod(find(aq, an), why) for aq, an, why in alts])
 
+def manual(key, tier, name, pack, price, mac, shelf, uses, notes="", **extra):
+    """An item whose product and price come from the user, not the scan. Macros are label-typical
+    estimates until the Ocado page is read, so macros_source stays estimate_unverified."""
+    C[key] = dict(key=key, tier=tier, pick=dict(ocado_id=None, name=name, pack=pack, price=price, source="user", **extra.pop("pick", {})),
+                  macros_per_100=dict(zip(["kcal","protein","carbs","fat"], mac)),
+                  shelf_days={"unopened": shelf[0], "opened": shelf[1]}, uses=uses, notes=notes, alternatives=[], **extra)
+
 # ---------- PROTEIN (weekly) ----------
 add("chicken_breast", "chicken breast fillets", "Breast Fillets 650g", "weekly", (106,24,0,1.1), (4,2),
     ["all"], "Buy 2. Freeze the second pack on delivery day if it's for meals after day 3.",
     [("chicken breast fillets", "2 Skinless", "Smaller 350g top-up"),
      ("chicken breast fillets", "Chunks", "Pre-diced, saves prep, but £10/kg vs £7.62")])
-add("beef_mince_5", "frozen beef mince 5%", "M&S Beef Mince 5% Fat Frozen", "freezer", (125,21,0,5), (90,1),
-    ["italian","mexican","indian","chinese","korean"], "Frozen 750g is cheaper per kg than fresh and lasts months.",
-    [("lean beef mince 5% fat", "Fresher For Longer Lean Beef", "Fresh 500g if frozen is out")])
-add("beef_burgers", "ocado beef burgers quarter pounder", "4 Quarter Pounder", "weekly", (250,17,1,20), (5,1),
-    ["american"], "Bought almost every week.",
-    [("ocado beef burgers quarter pounder", "Reduced Fat", "Lower fat, 60p more")])
+add("beef_mince_5", "lean beef mince 5% fat", "Fresher For Longer Lean Beef", "weekly", (137,22,0,5), (7,1),
+    ["italian","mexican","chinese"], "Ocado Fresher For Longer 5% 500g, always. One meal is half the pack (250g).", [])
+add("beef_burgers", "ocado beef burgers quarter pounder", "Reduced Fat", "weekly", (205,20,3,12.5), (5,1),
+    ["american"], "Ocado Reduced Fat Quarter Pounders 454g, 4 patties. Bought almost every week.",
+    [("ocado beef burgers quarter pounder", "Ocado 4 Quarter Pounder", "Full fat, 60p cheaper")])
 add("eggs", "ocado medium free range eggs", "Medium Free Range Eggs", "weekly", (131,12.6,0.1,9), (28,28),
     ["all"], "12-pack. Pick the 12, not the 6 (25p vs 31p each).",
     [("ocado medium free range eggs", "Large Free Range Eggs", "Large if medium is out")])
@@ -63,7 +69,7 @@ add("milk", "semi skimmed milk 4 pints", "Semi Skimmed Milk 4 Pi", "weekly", (46
     ["breakfast","smoothie"], "4 pint is 77p/L vs £1.14/L for 2 pint.",
     [("semi skimmed milk 4 pints", "Semi Skimmed Milk 2 Pi", "Only if a week needs under 1L")])
 add("coconut_water", "coconut water 1 litre", "Innocent Coconut Water", "weekly", (19,0,4.5,0), (180,3),
-    ["drink"], "Innocent at £2.50 on offer (normally £4.30).",
+    ["drink"], "A category, not one product: pick whichever 1L is cheapest or on offer that week (usually about £2.50).",
     [("coconut water 1 litre", "Vita Coco", "When the Innocent offer ends — same price as Innocent full price")])
 add("protein_granola", "surreal granola", "Choco", "weekly", (390,30,30,15), (90,30),
     ["breakfast"], "1 pack = 1 week.",
@@ -82,18 +88,17 @@ add("rigatoni", "rigatoni pasta 500g", "Napolina", "cupboard", (355,12,71,1.5), 
     [("penne pasta 1kg", "Ocado Penne Pasta 500g", "69p, half the price")])
 add("sourdough", "jason's sourdough", "Great White", "weekly", (240,8.5,47,1.2), (5,5),
     ["breakfast","sandwich"], "Lasts ~5 days. Plan toast/sandwich meals inside that window, or freeze half.", [])
-add("burger_buns", "brioche burger buns", "M&S 4 Brioche", "weekly", (330,9,50,9), (5,5),
-    ["american"], "£1.50 vs £2.85 for Warburtons seeded.",
-    [("brioche burger buns", "Warburtons Brioche Burger Buns", "If M&S is out")])
+add("burger_buns", "brioche burger buns", "Ocado Large Seeded", "weekly", (290,11,47,6), (7,7),
+    ["american"], "Ocado Large Seeded Burger Buns, 4-pack, £1.00. Not brioche.", [])
 add("naan", "naan bread", "Plain Naan", "per_plan", (290,8.5,50,6), (7,3),
     ["indian"], "Only in curry weeks. Freezes fine.",
     [("naan bread", "Garlic & Coriander", "Same price")])
 add("wraps", "plain tortilla wraps", "Old El Paso", "per_plan", (300,8,52,6.5), (14,5),
     ["mexican","middle_eastern"], "Only when a wrap meal is planned.",
     [("plain tortilla wraps", "Mission Protein", "More protein, 6 not 8")])
-add("noodles", "straight to wok noodles", "Blue Dragon Medium Wok", "per_plan", (150,4.5,30,1.5), (180,1),
-    ["chinese","korean","thai","japanese"], "No cooking, straight in the pan.",
-    [("straight to wok noodles", "Amoy Straight To Wok Medium", "If Blue Dragon is out")])
+add("noodles", "straight to wok noodles", "Amoy Straight To Wok Medium", "per_plan", (140,4.5,29,0.9), (180,1),
+    ["chinese","korean","thai","japanese"], "Amoy Straight to Wok, 2 x 150g, £2.15 (medium; udon or rice are the same price). One pouch is one portion, so a pack is two meals. A planner carb like the rice pouch.",
+    [("straight to wok noodles", "Amoy Straight To Wok Udon", "Thicker, same price")])
 add("gnocchi", "gnocchi", "Dell'Ugo Fresh Potato", "per_plan", (155,4,33,0.3), (21,2),
     ["italian"], "3 minutes in a pan. Good fast carb swap for pasta.", [])
 add("sweet_potato", "diced sweet potato", "M&S Sweet Potato Frozen", "freezer", (86,1.6,20,0.1), (180,1),
@@ -107,8 +112,6 @@ add("oats", "porridge oats", "Quaker", "cupboard", (375,11,60,8), (365,90),
 # ---------- FROZEN VEG / FRUIT (freezer) ----------
 add("spinach_frozen", "frozen spinach", "Ocado Frozen Leaf Spinach", "freezer", (23,2.9,0.4,0.4), (365,1),
     ["indian","italian","all"], "900g for £1.70.", [("frozen spinach", "M&S Whole Leaf", "750g £1.50")])
-add("edamame", "frozen edamame beans", "Ocado Frozen Edamame", "freezer", (121,11,7,5), (365,1),
-    ["japanese","chinese","korean"], "", [])
 add("broccoli_frozen", "frozen broccoli florets", "Frozen Broccoli Florets 1kg", "freezer", (34,2.8,4,0.4), (365,1),
     ["all"], "1kg for £1.30.", [])
 add("peas_frozen", "frozen peas", "Ocado Frozen Garden Peas", "freezer", (66,5.5,8,1), (365,1),
@@ -129,14 +132,7 @@ add("mango_frozen", "frozen mango chunks", "Ocado Frozen Mango", "freezer", (60,
     ["smoothie"], "Smoothie rotation.", [])
 
 # ---------- TINS (cupboard) ----------
-add("chickpeas", "chickpeas tin", "Ocado Chickpeas in Water", "cupboard", (115,7,13,2.6), (730,3),
-    ["indian","middle_eastern"], "45p.", [])
-add("kidney_beans", "red kidney beans tin", "Ocado Red Kidney Beans", "cupboard", (110,8,15,0.6), (730,3),
-    ["mexican"], "39p.", [])
-add("black_beans", "black beans tin", "Ocado Black Beans", "cupboard", (115,8,15,0.5), (730,3),
-    ["mexican"], "47p.", [])
-add("chopped_tomatoes", "chopped tomatoes tin", "Ocado Italian Chopped", "cupboard", (22,1.2,3.5,0.1), (730,3),
-    ["italian","indian","mexican"], "47p.", [])
+# Tins are out except coconut milk and the passata carton (his final ingredient list, Dec 2026).
 add("passata", "passata", "Ocado Italian Passata", "cupboard", (30,1.3,5,0.2), (730,5),
     ["italian"], "80p.", [])
 add("coconut_milk", "coconut milk tin", "Tropical Sun 100% Natural", "per_plan", (180,1.5,2.5,18), (730,3),
@@ -146,18 +142,12 @@ add("coconut_milk", "coconut milk tin", "Tropical Sun 100% Natural", "per_plan",
 
 # ---------- ALWAYS-KEPT SAUCES & OILS (cupboard) ----------
 add("soy_sauce", "soy sauce", "M&S Dark Soy", "cupboard", (60,6,8,0), (730,365), ["chinese","japanese","korean","thai"], "", [("soy sauce","Kikkoman","Better flavour, nearly 3x the price")])
-add("teriyaki", "teriyaki sauce", "Blue Dragon Teriyaki", "cupboard", (150,2,35,0), (365,180), ["japanese"], "", [("teriyaki sauce","Lee Kum Kee","£2.07 on offer")])
 add("sesame_oil", "toasted sesame oil", "Lee Kum Kee Pure Sesame", "cupboard", (900,0,0,100), (730,365), ["chinese","japanese","korean"], "", [])
 add("olive_oil_spray", "olive oil spray", "Filippo Berio Extra Virgin", "cupboard", (820,0,0,91), (730,365), ["all"], "Half price at £2.50. Lasts ~3 weeks.", [])
-add("honey", "honey squeezy", "Hilltop Honey Blossom", "cupboard", (330,0.3,82,0), (730,730), ["smoothie","korean","chinese"], "", [])
 add("peanut_butter", "peanut butter crunchy", "Pip & Nut Crunchy Peanut Butter 1kg", "cupboard", (610,28,10,49), (365,90), ["breakfast","smoothie","thai"], "1kg on offer at £5.95 — half the per-kg price of the 300g.", [("peanut butter crunchy","Pip & Nut Crunchy Peanut Butter 300g","Smaller jar")])
 add("sriracha", "sriracha", "Thai Dragon Sriracha", "cupboard", (100,2,20,1), (730,365), ["all"], "", [])
-add("sweet_chilli", "sweet chilli sauce", "Thai Dragon Sweet Chilli", "cupboard", (230,0.5,55,0.3), (730,365), ["thai","chinese"], "", [])
 add("light_mayo", "light mayonnaise", "Hellmann's Light Squeezy", "cupboard", (260,0.7,7,25), (365,90), ["american","sandwich"], "", [])
-add("stock_cubes", "chicken stock cubes", "Knorr 8 x 10g", "cupboard", (0,0,0,0), (730,730), ["all"], "", [])
-add("cornflour", "cornflour", "M&S Cornflour", "cupboard", (350,0.5,87,0.1), (730,730), ["chinese"], "Thickens stir-fry sauces.", [])
 add("oyster_sauce", "oyster sauce", "Lee Kum Kee Panda", "cupboard", (110,2,25,0), (730,180), ["chinese"], "", [])
-add("hoisin", "hoisin sauce", "Lee Kum Kee Sweet Hoisin", "cupboard", (220,2,45,3), (730,180), ["chinese"], "", [])
 add("fish_sauce", "fish sauce", "Healthy Boy", "cupboard", (35,5,4,0), (730,365), ["thai"], "Keeps for a year once open.", [])
 add("lime_juice", "lime juice", "M&S Lime Juice", "cupboard", (25,0.4,1.5,0.1), (365,60), ["thai","mexican"], "Replaces fresh limes.", [])
 add("lemon_juice", "lemon juice", "M&S Lemon Juice", "cupboard", (22,0.4,1.6,0.1), (365,60), ["middle_eastern","italian"], "", [])
@@ -189,13 +179,24 @@ add("fajita_seasoning", "fajita seasoning", "Santa Maria Medium Fajita", "per_pl
 add("pesto", "green pesto", "Filippo Berio Classic Pesto 190g", "per_plan", (450,5,5,45), (365,5), ["italian"], "Goes off in ~5 days once open — plan 2 pesto meals close together.", [])
 add("peri_peri", "peri peri sauce", "Nando's Peri-Peri Sauce Medium", "per_plan", (90,1,10,5), (365,90), ["american","portuguese"], "500g on offer is better value than the 125g.", [])
 add("tahini", "tahini", "Epicure", "per_plan", (600,17,20,53), (365,180), ["middle_eastern"], "", [])
-add("mirin", "mirin", "Kikkoman", "per_plan", (230,0,50,0), (365,180), ["japanese"], "", [])
 add("mozzarella", "grated mozzarella", "M&S Grated Mozzarella", "per_plan", (280,20,2,21), (14,5), ["italian","mexican"], "Grated, for wraps and pasta bakes.", [("grated mozzarella","Ocado Mozzarella","150g ball, £1.60 — tear it instead")])
 add("smoked_paprika", "smoked paprika", "Bart Sweet Smoked", "cupboard", (300,14,35,13), (730,365), ["mexican","all"], "Has to be smoked — East End only sells plain paprika.", [("smoked paprika","East End Paprika","Plain, not smoked — £1.10")])
 add("cheddar_light", "light cheddar grated", "Cathedral City High Protein Half Fat", "per_plan", (270,32,1,15), (30,5), ["mexican","sandwich"], "High-protein half-fat.", [])
 add("guacamole", "guacamole", "Ocado Guacamole", "per_plan", (150,1.5,5,14), (7,2), ["mexican"], "£1.40 vs £2.50 Holy Moly.", [("guacamole","Holy Moly Guacamole Jalapeno","His usual — £1.10 more")])
 add("pepperoni", "sliced pepperoni", "Ocado Sliced Spicy Pepperoni", "per_plan", (450,22,1,40), (30,5), ["snack"], "Snack, not a meal ingredient. 130g for £2.35 vs Properoni 80g £2.70.", [("sliced pepperoni","Properoni Classic","His usual")])
 
+# ---------- ADDED (his final ingredient list, Dec 2026) ----------
+manual("salmon", "weekly", "Ocado 2 Salmon Skin On Mid/Tail Fillets", "240g", 4.55, (208,20,0,13), (2,1),
+    ["japanese","chinese"], "One meal is the whole pack (2 fillets). Freezable on delivery day.", freezable=True)
+manual("prawns", "freezer", "Tiger Delight Large Raw Peeled King Prawns", "400g", 6.00, (70,16,0,0.7), (180,1),
+    ["chinese","thai"], "Two meals of 200g. Rule: of the raw peeled king prawns on offer, prefer the biggest with the lowest price per kg that week.", freezable=True)
+manual("edamame", "weekly", "M&S Edamame Beans", "160g", 2.20, (125,12,6,5.5), (5,1),
+    ["japanese","chinese"], "Chilled, not frozen, so it only lasts a few days: planned early in the week.")
+manual("xo_sauce", "home", "XO sauce (from home)", "", 0.0, (420,14,20,31), (365,365),
+    ["chinese"], "He brings it from home. A cupboard item that never goes on the shop list.")
+
+# macros I am not asserting from a label: these keep the estimate and are flagged unverified
+CHANGED = {"beef_mince_5", "beef_burgers", "burger_buns", "noodles"}
 
 # ---- merge in what the Ocado product pages say (run parse_nutrition.py first) -------------
 # Macros, list price, offer, Ocado's guaranteed life and freezing come from the page itself.
@@ -207,6 +208,8 @@ if os.path.exists("nutrition_scraped.json"):
     SC = json.load(open("nutrition_scraped.json"))
     for k, it in C.items():
         s = SC.get(k)
+        if k in CHANGED: it['macros_source'] = 'estimate_unverified'; continue
+        if k in ('salmon','prawns','edamame','xo_sauce'): continue
         if not s: continue
         n = s.get("nutrition") or {}
         est = it["macros_per_100"]
@@ -245,7 +248,8 @@ out = {"generated_from": "Ocado scan, " + json.load(open("zofood_ocado_scan.json
        "tiers": {"cupboard": "always kept, restock when empty",
                  "freezer": "frozen staple, restock when low",
                  "weekly": "perishable core, bought most weeks",
-                 "per_plan": "bought only in weeks a planned meal uses it"},
+                 "per_plan": "bought only in weeks a planned meal uses it",
+                 "home": "from home, never on the shop list"},
        "items": C}
 json.dump(out, open("ingredient_catalogue.json", "w"), indent=1, ensure_ascii=False)
 from collections import Counter
