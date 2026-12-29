@@ -151,3 +151,15 @@ export function parseBulk(text = "") {
   }
   return rows;
 }
+
+/**
+ * The freezer packets the planner may use this week, or undefined. Placed automatically: no switch.
+ * Only inside the home-meal window and only while stock is left. 3 or 4 a week, spread over the
+ * packets and weeks that are actually left.
+ */
+export function homePlanOptions(home, { today, window = DEFAULT_WINDOW } = {}) {
+  if (!home || !home.loaded || home.needsSetup || !(home.varieties || []).length) return undefined;
+  const s = summarise({ varieties: home.varieties, ledger: home.ledger || [], today, window });
+  if (s.phase === "after" || s.packetsLeft <= 0) return undefined;
+  return { varieties: home.varieties, counts: s.counts, perWeek: Math.min(4, Math.max(3, Math.round(s.perWeekToSpread))) };
+}

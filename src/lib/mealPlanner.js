@@ -29,6 +29,7 @@ const INGREDIENT_MIN_G = { chicken_breast: 300, beef_mince_5: 250, salmon: 240, 
 // Last resort only (a swap the user asked for that cannot otherwise fit the cap).
 const HARD_MIN_G = { chicken_breast: 200, beef_mince_5: 200, salmon: 240, prawns: 200 };
 const INGREDIENT_MAX_G = {
+  eggs: 3,   // 3 eggs a meal x 4 egg meals = one box of 12, never two
   chicken_breast: 300, beef_mince_5: 250, salmon: 240, prawns: 200, wok_noodles: 1, teriyaki_sachet: 1, hoisin_sachet: 1, mirin_sachet: 1,
   // Rice is up to two pouches and pasta 200g dry: one pouch was the binding
   // limit on lunch in a third of planned days.
@@ -141,10 +142,78 @@ export const fruitCount = (week) => week.reduce((n, d) => n + d.meals.filter(has
  *  the week (0 = delivery day). Diced sweet potato on day 6, say. */
 export const lateOn = (tpl, dayIdx) => (tpl?.items || []).some(([id]) => tooLate(id, dayIdx));
 
+// ---- agreed rules (BUILD_BRIEF, MEAL_ENGINE, notes) -------------------------------------------
+/** Burgers at most once a week. */
+export const BURGERS_MAX = 1;
+/** Eggs in at most 4 meals a week, and never more than one box of 12. */
+export const EGG_MEALS_MAX = 4;
+export const EGGS_MAX = 12;
+/** The same meal never twice within 3 days (so never twice in a row). */
+export const REPEAT_DAYS = 2;
+const REPEAT_SLOTS = ["Breakfast", "Lunch", "Dinner"];
+const eggsIn = (m) => (m?.items || []).filter(([id]) => id === "eggs").reduce((a, [, q]) => a + q, 0);
+const hasBurger = (m) => (m?.items || []).some(([id]) => id === "qp_burger");
+/** The main proteins that count towards "at least 3 a week": chicken, 5% mince, salmon or prawns
+ *  (one of them a week, alternating) and a burger (once). Eggs do not count: they are the cheap filler. */
+export const MEAT_KINDS = { chicken_breast: "chicken", beef_mince_5: "mince", salmon: "fish", prawns: "fish", qp_burger: "burger" };
+export const meatKinds = (week) => new Set(Object.keys(proteinCounts(week)).map((p) => MEAT_KINDS[p]).filter(Boolean));
+
+/** Counts of each agreed rule broken in `week` (0 everywhere = clean). `pinned` meals are exempt:
+ *  he asked for those. */
+export function ruleBreaks(week, pins = []) {
+  const pinned = (d, m) => pins.some((p) => p.day === d.day && p.slot === m.slot);
+  const b = { burgers: 0, eggMeals: 0, eggs: 0, repeats: 0, meats: 0, overUsed: 0, fish: 0 };
+  const all = week.flatMap((d, di) => d.meals.map((m) => ({ d, di, m })));
+  b.burgers = Math.max(0, all.filter((x) => hasBurger(x.m)).length - BURGERS_MAX);
+  const eggMeals = all.filter((x) => eggsIn(x.m) > 0);
+  b.eggMeals = Math.max(0, eggMeals.length - EGG_MEALS_MAX);
+  b.eggs = Math.max(0, eggMeals.reduce((a, x) => a + eggsIn(x.m), 0) - EGGS_MAX);
+  const reps = all.filter((x) => REPEAT_SLOTS.includes(x.m.slot) && !x.m.eatOut && !x.m.dropped);
+  for (let i = 0; i < reps.length; i++) for (let j = i + 1; j < reps.length; j++) {
+    if (reps[i].m.id === reps[j].m.id && Math.abs(reps[i].di - reps[j].di) <= REPEAT_DAYS && !pinned(reps[i].d, reps[i].m) && !pinned(reps[j].d, reps[j].m)) b.repeats++;
+  }
+  b.meats = Math.max(0, 3 - meatKinds(week).size);
+  // No protein past its meal limit (3 lunches/dinners; chicken 4; burgers 1).
+  Object.entries(proteinCounts(week)).forEach(([p, n]) => { if (n > proteinMax(p)) b.overUsed += n - proteinMax(p); });
+  // One fish a week: salmon or prawns, not both.
+  b.fish = PREMIUM.filter((p) => proteinCounts(week)[p]).length > 1 ? 1 : 0;
+  return b;
+}
+export const ruleBreakTotal = (week, pins) => Object.values(ruleBreaks(week, pins)).reduce((a, n) => a + n, 0);
+
+/** Would `tpl` in `slot` on day `di` break burgers, eggs or repeats? (Meat kinds are a whole-week
+ *  property and are scored, not gated, so a swap can still trade one meat for another.) */
+function breaksAgreed(week, di, slot, tpl) {
+  const cur = week[di]?.meals.find((m) => m.slot === slot);
+  const others = week.flatMap((d, i) => d.meals.map((m) => ({ i, m, self: i === di && m.slot === slot }))).filter((x) => !x.self);
+  if (hasBurger(tpl) && others.filter((x) => hasBurger(x.m)).length + 1 > BURGERS_MAX) return true;
+  const e = eggsIn(tpl);
+  if (e > 0) {
+    const eo = others.filter((x) => eggsIn(x.m) > 0);
+    if (eo.length + 1 > EGG_MEALS_MAX || eo.reduce((a, x) => a + eggsIn(x.m), 0) + e > EGGS_MAX) return true;
+  }
+  if (REPEAT_SLOTS.includes(slot) && !tpl.eatOut && !tpl.dropped
+    && others.some((x) => REPEAT_SLOTS.includes(x.m.slot) && Math.abs(x.i - di) <= REPEAT_DAYS && x.m.id === tpl.id)) return true;
+  void cur;
+  return false;
+}
+
+function agreedBlocked(placed, di, slot, tpl, skipRepeat = false) {
+  const others = placed.filter((x) => !(x.di === di && x.slot === slot));
+  if (hasBurger(tpl) && others.filter((x) => hasBurger(x.m)).length + 1 > BURGERS_MAX) return true;
+  const e = eggsIn(tpl);
+  if (e > 0) {
+    const eo = others.filter((x) => eggsIn(x.m) > 0);
+    if (eo.length + 1 > EGG_MEALS_MAX || eo.reduce((a, x) => a + eggsIn(x.m), 0) + e > EGGS_MAX) return true;
+  }
+  return !skipRepeat && REPEAT_SLOTS.includes(slot) && others.some((x) => REPEAT_SLOTS.includes(x.slot) && Math.abs(x.di - di) <= REPEAT_DAYS && x.m.id === tpl.id);
+}
+
 /** Can `tpl` go in `slot` on day `di` of `week` without food going off or
  *  the week going over its fruit? Every pass that moves meals asks this. */
 export function fitsDay(week, di, slot, tpl) {
   if (lateOn(tpl, di)) return false;
+  if (breaksAgreed(week, di, slot, tpl)) return false;
   if ((slot === "Lunch" || slot === "Dinner") && tpl.flavour) {
     const have = flavoursInWeek(week, di, slot);
     if (!have.has(tpl.flavour) && have.size >= MAX_FLAVOURS) return false;
@@ -247,7 +316,9 @@ export const mainProtein = (tpl) => {
 export const PROTEIN_MAX_MEALS = 3;
 /** Eggs get a fourth: with salmon and prawns taking turns there are only five proteins for 14 meals,
  *  so three each cannot fill a week. Eggs are the cheapest and the only one that is not a pack. */
-export const proteinMax = (p) => (p === "eggs" ? 4 : PROTEIN_MAX_MEALS);
+/** Chicken and mince may reach 4 meals: 4 x 300g is 1.2kg of two 650g packs, and 4 x 250g is exactly two 500g packs.
+ *  Without that, five proteins cannot fill 14 lunches and dinners once eggs are capped at 4 meals and burgers at 1. */
+export const proteinMax = (p) => (p === "eggs" ? EGG_MEALS_MAX : p === "qp_burger" ? BURGERS_MAX : (p === "chicken_breast" || p === "beef_mince_5") ? 4 : PROTEIN_MAX_MEALS);
 /** Salmon (£4.55 a meal) and prawns (£3 a meal) are the treats. At £65 a week there is room for one
  *  pack of one of them, so a week has salmon or prawns, not both. */
 export const PREMIUM = ["salmon", "prawns"];
@@ -315,12 +386,15 @@ const needsFreezing = (tpl, dayIdx) => tpl.items.some(([id]) => {
   return p?.freezable && p.life !== undefined && dayIdx > p.life;
 });
 
-function pickNonRepeating(list, useCount, expensiveCount, basket = {}, blockedIds = [], ok = () => true, dayIdx = 0) {
+function pickNonRepeating(list, useCount, expensiveCount, basket = {}, blockedIds = [], ok = () => true, dayIdx = 0, hard = () => true, mid = () => true, safe = () => true) {
   // Dislikes are absolute. Freshness and the fruit limit only give way if
   // literally nothing else is left in the slot.
   const unblocked = list.filter((t) => !blockedIds.includes(t.id));
   const fits = unblocked.filter(ok);
-  const allowed = fits.length ? fits : unblocked;
+  // If nothing satisfies everything, drop the soft limits (flavours, fruit, freshness) before the agreed rules.
+  // Order of giving way: flavour limit first, then freshness and fruit, and the agreed rules last.
+  const tier = [fits, unblocked.filter(mid), unblocked.filter(safe), unblocked.filter(hard)].find((l) => l.length);
+  const allowed = tier || unblocked;
   const capped = (t) => t.items.some(([id]) => WEEKLY_CAP[id] && (expensiveCount[id] || 0) >= WEEKLY_CAP[id]);
   const options = allowed.filter((t) => (useCount[t.id] || 0) < maxUses(t) && !capped(t));
   // Never fall back to the full list — a disliked meal must never be planned.
@@ -838,17 +912,71 @@ export function generateCandidateWeek(targets, budgetCap = 65, options = {}) {
   }));
   days.forEach((day) => ["Lunch", "Dinner"].forEach((slot) => { const tpl = pinnedTpl(day, slot); if (tpl && mainProtein(tpl)) proteinUsed[mainProtein(tpl)] = (proteinUsed[mainProtein(tpl)] || 0) + 1; }));
 
+  // Breakfast has few meals, and fruit, freshness, eggs and "not twice in 3 days" all squeeze it, so a
+  // greedy pick paints itself into a corner by day 5. Search the whole week of breakfasts at once.
+  const bfPlan = (() => {
+    const pool = templates.breakfast.filter((t) => !t.optional && !(blocked.breakfast || []).includes(t.id));
+    const fixed = days.map((day) => (isOut(day, "Breakfast") ? "out" : pinnedTpl(day, "Breakfast")));
+    let fruitLeft = FRUIT_PER_WEEK - fruitUsed, eggsLeft = 2;
+    const seq = [];
+    const gapOk = (di, id) => [...Array(REPEAT_DAYS * 2 + 1).keys()].every((k) => {
+      const j = di - REPEAT_DAYS + k;
+      if (j === di || j < 0 || j >= days.length) return true;
+      const other = j < di ? seq[j] : fixed[j];
+      return !(other && other !== "out" && other.id === id);
+    });
+    const go = (di) => {
+      if (di === days.length) return true;
+      if (fixed[di]) { seq[di] = fixed[di]; return go(di + 1); }
+      const order = pool.map((t) => ({ t, r: Math.random() })).sort((a, b) => a.r - b.r).map((x) => x.t);
+      for (const t of order) {
+        if (lateOn(t, di) || !gapOk(di, t.id)) continue;
+        const fr = hasFruit(t) ? 1 : 0, eg = eggsIn(t) > 0 ? 1 : 0;
+        if (fr > fruitLeft || eg > eggsLeft) continue;
+        fruitLeft -= fr; eggsLeft -= eg; seq[di] = t;
+        if (go(di + 1)) return true;
+        fruitLeft += fr; eggsLeft += eg; seq[di] = null;
+      }
+      return false;
+    };
+    return go(0) ? seq : null;
+  })();
+  const placed = [];   // every meal chosen so far: {di, slot, m}
+  // The whole week of breakfasts is known up front, so lunches and dinners see every egg breakfast.
+  // Pinned meals (a standing burger night) already take their flavour base.
+  pins.forEach((p) => { const t = pinnedTpl(p.day, p.slot); if (t?.flavour && (p.slot === "Lunch" || p.slot === "Dinner")) flavoursUsed.add(t.flavour); });
+  if (bfPlan) bfPlan.forEach((t, di) => { if (t && t !== "out") placed.push({ di, slot: "Breakfast", m: t }); });
+  pins.forEach((p) => { const t = pinnedTpl(p.day, p.slot); if (t) placed.push({ di: days.indexOf(p.day), slot: p.slot, m: t }); });
   const rawWeek = days.map((day, dayIndex) => {
     const choose = (slot) => {
       const k = slot.toLowerCase();
       if (isOut(day, slot)) return outMeal(day, slot);
       if (pinnedTpl(day, slot)) return pinnedTpl(day, slot); // already counted above
+      if (slot === "Breakfast" && bfPlan && bfPlan[dayIndex] && bfPlan[dayIndex] !== "out") {
+        const tpl = bfPlan[dayIndex];
+        used[k][tpl.id] = (used[k][tpl.id] || 0) + 1;
+        if (hasFruit(tpl)) fruitUsed++;
+        addToBasket(basket, tpl);
+        tpl.items.forEach(([id]) => { if (WEEKLY_CAP[id]) expensiveCount[id] = (expensiveCount[id] || 0) + 1; });
+        return tpl;
+      }
       const lunchDinner = slot === "Lunch" || slot === "Dinner";
       const ok = (t) => !lateOn(t, dayIndex) && (!hasFruit(t) || fruitUsed < FRUIT_PER_WEEK)
+        && !agreedBlocked(placed, dayIndex, slot, t)
         && !(lunchDinner && mainProtein(t) && (proteinUsed[mainProtein(t)] || 0) >= proteinMax(mainProtein(t)))
         && !(lunchDinner && PREMIUM.includes(mainProtein(t)) && PREMIUM.some((x) => x !== mainProtein(t) && proteinUsed[x]))
         && !(lunchDinner && t.flavour && !flavoursUsed.has(t.flavour) && flavoursUsed.size >= MAX_FLAVOURS);
-      const tpl = pickNonRepeating(templates[k].filter((t) => !t.optional), used[k], expensiveCount, basket, blocked[k] || [], ok, dayIndex);
+      const premiumClash = (t) => lunchDinner && PREMIUM.includes(mainProtein(t)) && PREMIUM.some((x) => x !== mainProtein(t) && proteinUsed[x]);
+      const flavourClash = (t) => lunchDinner && t.flavour && !flavoursUsed.has(t.flavour) && flavoursUsed.size >= MAX_FLAVOURS;
+      const hard = (t) => !agreedBlocked(placed, dayIndex, slot, t) && !premiumClash(t) && !flavourClash(t)
+        && !(lunchDinner && mainProtein(t) && (proteinUsed[mainProtein(t)] || 0) >= proteinMax(mainProtein(t)));
+      const fresh = (t) => !lateOn(t, dayIndex) && (!hasFruit(t) || fruitUsed < FRUIT_PER_WEEK);
+      const mid = (t) => hard(t) && fresh(t);
+      // Food going off outranks the repeat rule: with a small breakfast pool a repeat is the lesser evil.
+      const safe = (t) => fresh(t) && !premiumClash(t) && !flavourClash(t) && !agreedBlocked(placed, dayIndex, slot, t, true)
+        && !(lunchDinner && mainProtein(t) && (proteinUsed[mainProtein(t)] || 0) >= proteinMax(mainProtein(t)));
+      const tpl = pickNonRepeating(templates[k].filter((t) => !t.optional), used[k], expensiveCount, basket, blocked[k] || [], ok, dayIndex, hard, mid, safe);
+      placed.push({ di: dayIndex, slot, m: tpl });
       used[k][tpl.id] = (used[k][tpl.id] || 0) + 1;
       if (hasFruit(tpl)) fruitUsed++;
       if (lunchDinner && mainProtein(tpl)) proteinUsed[mainProtein(tpl)] = (proteinUsed[mainProtein(tpl)] || 0) + 1;
@@ -949,7 +1077,7 @@ export function generateCandidateWeek(targets, budgetCap = 65, options = {}) {
  * Scores a candidate week: budget compliance first, then macro accuracy, then variety.
  * Lower is better.
  */
-function scoreWeek(week, targets, budgetCap, favour = [], leftovers = {}) {
+function scoreWeek(week, targets, budgetCap, favour = [], leftovers = {}, lastFish = null) {
   const cost = weekCost(week, leftovers);
   let score = 0;
 
@@ -990,6 +1118,10 @@ function scoreWeek(week, targets, budgetCap, favour = [], leftovers = {}) {
   const kinds = Object.keys(pc).length;
   if (kinds < 3) score += (3 - kinds) * 200;
   if (kinds === 3) score += 8;
+  score += ruleBreakTotal(week) * 20000;   // an agreed rule outranks any money saved: the cap step drops a meal instead
+  // Salmon and prawns take turns: the one he had last week is the one to skip.
+  const fishNow = pc.salmon ? "salmon" : pc.prawns ? "prawns" : null;
+  if (fishNow && fishNow === lastFish) score += 30;
   Object.entries(pc).forEach(([p, n]) => { if (n > proteinMax(p)) score += (n - proteinMax(p)) * 200; });
   if ((pc.chicken_breast || 0) > CHICKEN_PREFER) score += ((pc.chicken_breast || 0) - CHICKEN_PREFER) * 25;
 
@@ -1195,6 +1327,8 @@ export function fitToCap(week, targets, budgetCap, { pins = [], blocked = {}, le
         if (!cur || cur.eatOut || held(day.day, slot)) return;
         const next = dropIn(out, di, slot), saving = now - weekCost(next, leftovers);
         if (saving <= 0.01) return;
+        // Never drop the meal that gives the week its third protein (or any other agreed rule).
+        if (ruleBreakTotal(next, pins) > ruleBreakTotal(out, pins)) return;
         const score = saving / (cur.protein + 1);
         if (!best || score > best.score) best = { next, score };
       }));
@@ -1202,6 +1336,25 @@ export function fitToCap(week, targets, budgetCap, { pins = [], blocked = {}, le
     }
     if (!best) break;
     out = best.next;
+  }
+  // A drop can overshoot: it takes the week from, say, £66 to £59. Refill each open slot with the
+  // highest-protein meal that fits the money left and the agreed rules, so a slot stays open only
+  // when nothing affordable fits it.
+  for (let n = 0; n < 8; n++) {
+    let pick = null;
+    out.forEach((day, di) => day.meals.forEach((m) => {
+      if (!m.dropped || held(day.day, m.slot)) return;
+      const k = m.slot.toLowerCase();
+      (templates[k] || []).filter((t) => !t.optional && !(blocked[k] || []).includes(t.id) && fitsDay(out, di, m.slot, t)).forEach((t) => {
+        const next = setMealOnDay(day, m.slot, t, targets);
+        const w = out.map((d, i) => (i === di ? next : d));
+        if (weekCost(w, leftovers) > budgetCap) return;
+        const prot = next.meals.find((x) => x.slot === m.slot)?.protein || 0;
+        if (!pick || prot > pick.prot) pick = { w, prot };
+      });
+    }));
+    if (!pick) break;
+    out = pick.w;
   }
   return out;
 }
@@ -1237,9 +1390,23 @@ export function weeklyOverCap(week, budgetCap, options = {}) {
 }
 
 export function generateWeek(targets, budgetCap = 65, attempts = 60, options = {}) {
-  if (!options.steady) return generateWeekInner(targets, budgetCap, attempts, options);
+  // A finished week must obey the agreed rules. If a run still breaks one, run again (up to 3 times)
+  // and keep the cleanest.
+  const pins = usablePins(options.pins, options.blocked);
+  const once = () => generateWeekInner(targets, budgetCap, attempts, options);
+  const best = () => {
+    let out = null, breaks = Infinity;
+    for (let r = 0; r < 3; r++) {
+      const w = once();
+      const n = w ? ruleBreakTotal(w, pins) : Infinity;
+      if (n < breaks) { out = w; breaks = n; }
+      if (breaks === 0) break;
+    }
+    return out;
+  };
+  if (!options.steady) return best();
   costMode.till = true;
-  try { return generateWeekInner(targets, budgetCap, attempts, options); } finally { costMode.till = false; }
+  try { return best(); } finally { costMode.till = false; }
 }
 
 function generateWeekInner(targets, budgetCap = 65, attempts = 60, options = {}) {
@@ -1263,15 +1430,19 @@ function generateWeekInner(targets, budgetCap = 65, attempts = 60, options = {})
   const varied = (w) => ["Lunch", "Dinner"].every((slot) =>
     new Set(w.map((d) => d.meals.find((m) => m.slot === slot)).filter((m) => m && !m.eatOut).map((m) => m.id)).size >= 3)
     && Object.keys(proteinCounts(w)).length >= 3 && Object.entries(proteinCounts(w)).every(([p, n]) => n <= proteinMax(p))
-    && flavoursInWeek(w).size <= MAX_FLAVOURS;
+    && flavoursInWeek(w).size <= MAX_FLAVOURS
+    && ruleBreakTotal(w, options.pins) === 0;
 
-  for (let i = 0; i < attempts; i++) {
+  let anyClean = false;
+  // If none of the first attempts obeys the agreed rules, keep trying (up to as many again).
+  for (let i = 0; i < attempts * 2; i++) {
+    if (i >= attempts && anyClean) break;
     const candidate = generateCandidateWeek(targets, budgetCap, options);
     // Cost the candidate as it will actually be shopped for — pins already
     // applied inside generateCandidateWeek — so we never accept a week that
     // only looks affordable before the user's rules are honoured.
     const cost = weekCost(candidate, leftovers);
-    const sc = scoreWeek(candidate, targets, budgetCap, options.favour || [], leftovers);
+    const sc = scoreWeek(candidate, targets, budgetCap, options.favour || [], leftovers, options.lastFish || null);
 
     if (sc < bestScore) { bestScore = sc; best = candidate; }
     const better = !bestCompliant || (varied(candidate) && !varied(bestCompliant)) || (varied(candidate) === varied(bestCompliant) && sc < bestCompliantScore);
@@ -1279,8 +1450,11 @@ function generateWeekInner(targets, budgetCap = 65, attempts = 60, options = {})
     const gonePinned = (usablePins(options.pins, options.blocked) || []);
     const stale = candidate.some((d, di) => d.meals.some((m) => !m.eatOut && lateOn(m, di) && !gonePinned.some((p) => p.day === d.day && p.slot === m.slot)));
     if (stale) continue;
-    if (cost <= budgetCap) compliantSeen++;
-    if (cost <= budgetCap && better) {
+    // A week that breaks an agreed rule (10 egg meals, 4 burgers) is never "compliant", however cheap.
+    const clean = ruleBreakTotal(candidate, gonePinned) === 0;
+    if (clean) anyClean = true;
+    if (cost <= budgetCap && clean) compliantSeen++;
+    if (cost <= budgetCap && clean && better) {
       bestCompliantScore = sc;
       bestCompliant = candidate;
     }
@@ -1314,7 +1488,9 @@ function generateWeekInner(targets, budgetCap = 65, attempts = 60, options = {})
     }
     if (weekCost(salvage, leftovers) > budgetCap) {
       const floorWeek = cheapestWeek(targets, budgetCap, options);
-      if (weekCost(floorWeek, leftovers) < weekCost(salvage, leftovers)) salvage = floorWeek;
+      // The floor week is only an option if it obeys the agreed rules; otherwise fitToCap below trims
+      // and, if it has to, leaves a slot open.
+      if (ruleBreakTotal(floorWeek, usablePins(options.pins, options.blocked)) === 0 && weekCost(floorWeek, leftovers) < weekCost(salvage, leftovers)) salvage = floorWeek;
     }
     best = salvage;
   }

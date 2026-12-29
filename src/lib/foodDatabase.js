@@ -33,7 +33,7 @@ export const pantry = [
 
 export const carbs = [
   // Quantities are cooked weight, which is how a microwave pouch is sold (250g).
-  { id: "rice", name: "Microwave basmati rice", kcal: 143, protein: 2.9, carbs: 28.2, fat: 1.9, fibre: 0.7, potassium: 35, sodium: 10, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 270 },
+  { id: "rice", name: "Microwave jasmine rice", kcal: 143, protein: 2.9, carbs: 28.2, fat: 1.9, fibre: 0.7, potassium: 35, sodium: 10, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 270 },
   { id: "potato", name: "Potato", kcal: 87, protein: 2, carbs: 20, fat: 0.1, fibre: 2.2, potassium: 425, storageDays: { fridge: 21, freezer: 0 } },
   { id: "sweet_potato", name: "Sweet potato", kcal: 86, protein: 1.6, carbs: 20, fat: 0.1, fibre: 3, potassium: 337, storageDays: { fridge: 14, freezer: 0 } },
   { id: "pasta", name: "Rigatoni", kcal: 131, protein: 5, carbs: 25, fat: 1.1, fibre: 1.8, potassium: 44, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 730 },
@@ -152,6 +152,9 @@ for (const [key, it] of Object.entries(catalogue.items)) {
   });
   const size = parsePack(it.pick.pack);
   const prod = { default: 0, estimate: false, packs: [{ name: it.pick.name, size, price: it.pick.price, label: it.pick.pack }] };
+  // BUILD_BRIEF section 3: freezer items are assumed in stock and costed by the share used, like
+  // the staples above. They were charged as a whole bag every week.
+  if (it.tier === "freezer") prod.staple = true;
   if (it.tier === "cupboard") prod.lastsWeeks = size <= 100 ? 40 : 12;
   else if (it.tier === "per_plan" && (shelf.opened || 0) >= 28) prod.lastsWeeks = Math.min(8, Math.floor(shelf.opened / 7));
   else if (it.tier === "per_plan" && shelf.opened) prod.opened = shelf.opened;
@@ -436,7 +439,7 @@ export const products = {
   burger_bun: { default: 0, life: 7, freezable: true, packs: [{ name: "Ocado Large Seeded Burger Buns", size: 4, price: 1.00, label: "pack of 4" }] },
   // A different brand each time, £1.00–£1.55. 2–3 weeks a bag.
   pasta: { default: 0, lastsWeeks: 2.5, packs: [{ name: "Rigatoni 500g (any brand)", size: 500, price: 1.28, label: "500g bag" }] },
-  rice: { default: 0, packs: [{ name: "Tilda Microwave Pure Basmati Rice", size: 250, price: 1.00, label: "250g pouch" }] },
+  rice: { default: 0, packs: [{ name: "Tilda Microwave Fragrant Jasmine Rice", size: 250, price: 1.00, label: "250g pouch" }] },
   // Ocado guarantees 3 days; he finds a loaf lasts about 5. Not marked
   // freezable on purpose: he wants it eaten fresh, not a loaf spread over
   // ten days.

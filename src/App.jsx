@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { analyseDay, targetsFor, GOALS } from "./lib/macroEngine.js";
-import { generateFirstShop } from "./lib/firstShop.js";
-import { generateWeek, templates, EAT_OUT, interpretRules, excludeDisliked, excludeIngredients, mergeBlocked, trimToBudget, weekCost, rebalanceAfterSwap, setMealOnDay, appliedRules, fitsDay, parseOut, refitPlan, weeklyOverCap } from "./lib/mealPlanner.js";
+import { generateFirstShop, FIRST_SHOP_TILL_MAX } from "./lib/firstShop.js";
+import { kitchenSections, kitchenEmpty, kitchenBlank, shopMode } from "./lib/kitchen.js";
+import { generateWeek, proteinCounts, templates, EAT_OUT, interpretRules, excludeDisliked, excludeIngredients, mergeBlocked, trimToBudget, weekCost, rebalanceAfterSwap, setMealOnDay, appliedRules, fitsDay, parseOut, refitPlan, weeklyOverCap } from "./lib/mealPlanner.js";
 import { buildGroceryList } from "./lib/groceryListGenerator.js";
 import { allIngredients, kitchenAmount, macrosFor, products } from "./lib/foodDatabase.js";
 import { catalogue } from "./lib/catalogue.js";
 import { recipes, HOB } from "./lib/recipes.js";
 import HomeStock, { HomeFoodSheet, Stepper } from "./components/HomeStock.jsx";
-import { packetMacros, homeLabel, packetsToNote, packetsFromNote, summarise as summariseHome, DEFAULT_WINDOW as HOME_WINDOW } from "./lib/homeStock.js";
+import { packetMacros, homeLabel, packetsToNote, packetsFromNote, summarise as summariseHome, homePlanOptions, DEFAULT_WINDOW as HOME_WINDOW } from "./lib/homeStock.js";
 import { askAssistant } from "./lib/assistant.js";
 import * as store from "./lib/store.js";
 import { DAY_NAMES, DAY_NAMES_LONG, iso, weekStartFor, dateForDay, weekLabel,
@@ -315,6 +316,14 @@ function App({ session }) {
   const [bootError, setBootError] = useState(null);
   const [shopCheckOff, setShopCheckOff] = useState(false);
   const [confirmToday, setConfirmToday] = useState(false);
+  const [restartShop, setRestartShop] = useState(false);   // "Big restart shop": plan as if the kitchen were empty
+  // Weeks planned as a first shop (stock-up, up to £90): the first one, any Big restart shop, any shop with an empty kitchen.
+  const [firstKeys, setFirstKeys] = useState(() => { try { return JSON.parse(localStorage.getItem("hv-first-shops") || "[]"); } catch { return []; } });
+  const markFirst = (key, on) => setFirstKeys((ks) => {
+    const next = on ? (ks.includes(key) ? ks : [...ks, key]) : ks.filter((k) => k !== key);
+    try { localStorage.setItem("hv-first-shops", JSON.stringify(next)); } catch {}
+    return next;
+  });
   // The date the groceries ARRIVE. The plan, the shelf-life order and "use by" all count from it.
   const [deliveryDate, setDeliveryDate] = useState(() => iso(new Date(Date.now() + 86400000)));
   // Order marks ("substituted") per shop, kept on this device like Skip. "Not available" is Skip.
@@ -510,7 +519,14 @@ function App({ session }) {
       setHome((h) => ({ ...h, loaded: true, needsSetup: setup }));
     }
   };
-  const loadPantry = async () => { try { setPantry(await store.getPantry()); } catch {} };
+  const purged = useRef(false);
+  const loadPantry = async () => {
+    try {
+      // Rows at 0 that were never bought are not "Ran out": delete them (once per session).
+      if (!purged.current) { purged.current = true; try { await store.purgeEmptyPantry(); } catch {} }
+      setPantry(await store.getPantry());
+    } catch {}
+  };
   const loadShopped = async () => { try { setShopped(await store.getShoppedWeeks()); } catch {} };
   const loadRules = async () => { try { setRules(await store.getRules()); } catch {} };
   const loadExtras = async () => {
@@ -572,7 +588,7 @@ function App({ session }) {
     refitDone.current.add(shopKey);
     (async () => {
       const cap = profile.budget_cap || 65;
-      const first = shopped.length === 0 || (shopped.length === 1 && shopKey === shopped[0].week_start);
+      const first = shopped.length === 0 || (shopped.length === 1 && shopKey === shopped[0].week_start) || firstKeys.includes(shopKey);
       let left = {};
       try { left = await store.getLeftovers(); } catch {}
       const o = { steady: !first, leftovers: left, blocked: blockedFor(profile, shopKey) };
@@ -675,19 +691,27 @@ function App({ session }) {
 
   // The £65 cap is what he pays at the checkout. Every shop after the first is planned against that
   // till total, with what is already in the pantry taken off; the first shop keeps the stock-up allowance.
-  async function tillOpts() {
-    if (!shopped.length) return {};
+  async function tillOpts(restart = false) {
+    let rows = [];
+    try { rows = await store.getPantry(); } catch {}
+    // An empty kitchen (or a Big restart shop) is planned as a first shop: it assumes nothing in stock.
+    if (shopMode({ shopped, pantry: rows, restart }).first) return {};
     let left = {};
     try { left = await store.getLeftovers(); } catch {}
     return { leftovers: left, steady: true };
   }
 
   // Freezer packets the planner may use: only inside the home-meal window, only what is in stock.
+  /** Salmon and prawns take turns: the fish in the latest earlier plan, so this week picks the other. */
+  function lastFishFor(key) {
+    const prev = Object.keys(weeks).filter((k) => k < key && Array.isArray(weeks[k])).sort().pop();
+    if (!prev) return null;
+    const pc = proteinCounts(weeks[prev]);
+    return pc.salmon ? "salmon" : pc.prawns ? "prawns" : null;
+  }
+
   function homeForPlan() {
-    if (!home.loaded || home.needsSetup || !home.varieties.length) return undefined;
-    const s = summariseHome({ varieties: home.varieties, ledger: home.ledger, today: iso(new Date()), window: store.prefFrom(profile, "home_window", HOME_WINDOW) });
-    if (s.phase === "after" || s.packetsLeft <= 0) return undefined;
-    return { varieties: home.varieties, counts: s.counts, perWeek: Math.min(4, Math.max(3, Math.round(s.perWeekToSpread))) };
+    return homePlanOptions(home, { today: iso(new Date()), window: store.prefFrom(profile, "home_window", HOME_WINDOW) });
   }
 
   async function makePlan(offset = weekOffset, prof = profile, { quiet = false, rules: rulesArg } = {}) {
@@ -697,7 +721,8 @@ function App({ session }) {
     // render, and generating without it would silently drop what he just asked for.
     const rs = rulesArg || rules;
     const opts = { ...interpretRules(rs), blocked: blockedFor(prof, weekStartFor(offset, anchor)), days: daysFrom(weekStartFor(offset, anchor)),
-      out: plannedOutFor(weekStartFor(offset, anchor)), home: homeForPlan(), ...(await tillOpts()) };
+      out: plannedOutFor(weekStartFor(offset, anchor)), home: homeForPlan(), lastFish: lastFishFor(weekStartFor(offset, anchor)), ...(await tillOpts(firstKeys.includes(weekStartFor(offset, anchor)))) };
+    markFirst(weekStartFor(offset, anchor), !opts.steady);
     const p = opts.steady ? generateWeek(tg, prof.budget_cap || 65, 60, opts) : generateFirstShop(tg, prof.budget_cap || 65, 60, opts);
     if (p.pushed?.length) flash(`First shop kept under £90: ${p.pushed.map((id) => (allIngredients.find((x) => x.id === id)?.name || id).toLowerCase()).join(", ")} wait for the second shop`);
     const key = weekStartFor(offset, anchor);
@@ -719,7 +744,7 @@ function App({ session }) {
   /** "I'm shopping today". One action: the week starts today, a fresh plan is
    *  built from today, the pantry is brought up to date, and the full list is
    *  on screen. No dates to enter; the week is whatever day he says it is. */
-  async function shopToday() {
+  async function shopToday(restart = false) {
     if (startingShop.current) return;
     startingShop.current = true; setConfirmToday(false); setBusy(true);
     const todayKey = deliveryDate;   // the delivery date, not the order date
@@ -731,13 +756,7 @@ function App({ session }) {
     try {
       const tg = calculateTargets(profile);
       const cap = profile.budget_cap || 65;
-      const opts = { ...interpretRules(rules), blocked: blockedFor(profile, todayKey), days: daysFrom(todayKey), out: plannedOutFor(todayKey), home: homeForPlan(), ...(await tillOpts()) };
-      const p = opts.steady ? generateWeek(tg, cap, 60, opts) : generateFirstShop(tg, cap, 60, opts);
-      if (p.pushed?.length) flash(`First shop kept under £90: ${p.pushed.map((id) => (allIngredients.find((x) => x.id === id)?.name || id).toLowerCase()).join(", ")} wait for the second shop`);
-      await store.startWeek(todayKey, p, tg, cap);
-      const spent = appliedRules(p, opts.matched).filter((m) => m.kind === "craving" && m.id);
-      if (spent.length) { try { await store.removeRules(spent.map((m) => m.id)); await loadRules(); } catch {} }
-
+      // The week that just ended is settled first, so the new plan is built from what is really left.
       let settled = null;
       if (endingSince !== null) {
         try {
@@ -745,6 +764,14 @@ function App({ session }) {
           settled = await store.settlePantry({ plan: endingPlan, daysSince: endingSince, logs: logsThen, allIngredients, products, dayIso });
         } catch (e) { console.error(e); flash("Couldn't update the pantry, so the list may be short. Check Pantry."); }
       }
+      const opts = { ...interpretRules(rules), blocked: blockedFor(profile, todayKey), days: daysFrom(todayKey), out: plannedOutFor(todayKey), home: homeForPlan(), lastFish: lastFishFor(todayKey), ...(await tillOpts(restart)) };
+      markFirst(todayKey, !opts.steady);
+      const p = opts.steady ? generateWeek(tg, cap, 60, opts) : generateFirstShop(tg, cap, 60, opts);
+      if (p.pushed?.length) flash(`First shop kept under £90: ${p.pushed.map((id) => (allIngredients.find((x) => x.id === id)?.name || id).toLowerCase()).join(", ")} wait for the second shop`);
+      await store.startWeek(todayKey, p, tg, cap);
+      const spent = appliedRules(p, opts.matched).filter((m) => m.kind === "craving" && m.id);
+      if (spent.length) { try { await store.removeRules(spent.map((m) => m.id)); await loadRules(); } catch {} }
+
       await Promise.all([loadShopped(), loadPantry()]);
       setWeeks((w) => ({ ...w, [todayKey]: p }));
       setWeekOffset(0); setShopOffset(0); setDayIdx(0); setChecked({}); setTab("groceries");
@@ -1001,16 +1028,25 @@ function App({ session }) {
     });
   }
 
-  async function toggleEnough(id, on) {
+  async function toggleEnough(id, on, item = null) {
     const next = on ? [...haveEnough, id] : haveEnough.filter((x) => x !== id);
     setHaveEnough(next);
     try { await store.setHaveEnough(id, on); } catch {}
+    // "Have it" means it is in the kitchen: add it there (quantity = what this week needs of it).
+    let addedRow = false;
+    if (on && item) {
+      const qty = Number(item.neededThisWeek) || Number(item.buyGrams) || 0;
+      if (qty > 0 && !pantry.some((p) => p.ingredient_id === id && Number(p.quantity) > 0)) {
+        try { await store.stockPantryFromShop([{ ...item, buyGrams: qty }], iso(new Date())); await loadPantry(); addedRow = true; } catch {}
+      }
+    }
     const itemName = allIngredients.find((x) => x.id === id)?.name || id;
     flash(on ? `Took ${itemName.toLowerCase()} off the list` : `Put ${itemName.toLowerCase()} back on the list`, () => {
       // Functional update — closing over `haveEnough` meant undoing after two
       // toggles restored a stale list and silently dropped the other change.
       setHaveEnough((prev) => (on ? prev.filter((x) => x !== id) : [...prev, id]));
       store.setHaveEnough(id, !on).catch(() => {});
+      if (addedRow) store.removePantryItem(id).then(loadPantry).catch(() => {});
     });
   }
 
@@ -1254,12 +1290,7 @@ function App({ session }) {
   })();
   const planned = day ? analyseDay(day.meals, allIngredients) : null;
 
-  const pantrySections = [
-    { key: "out", label: "Ran out", items: pantry.filter((p) => Number(p.quantity) <= 0) },
-    { key: "low", label: "Running low", items: pantry.filter((p) => p.low && Number(p.quantity) > 0) },
-    { key: "fresh", label: "Fresh this week", items: pantry.filter((p) => !p.low && Number(p.quantity) > 0 && p.category !== "cupboard") },
-    { key: "cupboard", label: "Cupboard", items: pantry.filter((p) => !p.low && Number(p.quantity) > 0 && p.category === "cupboard") },
-  ];
+  const pantrySections = kitchenSections(pantry);
 
   const allTicked = grocery?.items.length > 0 && grocery.items.every((i) => checked[i.id]);
 
@@ -1339,6 +1370,13 @@ function App({ session }) {
 
       {confirmToday && (
         <Modal onClose={() => setConfirmToday(false)} title="When does it arrive?"
+          extra={shopped.length > 0 && (
+            <button onClick={() => setRestartShop((v) => !v)} className="press" aria-pressed={restartShop}
+              style={{ display: "block", width: "100%", textAlign: "left", marginTop: 4, padding: "12px 14px", borderRadius: 16, border: `1.5px solid ${restartShop ? t.peri : t.line}`, background: restartShop ? t.cardHi : "#fff", color: t.text, font: "inherit" }}>
+              <span style={{ fontWeight: 700, fontSize: 14.5 }}>{restartShop ? "\u2713 " : ""}Big restart shop</span>
+              <span style={{ display: "block", fontSize: 13, color: t.soft, marginTop: 3, lineHeight: 1.45 }}>Treats the kitchen as empty and rebuilds the stock-up. Up to £{FIRST_SHOP_TILL_MAX}.</span>
+            </button>
+          )}
           body={<>
             The week starts on delivery day and runs seven days. Meals, shelf life and the use-by order all count from that date. I'll bring your pantry up to date (meals from the last plan that you didn't log count as eaten, and fresh food past its date is cleared) and give you the full list.
             <span style={{ display: "block", marginTop: 12 }}>
@@ -1347,7 +1385,7 @@ function App({ session }) {
                 style={{ font: "inherit", fontSize: 16, padding: "10px 12px", borderRadius: 14, border: `1.5px solid ${t.line}`, background: "#fff", color: t.text, width: "100%", boxSizing: "border-box" }} />
             </span>
           </>}>
-          <Btn kind="primary" size="lg" style={{ flex: 1 }} onClick={shopToday}>Plan from {new Date(deliveryDate + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</Btn>
+          <Btn kind="primary" size="lg" style={{ flex: 1 }} onClick={() => shopToday(restartShop)}>Plan from {new Date(deliveryDate + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</Btn>
           <Btn size="lg" onClick={() => setConfirmToday(false)}>Cancel</Btn>
         </Modal>
       )}
@@ -1613,7 +1651,7 @@ function App({ session }) {
               Nothing was bought for since, so these days have no meals rather than being quietly rolled into a new week.
             </div>
             <div style={{ display: "flex", gap: 8 }}>
-              <Btn kind="good" size="sm" style={{ flex: 1 }} onClick={() => { setDeliveryDate(iso(new Date(Date.now() + (preFirstShop ? 86400000 : 0)))); setConfirmToday(true); }}>Plan a shop</Btn>
+              <Btn kind="good" size="sm" style={{ flex: 1 }} onClick={() => { setDeliveryDate(iso(new Date(Date.now() + (preFirstShop ? 86400000 : 0)))); setRestartShop(false); setConfirmToday(true); }}>Plan a shop</Btn>
               <Btn size="sm" onClick={() => makePlan(0)}>Extend this one</Btn>
             </div>
           </div>
@@ -1654,7 +1692,7 @@ function App({ session }) {
                 date is — that comes from weekStartFor(0, anchor) inside shopView. */}
             {tab === "groceries" && (
               <div style={{ marginBottom: 12 }}>
-                <Btn kind="good" size="lg" style={{ width: "100%" }} disabled={busy} onClick={() => { setDeliveryDate(iso(new Date(Date.now() + (preFirstShop ? 86400000 : 0)))); setConfirmToday(true); }}>
+                <Btn kind="good" size="lg" style={{ width: "100%" }} disabled={busy} onClick={() => { setDeliveryDate(iso(new Date(Date.now() + (preFirstShop ? 86400000 : 0)))); setRestartShop(false); setConfirmToday(true); }}>
                   {busy ? "Working…" : shopped.length && sinceShop === 0 ? "Rebuild the plan from today" : preFirstShop ? "Set the delivery date" : "Plan a shop"}
                 </Btn>
                 <div style={{ fontSize: 12.5, color: t.dim, marginTop: 7, textAlign: "center", lineHeight: 1.45 }}>
@@ -1701,54 +1739,30 @@ function App({ session }) {
         {tab === "groceries" && view.showList && grocery && (
           <>
             <h2 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-.02em", margin: "0 0 12px" }}>{view.readOnly ? "What you bought" : "Shopping list"}</h2>
-            {/* Two numbers, because they answer different questions. The till
-                is what this order costs today. Per week spreads things that
-                last several weeks (oil, rigatoni, sauces) over those weeks, and
-                it's what the budget is measured on. Showing only one left a
-                £13 surprise at checkout. */}
+            {/* One number: what this shop costs at the till. The first shop (stock-up) may reach £90; every
+                later shop is held to the weekly budget. */}
             {(() => {
               const cap = profile.budget_cap || 65;
-              const longer = grocery.items.filter((i) => i.estCost - i.weeklyCost > 0.05);
-              const diff = grocery.estimatedTotal - grocery.weeklyCost;
-              // First shop: the till carries the cupboard stock-up, so only the per-week figure is held to the cap.
-              // Every later shop is measured at the till.
-              const first = shopped.length === 0 || (shopped.length === 1 && shopKey === shopped[0].week_start);
-              const measured = first ? grocery.weeklyCost : grocery.estimatedTotal;
-              const ok = measured <= cap + 0.0001;
+              const first = shopped.length === 0 || (shopped.length === 1 && shopKey === shopped[0].week_start) || firstKeys.includes(shopKey);
+              const limit = first ? FIRST_SHOP_TILL_MAX : cap;
+              const shop = grocery.estimatedTotal;
+              const ok = shop <= limit + 0.0001;
               const freezerEmpty = home.loaded && (home.needsSetup || home.varieties.length === 0);
               const dropped = (shopPlan || []).flatMap((d) => d.meals).filter((m) => m.dropped).length;
               return (
                 <div style={{ background: t.ink, color: "#fff", borderRadius: 28, padding: "20px 20px 18px", marginBottom: 14, boxShadow: t.shadow }}>
-                  {first && !view.readOnly && <div style={{ fontSize: 12.5, fontWeight: 700, color: t.mint, marginBottom: 10 }}>First shop — includes stock-up</div>}
-                  <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: 12, fontWeight: 600, color: t.inkText }}>At the till</div>
-                      <div style={{ fontVariantNumeric: "tabular-nums", fontSize: 38, fontWeight: 600, letterSpacing: "-.03em", lineHeight: 1.1, color: first || ok ? "#fff" : "#FF8A80" }}>£{grocery.estimatedTotal.toFixed(2)}</div>
-                    </div>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: 12, fontWeight: 600, color: t.inkText }}>Per week</div>
-                      <div style={{ fontVariantNumeric: "tabular-nums", fontSize: 38, fontWeight: 600, letterSpacing: "-.03em", lineHeight: 1.1, color: grocery.weeklyCost <= cap + 0.0001 ? t.mint : "#FF8A80" }}>£{grocery.weeklyCost.toFixed(2)}</div>
-                    </div>
-                  </div>
+                  {first && !view.readOnly && <div style={{ fontSize: 12.5, fontWeight: 700, color: t.mint, marginBottom: 10 }}>First shop (stock-up)</div>}
+                  <div style={{ fontSize: 12, fontWeight: 600, color: t.inkText }}>This shop: about</div>
+                  <div style={{ fontVariantNumeric: "tabular-nums", fontSize: 40, fontWeight: 600, letterSpacing: "-.03em", lineHeight: 1.1, color: ok ? "#fff" : "#FF8A80" }}>£{shop.toFixed(2)}</div>
                   <div style={{ height: 6, borderRadius: 3, background: "rgba(255,255,255,.14)", margin: "14px 0 6px", overflow: "hidden" }} aria-hidden="true">
-                    <div style={{ height: "100%", width: `${Math.min(100, measured / cap * 100)}%`, borderRadius: 3, background: ok ? t.mint : "#FF8A80" }} />
+                    <div style={{ height: "100%", width: `${Math.min(100, shop / limit * 100)}%`, borderRadius: 3, background: ok ? t.mint : "#FF8A80" }} />
                   </div>
                   <div style={{ fontSize: 12.5, color: t.inkText, fontVariantNumeric: "tabular-nums" }}>
-                    {first ? `per week £${grocery.weeklyCost.toFixed(2)} of your £${cap} budget` : `till £${grocery.estimatedTotal.toFixed(2)} of your £${cap} budget`}
+                    {first ? `up to £${limit} for the first shop` : `of your £${limit} budget`}
                   </div>
-                  {first && diff > 0.5 && longer.length > 0 && (
-                    <div style={{ fontSize: 13, color: t.inkText, marginTop: 12, lineHeight: 1.5 }}>
-                      The till is £{diff.toFixed(2)} more because {longer.length > 3 ? `${longer.length} items (${longer.slice(0, 3).map((i) => i.name.toLowerCase()).join(", ")} and more)` : longer.map((i) => i.name.toLowerCase()).join(", ")} {longer.length === 1 ? "lasts" : "last"} more than a week. That is stock-up, bought once.
-                    </div>
-                  )}
-                  {!first && diff < -0.5 && (
-                    <div style={{ fontSize: 13, color: t.inkText, marginTop: 12, lineHeight: 1.5 }}>
-                      The till is £{(-diff).toFixed(2)} less because some of this week's food is already in your kitchen.
-                    </div>
-                  )}
                   {dropped > 0 && (
                     <div style={{ fontSize: 13, color: t.inkText, marginTop: 12, lineHeight: 1.5 }}>
-                      {dropped} meal{dropped === 1 ? " was" : "s were"} dropped to stay in £{cap}. {freezerEmpty ? "Home meals bring this back up." : ""}
+                      {dropped} meal{dropped === 1 ? " was" : "s were"} left open to stay in the budget. {freezerEmpty ? "Home meals bring this back up." : ""}
                     </div>
                   )}
                   {freezerEmpty && (
@@ -1805,7 +1819,7 @@ function App({ session }) {
                         {view.canEditItems && (
                           <div style={{ flexBasis: "100%", display: "flex", gap: 6, flexWrap: "wrap", paddingLeft: 42 }}>
                             <Btn size="sm" kind="ghost" aria-label={`I have enough ${it.name}`} style={{ color: t.soft }}
-                              onClick={(e) => { e.stopPropagation(); toggleEnough(it.id, true); }}>Have it</Btn>
+                              onClick={(e) => { e.stopPropagation(); toggleEnough(it.id, true, it); }}>Have it</Btn>
                             <Btn size="sm" kind="ghost" aria-pressed={markedSub(shopKey, it.id)} aria-label={`${it.name} was substituted`}
                               style={{ color: markedSub(shopKey, it.id) ? t.amber : t.soft, fontWeight: markedSub(shopKey, it.id) ? 700 : undefined }}
                               onClick={(e) => { e.stopPropagation(); toggleSub(shopKey, it.id); }}>{markedSub(shopKey, it.id) ? "Substituted ✓" : "Substituted"}</Btn>
@@ -1895,9 +1909,12 @@ function App({ session }) {
         {tab === "pantry" && (
           <>
             <h2 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-.02em", margin: "0 0 4px" }}>Your kitchen</h2>
-            <p style={{ fontSize: 13.5, color: t.soft, margin: "0 0 18px" }}>
-              {pantry.length ? "The shopping list checks this first, so you don't buy things twice." : "Empty for now — tick things off in Shop and hit \u201cDelivered\u201d to fill it."}
-            </p>
+            {kitchenBlank(pantry)
+              ? <div style={{ background: t.card, border: `1px solid ${t.line}`, borderRadius: 24, padding: "28px 22px", textAlign: "center", boxShadow: t.shadow }}>
+                  <div style={{ fontSize: 16, fontWeight: 600, marginBottom: 14 }}>Nothing in the kitchen yet. Do your first shop.</div>
+                  <Btn kind="primary" size="lg" onClick={() => setTab("groceries")}>Go to Shop</Btn>
+                </div>
+              : <p style={{ fontSize: 13.5, color: t.soft, margin: "0 0 18px" }}>The shopping list checks this first, so you don't buy things twice.</p>}
             {pantrySections.map((sec) => sec.items.length > 0 && (
               <div key={sec.key} style={{ marginBottom: 24 }}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: sec.key === "out" ? t.coral : sec.key === "low" ? t.amber : t.soft, marginBottom: 9, display: "flex", alignItems: "center", gap: 8 }}>
@@ -2175,13 +2192,19 @@ function App({ session }) {
 }
 
 /* ---------------- small components ---------------- */
-function Modal({ title, body, children, onClose }) {
+function Modal({ title, body, children, onClose, extra }) {
+  // Never taller than 85% of the screen, and always inside the safe areas: the text scrolls inside the sheet
+  // and the buttons stay in view.
   return (
-    <div onClick={onClose} style={{ position: "fixed", inset: "0 0 var(--bar-h) 0", background: "rgba(23,26,74,.45)", zIndex: 250, display: "flex", alignItems: "flex-end", justifyContent: "center", padding: "0 10px 10px" }}>
-      <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} style={{ background: t.panel, borderRadius: 32, padding: "22px 22px 22px", width: "100%", maxWidth: 440, maxHeight: "88%", overflowY: "auto", boxShadow: "0 24px 60px rgba(23,26,74,.3)" }}>
-        <h3 style={{ margin: "0 0 8px", fontSize: 21, fontWeight: 600, letterSpacing: "-.015em" }}>{title}</h3>
-        {body && <p style={{ fontSize: 15, color: t.soft, margin: "0 0 18px", lineHeight: 1.5 }}>{body}</p>}
-        <div style={{ display: "flex", gap: 8 }}>{children}</div>
+    <div onClick={onClose} style={{ position: "fixed", inset: "env(safe-area-inset-top) 0 var(--bar-h) 0", background: "rgba(23,26,74,.45)", zIndex: 250, display: "flex", alignItems: "flex-end", justifyContent: "center", padding: "0 10px 10px" }}>
+      <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}
+        style={{ background: t.panel, borderRadius: 32, width: "100%", maxWidth: 440, maxHeight: "min(85dvh, 100%)", display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 -8px 40px rgba(23,26,74,.25)" }}>
+        <div style={{ overflowY: "auto", overscrollBehavior: "contain", padding: "22px 22px 6px", flex: "1 1 auto", minHeight: 0 }}>
+          <h3 style={{ margin: "0 0 8px", fontSize: 21, fontWeight: 600, letterSpacing: "-.015em" }}>{title}</h3>
+          {body && <div style={{ fontSize: 15, color: t.soft, margin: "0 0 14px", lineHeight: 1.5 }}>{body}</div>}
+          {extra}
+        </div>
+        <div style={{ display: "flex", gap: 8, padding: "10px 22px 22px", flex: "0 0 auto" }}>{children}</div>
       </div>
     </div>
   );

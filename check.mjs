@@ -47,6 +47,7 @@ const allBlocked = new Set(Object.values(base.blocked).flat());
 // Every template that uses a disliked ingredient, independent of excludeDisliked,
 // so the check can't pass just because that helper is wrong.
 const badIds = new Set();
+const OPEN_SLOTS = [];   // meals left open to hold the cap, per checked week
 for (const [slot, list] of Object.entries(templates))
   for (const tpl of list)
     if (tpl.items.some(([id]) => DISLIKES.some((d) => id.replace(/chickpea|peanut/g, "").includes(d.replace(/\s+/g, "_")))))   // chickpeas are not peas
@@ -73,7 +74,10 @@ function checkWeek(w, label, pins, keepOut = OUT) {
     if (!m?.eatOut) bad(`${label}: EAT-OUT SLOT FILLED`, `${o.day} ${o.slot} -> ${m?.name}`);
   }
   const planned = w.reduce((a, d) => a + d.meals.filter((m) => ["Breakfast", "Lunch", "Dinner"].includes(m.slot) && !m.eatOut).length, 0);
-  if (planned !== 21 - keepOut.length) bad(`${label}: WRONG MEAL COUNT`, `${planned} planned`);
+  // A slot left open to hold the £65 cap is allowed (at most 4 a week); anything else missing is a bug.
+  const left = w.reduce((a, d) => a + d.meals.filter((m) => m.dropped).length, 0);
+  OPEN_SLOTS.push(left);
+  if (planned + left !== 21 - keepOut.length || left > 4) bad(`${label}: WRONG MEAL COUNT`, `${planned} planned, ${left} left open`);
   // Fixed portions: one rice pouch, chicken and mince never above 250g, a meal's meat never under the
   // hard minimum (150g chicken, 200g mince). Nothing is scaled up to chase calories.
   for (const d of w) for (const m of d.meals) for (const [id, q] of m.items) {
@@ -251,6 +255,7 @@ console.log(`eating out: ${OUT.map((o) => `${o.day} ${o.slot}`).join(", ") || "n
 const pct = (b) => `${b.n ? Math.round(100 * b.hit / b.n) : 0}% of ${b.n} days on target, avg ${b.n ? Math.round(b.kcal / b.n) : 0} kcal / ${b.n ? Math.round(b.protein / b.n) : 0}g`;
 console.log(`fully planned days: ${pct(fullDays)} (target ${tg.targetKcal} / ${tg.protein}g)`);
 if (outDays.n) console.log(`days with a meal out: ${pct(outDays)} (of the reduced target)`);
+console.log(`meals left open to hold the £65 cap: avg ${(OPEN_SLOTS.reduce((a, n) => a + n, 0) / Math.max(1, OPEN_SLOTS.length)).toFixed(2)} a week, most ${Math.max(0, ...OPEN_SLOTS)}`);
 console.log(`weekly cost median £${q(weeklies, .5)} (max £${q(weeklies, 1)}) | till median £${q(tills, .5)} (max £${q(tills, 1)})`);
 // "Skip this shop": an ingredient taken off the list is never planned that week, and the cap still holds.
 for (const skip of [["pasta"], ["wok_noodles", "edamame"], ["prawns", "salmon", "naan"]]) {

@@ -84,7 +84,7 @@ export const recipes = {
     blurb: "Crispy-edged fried eggs with proper smashed avocado.",
     steps: [
       "Toast the sourdough.",
-      "Halve the avocado, scoop into a bowl, mash roughly with a fork. Add lemon, salt and chilli flakes.",
+      "Halve the avocado, scoop into a bowl, mash roughly with a fork. Add lime, salt and chilli flakes.",
       "Oil in a pan on medium-high, about 7 out of 10. Give it a minute, then crack the eggs in — they should sizzle immediately. No sizzle means the pan is too cold and they'll go rubbery.",
       "Fry 2-3 minutes. Tilt the pan and spoon the hot oil over the whites repeatedly — that sets the tops without flipping, so the yolks stay runny. Done when the whites are opaque and the edges are lacy and brown.",
       "Spread the avocado on the toast, slide the eggs on top, more chilli and salt.",
@@ -106,12 +106,12 @@ export const recipes = {
   shawarma_bowl: {
     blurb: "The spice mix does all the work. Charred edges are the point.",
     steps: [
-      "Toss the thighs with cumin, paprika, garlic powder, salt and a good squeeze of lemon. 10 minutes sitting is enough to make a difference; longer is better if you have it.",
+      "Toss the thighs with cumin, paprika, garlic powder, salt and a good squeeze of lime. 10 minutes sitting is enough to make a difference; longer is better if you have it.",
       "Get the rice on.",
       "Get the pan properly hot — 8 out of 10, a drop of water should skitter. Lay the thighs in and LEAVE them 5-6 minutes. Every time you move them you reset the browning.",
       "Flip once, another 5 minutes. Done when the thickest part is white all the way through with no pink, and the edges have gone properly dark.",
       "Rest 2 minutes, slice.",
-      "Build: rice, chicken, tomatoes, a big spoon of yoghurt, more lemon.",
+      "Build: rice, chicken, tomatoes, a big spoon of yoghurt, more lime.",
     ],
     tip: "Thighs are forgiving — an extra minute won't dry them out like breast would.",
   },
@@ -174,7 +174,7 @@ export const recipes = {
     blurb: "Fast, portable, big.",
     steps: [
       "Season the thighs with paprika, garlic powder, salt. Fry 5-6 minutes each side.",
-      "Mix yoghurt with grated garlic, lemon and salt.",
+      "Mix yoghurt with grated garlic, lime and salt.",
       "Warm the tortillas 30 seconds a side in a dry pan — makes them fold without cracking.",
       "Slice chicken, load with avocado, cucumber and the sauce.",
       "Fold the bottom up first, then the sides, so it doesn't fall apart.",
@@ -250,7 +250,7 @@ export const recipes = {
   tikka_curry: {
     blurb: "Restaurant flavour without a long list of spices.",
     steps: [
-      "Cut the chicken into chunks, mix with yoghurt, curry paste and lemon. Leave 10 minutes.",
+      "Cut the chicken into chunks, mix with yoghurt, curry paste and lime. Leave 10 minutes.",
       "Rice on.",
       "Fry the chicken in a hot pan until charred at the edges, 6-7 minutes.",
       "Add tinned tomatoes, simmer 10 minutes until thick.",
@@ -310,7 +310,7 @@ export const recipes = {
       "Wilt spinach with garlic in the same pan.",
       "Drain pasta, keeping a mug of the water.",
       "Off the heat, stir yoghurt and pasta water into the pan to make a sauce.",
-      "Fold pasta and salmon through gently — you want chunks, not mush. Lemon and pepper.",
+      "Fold pasta and salmon through gently — you want chunks, not mush. Lime and pepper.",
     ],
     tip: "Fold, don't stir, or the salmon disintegrates.",
   },
@@ -322,7 +322,7 @@ export const recipes = {
       "Toss everything with oil, paprika, cumin, garlic and salt in the tray.",
       "Nestle the chicken thighs in, skin up, and rub a bit more oil and salt on the skin.",
       "25-30 minutes. Don't crowd the tray — use two if you need to.",
-      "Squeeze lemon over the lot before serving.",
+      "Squeeze lime over the lot before serving.",
     ],
     tip: "Crowding is what stops things browning. Spread out = crisp, piled up = steamed.",
   },
@@ -408,7 +408,7 @@ export const recipes = {
   },
   granola_snack: { blurb: "Dry, crunchy and ready.", steps: ["A handful of granola, straight from the box."], tip: "30g is about a small handful." },
   pepperoni_snack: { blurb: "Salty, high-protein, no cooking.", steps: ["Half the pack onto a plate."], tip: "Reseal the rest. It keeps for weeks unopened but only a few days once it's open." },
-  cucumber_chilli: { blurb: "Barely any calories, high potassium, weirdly addictive.", steps: ["Slice the cucumber thickly.", "Squeeze over lemon or lime.", "Sprinkle chilli powder and salt."], tip: "Tajín if you can find it — it's exactly this in a bottle." },
+  cucumber_chilli: { blurb: "Barely any calories, high potassium, weirdly addictive.", steps: ["Slice the cucumber thickly.", "Squeeze over lime or lime.", "Sprinkle chilli powder and salt."], tip: "Tajín if you can find it — it's exactly this in a bottle." },
   coconut_banana: { blurb: "Potassium hit, good after training.", steps: ["Pour the coconut water.", "Eat the banana."], tip: "Coconut water has more potassium than a sports drink, without the sugar." },
   yoghurt_snack: { blurb: "20g protein for about 200 calories.", steps: ["Yoghurt in a bowl.", "A spoon of granola on top if you have it."], tip: "Buy the big tub — much cheaper than the small pots." },
   banana_pb: { blurb: "Two ingredients, actually filling.", steps: ["Slice the banana.", "Spoon peanut butter over, or dip."], tip: "Cinnamon on top makes it taste like dessert." },

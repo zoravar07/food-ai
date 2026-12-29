@@ -79,17 +79,15 @@ add("bananas", "bananas", "Fyffes", "weekly", (89,1.1,23,0.3), (6,0),
     [("bananas", "Ocado Rainforest", "If Fyffes is out")])
 
 # ---------- CARBS ----------
-add("rice_pouch", "microwave basmati rice pouch", "M&S Microwave Basmati", "weekly", (152,3.2,32,1.5), (180,1),
-    ["indian","thai","korean","chinese","japanese","mexican"], "70p vs £1 for Tilda. Same thing.",
-    [("microwave basmati rice pouch", "Tilda Microwave Pure Basmati", "If M&S is out"),
-     ("microwave rice 250g", "Jasmine", "Thai weeks")])
+add("rice_pouch", "microwave rice 250g", "Tilda Microwave Fragrant Jasmine", "weekly", (152,3.2,32,1.5), (180,1),
+    ["indian","thai","korean","chinese","japanese","mexican"], "Jasmine and sticky rice only. No basmati (decision, 29 Dec 2026).", [])
 add("rigatoni", "rigatoni pasta 500g", "Napolina", "cupboard", (355,12,71,1.5), (730,365),
     ["italian"], "Always kept. 500g lasts 2-3 weeks.",
     [("penne pasta 1kg", "Ocado Penne Pasta 500g", "69p, half the price")])
 add("sourdough", "jason's sourdough", "Great White", "weekly", (240,8.5,47,1.2), (5,5),
     ["breakfast","sandwich"], "Lasts ~5 days. Plan toast/sandwich meals inside that window, or freeze half.", [])
 add("burger_buns", "brioche burger buns", "Ocado Large Seeded", "weekly", (290,11,47,6), (7,7),
-    ["american"], "Ocado Large Seeded Burger Buns, 4-pack, £1.00. Not brioche.", [])
+    ["american"], "Ocado Large Seeded Burger Buns, 4-pack, £1.00. No brioche (decision, 29 Dec 2026).", [])
 add("naan", "naan bread", "Plain Naan", "per_plan", (290,8.5,50,6), (7,3),
     ["indian"], "Only in curry weeks. Freezes fine.",
     [("naan bread", "Garlic & Coriander", "Same price")])
@@ -150,7 +148,6 @@ add("light_mayo", "light mayonnaise", "Hellmann's Light Squeezy", "cupboard", (2
 add("oyster_sauce", "oyster sauce", "Lee Kum Kee Panda", "cupboard", (110,2,25,0), (730,180), ["chinese"], "", [])
 add("fish_sauce", "fish sauce", "Healthy Boy", "cupboard", (35,5,4,0), (730,365), ["thai"], "Keeps for a year once open.", [])
 add("lime_juice", "lime juice", "M&S Lime Juice", "cupboard", (25,0.4,1.5,0.1), (365,60), ["thai","mexican"], "Replaces fresh limes.", [])
-add("lemon_juice", "lemon juice", "M&S Lemon Juice", "cupboard", (22,0.4,1.6,0.1), (365,60), ["middle_eastern","italian"], "", [])
 
 # ---------- SPICES (cupboard) - East End is ~5x cheaper per gram ----------
 for key, q, n, uses in [
