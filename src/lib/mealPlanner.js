@@ -1167,6 +1167,61 @@ export function appliedRules(week, matched = []) {
   );
 }
 
+/** The last word on the budget. Whatever the passes above produced, a plan that costs more than the cap
+ *  does not leave this function. First swap for cheaper meals (same variety, dislike and shelf-life rules as
+ *  every other swap), then, if swapping cannot fit, drop meals until it does. A dropped meal becomes an
+ *  open slot, like eating out, so no later pass fills it and its ingredients leave the shop list. Pinned
+ *  slots and breakfasts go last. Among equal savings the meal with the least protein goes first. */
+export const DROPPED = { ...EAT_OUT, id: "dropped", name: "Dropped to stay in budget", dropped: true };
+
+export function fitToCap(week, targets, budgetCap, { pins = [], blocked = {}, leftovers = {} } = {}) {
+  if (!week || weekCost(week, leftovers) <= budgetCap) return week;
+  const held = (day, slot) => pins.some((p) => p.day === day && p.slot === slot);
+  let out = packAwareRebalance(week, targets, budgetCap, { held: pins, blocked, leftovers, rounds: 30 });
+  out = trimToBudget(out, targets, budgetCap, { leftovers, floor: 100, passes: 20, hard: true });
+
+  const dropIn = (w, di, slot) => {
+    const day = w[di], pick = (sl) => day.meals.find((m) => m.slot === sl);
+    const part = (sl) => (sl === slot ? DROPPED : pick(sl));
+    const rebuilt = buildDayMeals(part("Breakfast"), part("Lunch"), part("Snack"), part("Dinner"), targets, pick("Dessert"));
+    return w.map((d, i) => (i === di ? { day: d.day, ...rebuilt } : d));
+  };
+  for (let n = 0; n < 24 && weekCost(out, leftovers) > budgetCap; n++) {
+    const now = weekCost(out, leftovers);
+    let best = null;
+    for (const slots of [["Lunch", "Dinner", "Snack"], ["Breakfast"]]) {
+      out.forEach((day, di) => slots.forEach((slot) => {
+        const cur = day.meals.find((m) => m.slot === slot);
+        if (!cur || cur.eatOut || held(day.day, slot)) return;
+        const next = dropIn(out, di, slot), saving = now - weekCost(next, leftovers);
+        if (saving <= 0.01) return;
+        const score = saving / (cur.protein + 1);
+        if (!best || score > best.score) best = { next, score };
+      }));
+      if (best) break;
+    }
+    if (!best) break;
+    out = best.next;
+  }
+  return out;
+}
+
+/** Re-check a saved plan against today's prices. Offers end, so a plan saved under an offer can cost more
+ *  when it is opened later. `steady` costs it the way the till is measured (every shop after the first). */
+export function refitPlan(week, targets, budgetCap, options = {}) {
+  const run = () => fitToCap(week, targets, budgetCap, { pins: usablePins(options.pins, options.blocked), blocked: options.blocked || {}, leftovers: options.leftovers || {} });
+  if (!options.steady) return run();
+  costMode.till = true;
+  try { return run(); } finally { costMode.till = false; }
+}
+
+export function weeklyOverCap(week, budgetCap, options = {}) {
+  const go = () => weekCost(week, options.leftovers || {}) > budgetCap + 0.0001;
+  if (!options.steady) return go();
+  costMode.till = true;
+  try { return go(); } finally { costMode.till = false; }
+}
+
 export function generateWeek(targets, budgetCap = 65, attempts = 60, options = {}) {
   if (!options.steady) return generateWeekInner(targets, budgetCap, attempts, options);
   costMode.till = true;
@@ -1253,5 +1308,6 @@ function generateWeekInner(targets, budgetCap = 65, attempts = 60, options = {})
   // Always prefer a week that fits the budget, even if another scored marginally
   // better on macros — going over budget is the one thing the user ruled out.
   const chosen = bestCompliant || best;
-  return chosen ? withCravings(chosen, targets, budgetCap, { ...options, pins: usablePins(options.pins, options.blocked), leftovers }) : chosen;
+  const finished = chosen ? withCravings(chosen, targets, budgetCap, { ...options, pins: usablePins(options.pins, options.blocked), leftovers }) : chosen;
+  return finished ? fitToCap(finished, targets, budgetCap, { pins: usablePins(options.pins, options.blocked), blocked: options.blocked || {}, leftovers }) : finished;
 }
