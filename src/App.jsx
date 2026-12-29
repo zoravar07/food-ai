@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { analyseDay, targetsFor, GOALS } from "./lib/macroEngine.js";
-import { generateWeek, templates, EAT_OUT, interpretRules, excludeDisliked, excludeIngredients, mergeBlocked, trimToBudget, weekCost, rebalanceAfterSwap, setMealOnDay, appliedRules, fitsDay, parseOut } from "./lib/mealPlanner.js";
+import { generateFirstShop } from "./lib/firstShop.js";
+import { generateWeek, templates, EAT_OUT, interpretRules, excludeDisliked, excludeIngredients, mergeBlocked, trimToBudget, weekCost, rebalanceAfterSwap, setMealOnDay, appliedRules, fitsDay, parseOut, refitPlan, weeklyOverCap } from "./lib/mealPlanner.js";
 import { buildGroceryList } from "./lib/groceryListGenerator.js";
 import { allIngredients, kitchenAmount, macrosFor, products } from "./lib/foodDatabase.js";
 import { catalogue } from "./lib/catalogue.js";
@@ -314,6 +315,18 @@ function App({ session }) {
   const [bootError, setBootError] = useState(null);
   const [shopCheckOff, setShopCheckOff] = useState(false);
   const [confirmToday, setConfirmToday] = useState(false);
+  // The date the groceries ARRIVE. The plan, the shelf-life order and "use by" all count from it.
+  const [deliveryDate, setDeliveryDate] = useState(() => iso(new Date(Date.now() + 86400000)));
+  // Order marks ("substituted") per shop, kept on this device like Skip. "Not available" is Skip.
+  const [orderMarks, setOrderMarks] = useState(() => { try { return JSON.parse(localStorage.getItem("hv-order") || "{}"); } catch { return {}; } });
+  const markedSub = (key, id) => Boolean(orderMarks[key]?.[id]);
+  const toggleSub = (key, id) => {
+    const cur = { ...(orderMarks[key] || {}) };
+    if (cur[id]) delete cur[id]; else cur[id] = true;
+    const next = { ...orderMarks, [key]: cur };
+    setOrderMarks(next);
+    try { localStorage.setItem("hv-order", JSON.stringify(next)); } catch {}
+  };
   const startingShop = useRef(false);
   const [confirmShop, setConfirmShop] = useState(null);
   const chatEnd = useRef(null);
@@ -363,7 +376,7 @@ function App({ session }) {
   const shopPlan = weeks[shopKey] || null;
   const shopRow = (offset) => shopped.find((r) => r.week_start === weekStartFor(offset, anchor)) || null;
   // A week started with "I'm shopping today" is the live week but isn't bought
-  // until "Groceries done" stamps it.
+  // until "Delivered" stamps it.
   const isShopped = (offset) => Boolean(shopRow(offset)?.shopped_at);
 
   // Everything the Shop tab shows and allows comes out of one pure function, so
@@ -419,7 +432,7 @@ function App({ session }) {
   }, [booted, preFirstShop]);
 
   // He shops on Sunday. If it's Tuesday and this week still reads as unbought,
-  // either he hasn't been yet or he went and forgot to tap "Groceries done" —
+  // either he hasn't been yet or he went and forgot to tap "Delivered" —
   // and in that second case the pantry is stale, so every list netted against it
   // is wrong and nothing currently notices.
   const staleShop = booted && !preFirstShop && !shopCheckOff && todayIndex(anchor) >= 2
@@ -550,6 +563,27 @@ function App({ session }) {
   }
 
   useEffect(() => { refreshGrocery(shopPlan); /* eslint-disable-next-line */ }, [shopPlan, haveEnough, pantry]);
+
+  // Offers end, so a plan saved under an offer can cost more when it is opened later. An unbought plan that is
+  // over the cap is re-fitted once per session per week (swap cheaper meals, then drop), then saved.
+  const refitDone = useRef(new Set());
+  useEffect(() => {
+    if (!booted || !shopPlan || view.readOnly || view.bought || refitDone.current.has(shopKey)) return;
+    refitDone.current.add(shopKey);
+    (async () => {
+      const cap = profile.budget_cap || 65;
+      const first = shopped.length === 0 || (shopped.length === 1 && shopKey === shopped[0].week_start);
+      let left = {};
+      try { left = await store.getLeftovers(); } catch {}
+      const o = { steady: !first, leftovers: left, blocked: blockedFor(profile, shopKey) };
+      if (!weeklyOverCap(shopPlan, cap, o)) return;
+      const fixed = refitPlan(shopPlan, calculateTargets(profile), cap, o).map((d) => ({ ...d, totals: d.meals.reduce((a, m) => ({ kcal: Math.round(a.kcal + m.kcal), protein: Math.round(a.protein + m.protein) }), { kcal: 0, protein: 0 }) }));
+      setWeeks((w) => ({ ...w, [shopKey]: fixed }));
+      try { await store.saveWeek(shopKey, fixed, calculateTargets(profile), cap); } catch {}
+      flash(`Prices changed since this plan was made, so I adjusted it to stay in £${cap}`);
+    })();
+    // eslint-disable-next-line
+  }, [booted, shopKey, shopPlan]);
   // Sunday fallback: if the week being shopped for has no plan — the app wasn't
   // opened all week, say — load it, and build one on the spot if there is none,
   // rather than leaving the Shop tab empty.
@@ -664,7 +698,8 @@ function App({ session }) {
     const rs = rulesArg || rules;
     const opts = { ...interpretRules(rs), blocked: blockedFor(prof, weekStartFor(offset, anchor)), days: daysFrom(weekStartFor(offset, anchor)),
       out: plannedOutFor(weekStartFor(offset, anchor)), home: homeForPlan(), ...(await tillOpts()) };
-    const p = generateWeek(tg, prof.budget_cap || 65, 60, opts);
+    const p = opts.steady ? generateWeek(tg, prof.budget_cap || 65, 60, opts) : generateFirstShop(tg, prof.budget_cap || 65, 60, opts);
+    if (p.pushed?.length) flash(`First shop kept under £90: ${p.pushed.map((id) => (allIngredients.find((x) => x.id === id)?.name || id).toLowerCase()).join(", ")} wait for the second shop`);
     const key = weekStartFor(offset, anchor);
     setWeeks((w) => ({ ...w, [key]: p }));
     setShopOffset(offset);   // the shop follows the plan you just generated
@@ -687,7 +722,7 @@ function App({ session }) {
   async function shopToday() {
     if (startingShop.current) return;
     startingShop.current = true; setConfirmToday(false); setBusy(true);
-    const todayKey = iso(new Date());
+    const todayKey = deliveryDate;   // the delivery date, not the order date
     // Everything about the week that's ending is read now, before the anchor moves.
     const endingPlan = weeks[weekStartFor(0, anchor)];
     const endingSince = shopped.length ? sinceShop : null;
@@ -697,7 +732,8 @@ function App({ session }) {
       const tg = calculateTargets(profile);
       const cap = profile.budget_cap || 65;
       const opts = { ...interpretRules(rules), blocked: blockedFor(profile, todayKey), days: daysFrom(todayKey), out: plannedOutFor(todayKey), home: homeForPlan(), ...(await tillOpts()) };
-      const p = generateWeek(tg, cap, 60, opts);
+      const p = opts.steady ? generateWeek(tg, cap, 60, opts) : generateFirstShop(tg, cap, 60, opts);
+      if (p.pushed?.length) flash(`First shop kept under £90: ${p.pushed.map((id) => (allIngredients.find((x) => x.id === id)?.name || id).toLowerCase()).join(", ")} wait for the second shop`);
       await store.startWeek(todayKey, p, tg, cap);
       const spent = appliedRules(p, opts.matched).filter((m) => m.kind === "craving" && m.id);
       if (spent.length) { try { await store.removeRules(spent.map((m) => m.id)); await loadRules(); } catch {} }
@@ -992,7 +1028,7 @@ function App({ session }) {
     // Snapshot before stocking so undo can restore quantities, not wipe rows.
     const priorStock = pantry.map((p) => ({ ...p }));
     try {
-      await store.stockPantryFromShop(picked);
+      await store.stockPantryFromShop(picked, iso(new Date()));
       try { await store.saveShop(iso(new Date()), picked, picked.reduce((a, i) => a + i.estCost, 0)); } catch {}
       await loadPantry();
     } catch (e) {
@@ -1259,8 +1295,8 @@ function App({ session }) {
         .stack>*+*{margin-top:12px}
         @media(min-width:900px){.wrap{max-width:560px;margin:0 auto}}
         :root{
-          --bar-h:calc(62px + env(safe-area-inset-bottom));--nav-h:0px;
-          --il-ghost:#E2DEF7;--il-line:#A9A6D0;--il-surface:#fff;--il-fill:#D6D2EE;--il-fill-soft:#EAE6FA;--il-stroke-soft:#8F8CB8;--il-accent:#6D4AFF;--il-accent-soft:#DDD6FF;--il-shadow-c:#171A4A;--il-shadow-o:.16;
+          --bar-h:calc(58px + env(safe-area-inset-bottom));--nav-h:0px;
+          --bar-bg:#E7E5F5;--il-ghost:#E2DEF7;--il-line:#A9A6D0;--il-surface:#fff;--il-fill:#D6D2EE;--il-fill-soft:#EAE6FA;--il-stroke-soft:#8F8CB8;--il-accent:#6D4AFF;--il-accent-soft:#DDD6FF;--il-shadow-c:#171A4A;--il-shadow-o:.16;
           --ease:cubic-bezier(.23,1,.32,1);
         }
         /* The app is one fixed frame the size of the screen. The page scrolls
@@ -1273,10 +1309,11 @@ function App({ session }) {
         /* iOS draws white clock text over the page when installed (black-translucent),
            so the strip under the status bar is navy. It only exists on a notched phone. */
         .cap{position:absolute;top:0;left:0;right:0;height:env(safe-area-inset-top);background:${t.ink};z-index:140;pointer-events:none}
+        .cap:before{content:"";position:absolute;left:0;right:0;top:-2px;height:2px;background:${t.ink}}
         .tile{background:${t.card};border-radius:24px;box-shadow:${t.shadow};padding:16px;position:relative;overflow:hidden}
         .tile.ink{background:linear-gradient(160deg,${t.ink2},${t.ink});color:#fff}
-        .bar{flex:none;height:var(--bar-h);padding:0 6px env(safe-area-inset-bottom);background:#fff;border-top:1px solid #E1E0EE;display:grid;grid-template-columns:repeat(5,1fr);align-items:center;position:relative;z-index:150}
-        .bar button.tab{background:none;border:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:56px;font-size:11px;font-weight:600;color:${t.dim};position:relative}
+        .bar{flex:none;box-sizing:border-box;height:var(--bar-h);padding:0 6px env(safe-area-inset-bottom);background:var(--bar-bg);border-top:1px solid #D5D2EA;display:grid;grid-template-columns:repeat(5,1fr);align-items:start;position:relative;z-index:150}
+        .bar button.tab{background:none;border:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:56px;margin-top:1px;font-size:11px;font-weight:600;color:${t.dim};position:relative}
         .bar button.tab[aria-current]{color:${t.peri}}
         .bar button.tab[aria-current]:after{content:"";position:absolute;bottom:2px;width:5px;height:5px;border-radius:3px;background:${t.peri}}
         .bar button.tab.log{color:${t.ink}}
@@ -1301,9 +1338,16 @@ function App({ session }) {
       )}
 
       {confirmToday && (
-        <Modal onClose={() => setConfirmToday(false)} title="Shopping today?"
-          body={`The week starts today and runs seven days. I'll build a fresh plan from today, bring your pantry up to date (meals from the last plan that you didn't log count as eaten, and fresh food past its date is cleared), and give you the full list.`}>
-          <Btn kind="primary" size="lg" style={{ flex: 1 }} onClick={shopToday}>Start today</Btn>
+        <Modal onClose={() => setConfirmToday(false)} title="When does it arrive?"
+          body={<>
+            The week starts on delivery day and runs seven days. Meals, shelf life and the use-by order all count from that date. I'll bring your pantry up to date (meals from the last plan that you didn't log count as eaten, and fresh food past its date is cleared) and give you the full list.
+            <span style={{ display: "block", marginTop: 12 }}>
+              <label style={{ fontSize: 12, fontWeight: 700, color: t.peri, display: "block", marginBottom: 4 }} htmlFor="delivery-date">Delivery date</label>
+              <input id="delivery-date" type="date" value={deliveryDate} min={iso(new Date())} onChange={(e) => e.target.value && setDeliveryDate(e.target.value)}
+                style={{ font: "inherit", fontSize: 16, padding: "10px 12px", borderRadius: 14, border: `1.5px solid ${t.line}`, background: "#fff", color: t.text, width: "100%", boxSizing: "border-box" }} />
+            </span>
+          </>}>
+          <Btn kind="primary" size="lg" style={{ flex: 1 }} onClick={shopToday}>Plan from {new Date(deliveryDate + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</Btn>
           <Btn size="lg" onClick={() => setConfirmToday(false)}>Cancel</Btn>
         </Modal>
       )}
@@ -1320,9 +1364,9 @@ function App({ session }) {
       )}
 
       {confirmShop !== null && (
-        <Modal onClose={() => setConfirmShop(null)} title={`Stock the pantry with ${confirmShop} item${confirmShop === 1 ? "" : "s"}?`}
-          body="This records the shop for real: what you ticked goes into your kitchen, the week is marked bought, and the next list starts. There was no confirmation here before, which made it easy to do by accident.">
-          <Btn kind="good" size="lg" style={{ flex: 1 }} onClick={groceriesDone}>Yes, I bought these</Btn>
+        <Modal onClose={() => setConfirmShop(null)} title={`Delivered: put ${confirmShop} item${confirmShop === 1 ? "" : "s"} in the kitchen?`}
+          body="This records the delivery for real: what you ticked goes into your kitchen with today's date, the week is marked bought, and the next list starts. There was no confirmation here before, which made it easy to do by accident.">
+          <Btn kind="good" size="lg" style={{ flex: 1 }} onClick={groceriesDone}>Yes, it arrived</Btn>
           <Btn size="lg" onClick={() => setConfirmShop(null)}>Cancel</Btn>
         </Modal>
       )}
@@ -1569,7 +1613,7 @@ function App({ session }) {
               Nothing was bought for since, so these days have no meals rather than being quietly rolled into a new week.
             </div>
             <div style={{ display: "flex", gap: 8 }}>
-              <Btn kind="good" size="sm" style={{ flex: 1 }} onClick={() => setConfirmToday(true)}>I'm shopping today</Btn>
+              <Btn kind="good" size="sm" style={{ flex: 1 }} onClick={() => { setDeliveryDate(iso(new Date(Date.now() + (preFirstShop ? 86400000 : 0)))); setConfirmToday(true); }}>Plan a shop</Btn>
               <Btn size="sm" onClick={() => makePlan(0)}>Extend this one</Btn>
             </div>
           </div>
@@ -1589,13 +1633,13 @@ function App({ session }) {
           <div style={{ background: "rgba(168,88,15,.08)", border: `1px solid rgba(168,88,15,.35)`, borderRadius: 20, padding: "13px 15px", marginBottom: 14 }}>
             <div style={{ fontSize: 14.5, fontWeight: 600, marginBottom: 4 }}>Did you shop this week?</div>
             <div style={{ fontSize: 13, color: t.soft, lineHeight: 1.5, marginBottom: 11 }}>
-              This week still reads as not bought. If you went and didn't tap “Groceries done”,
+              This week still reads as not bought. If you went and didn't tap “Delivered”,
               your pantry is out of date and these amounts are too high.
             </div>
             <div style={{ display: "flex", gap: 8 }}>
               <Btn kind="good" size="sm" style={{ flex: 1 }} onClick={() => {
                 setShopOffset(0); setChecked({}); dismissShopCheck();
-                flash("Tick what you actually bought, then Groceries done");
+                flash("Tick what arrived, then Delivered");
               }}>I already shopped</Btn>
               <Btn size="sm" onClick={dismissShopCheck}>Not yet</Btn>
             </div>
@@ -1610,12 +1654,12 @@ function App({ session }) {
                 date is — that comes from weekStartFor(0, anchor) inside shopView. */}
             {tab === "groceries" && (
               <div style={{ marginBottom: 12 }}>
-                <Btn kind="good" size="lg" style={{ width: "100%" }} disabled={busy} onClick={() => setConfirmToday(true)}>
-                  {busy ? "Working…" : shopped.length && sinceShop === 0 ? "Rebuild the plan from today" : "I'm shopping today"}
+                <Btn kind="good" size="lg" style={{ width: "100%" }} disabled={busy} onClick={() => { setDeliveryDate(iso(new Date(Date.now() + (preFirstShop ? 86400000 : 0)))); setConfirmToday(true); }}>
+                  {busy ? "Working…" : shopped.length && sinceShop === 0 ? "Rebuild the plan from today" : preFirstShop ? "Set the delivery date" : "Plan a shop"}
                 </Btn>
                 <div style={{ fontSize: 12.5, color: t.dim, marginTop: 7, textAlign: "center", lineHeight: 1.45 }}>
-                  {preFirstShop ? "Nothing bought yet, so the kitchen starts empty and this is the full list."
-                    : "Starts the week today, builds a fresh plan and gives you the full list."}
+                  {preFirstShop ? "Pick the day it arrives. The kitchen starts empty, so this is the full list with the stock-up."
+                    : "Pick the delivery day. I plan around what is left in the kitchen and list only what is missing."}
                 </div>
               </div>
             )}
@@ -1666,31 +1710,52 @@ function App({ session }) {
               const cap = profile.budget_cap || 65;
               const longer = grocery.items.filter((i) => i.estCost - i.weeklyCost > 0.05);
               const diff = grocery.estimatedTotal - grocery.weeklyCost;
+              // First shop: the till carries the cupboard stock-up, so only the per-week figure is held to the cap.
+              // Every later shop is measured at the till.
+              const first = shopped.length === 0 || (shopped.length === 1 && shopKey === shopped[0].week_start);
+              const measured = first ? grocery.weeklyCost : grocery.estimatedTotal;
+              const ok = measured <= cap + 0.0001;
+              const freezerEmpty = home.loaded && (home.needsSetup || home.varieties.length === 0);
+              const dropped = (shopPlan || []).flatMap((d) => d.meals).filter((m) => m.dropped).length;
               return (
                 <div style={{ background: t.ink, color: "#fff", borderRadius: 28, padding: "20px 20px 18px", marginBottom: 14, boxShadow: t.shadow }}>
+                  {first && !view.readOnly && <div style={{ fontSize: 12.5, fontWeight: 700, color: t.mint, marginBottom: 10 }}>First shop — includes stock-up</div>}
                   <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
                     <div style={{ flex: 1 }}>
                       <div style={{ fontSize: 12, fontWeight: 600, color: t.inkText }}>At the till</div>
-                      <div style={{ fontVariantNumeric: "tabular-nums", fontSize: 38, fontWeight: 600, letterSpacing: "-.03em", lineHeight: 1.1 }}>£{grocery.estimatedTotal.toFixed(2)}</div>
+                      <div style={{ fontVariantNumeric: "tabular-nums", fontSize: 38, fontWeight: 600, letterSpacing: "-.03em", lineHeight: 1.1, color: first || ok ? "#fff" : "#FF8A80" }}>£{grocery.estimatedTotal.toFixed(2)}</div>
                     </div>
                     <div style={{ flex: 1 }}>
                       <div style={{ fontSize: 12, fontWeight: 600, color: t.inkText }}>Per week</div>
-                      <div style={{ fontVariantNumeric: "tabular-nums", fontSize: 38, fontWeight: 600, letterSpacing: "-.03em", lineHeight: 1.1, color: grocery.weeklyCost <= cap ? t.mint : "#FF8A80" }}>£{grocery.weeklyCost.toFixed(2)}</div>
+                      <div style={{ fontVariantNumeric: "tabular-nums", fontSize: 38, fontWeight: 600, letterSpacing: "-.03em", lineHeight: 1.1, color: grocery.weeklyCost <= cap + 0.0001 ? t.mint : "#FF8A80" }}>£{grocery.weeklyCost.toFixed(2)}</div>
                     </div>
                   </div>
                   <div style={{ height: 6, borderRadius: 3, background: "rgba(255,255,255,.14)", margin: "14px 0 6px", overflow: "hidden" }} aria-hidden="true">
-                    <div style={{ height: "100%", width: `${Math.min(100, grocery.weeklyCost / cap * 100)}%`, borderRadius: 3, background: grocery.weeklyCost <= cap ? t.mint : "#FF8A80" }} />
+                    <div style={{ height: "100%", width: `${Math.min(100, measured / cap * 100)}%`, borderRadius: 3, background: ok ? t.mint : "#FF8A80" }} />
                   </div>
-                  <div style={{ fontSize: 12.5, color: t.inkText, fontVariantNumeric: "tabular-nums" }}>budget £{cap} a week</div>
-                  {diff > 0.5 && longer.length > 0 && (
+                  <div style={{ fontSize: 12.5, color: t.inkText, fontVariantNumeric: "tabular-nums" }}>
+                    {first ? `per week £${grocery.weeklyCost.toFixed(2)} of your £${cap} budget` : `till £${grocery.estimatedTotal.toFixed(2)} of your £${cap} budget`}
+                  </div>
+                  {first && diff > 0.5 && longer.length > 0 && (
                     <div style={{ fontSize: 13, color: t.inkText, marginTop: 12, lineHeight: 1.5 }}>
-                      The till is £{diff.toFixed(2)} more because {longer.length > 3 ? `${longer.length} items (${longer.slice(0, 3).map((i) => i.name.toLowerCase()).join(", ")} and more)` : longer.map((i) => i.name.toLowerCase()).join(", ")} {longer.length === 1 ? "lasts" : "last"} more than a week, so only a share counts against this week.
+                      The till is £{diff.toFixed(2)} more because {longer.length > 3 ? `${longer.length} items (${longer.slice(0, 3).map((i) => i.name.toLowerCase()).join(", ")} and more)` : longer.map((i) => i.name.toLowerCase()).join(", ")} {longer.length === 1 ? "lasts" : "last"} more than a week. That is stock-up, bought once.
                     </div>
                   )}
-                  {diff < -0.5 && (
+                  {!first && diff < -0.5 && (
                     <div style={{ fontSize: 13, color: t.inkText, marginTop: 12, lineHeight: 1.5 }}>
                       The till is £{(-diff).toFixed(2)} less because some of this week's food is already in your kitchen.
                     </div>
+                  )}
+                  {dropped > 0 && (
+                    <div style={{ fontSize: 13, color: t.inkText, marginTop: 12, lineHeight: 1.5 }}>
+                      {dropped} meal{dropped === 1 ? " was" : "s were"} dropped to stay in £{cap}. {freezerEmpty ? "Home meals bring this back up." : ""}
+                    </div>
+                  )}
+                  {freezerEmpty && (
+                    <button onClick={() => setTab("home")} className="press"
+                      style={{ display: "block", width: "100%", textAlign: "left", marginTop: 12, padding: "11px 13px", borderRadius: 16, border: "1px solid rgba(196,198,238,.35)", background: "rgba(255,255,255,.07)", color: "#fff", font: "inherit", fontSize: 13.5, lineHeight: 1.45 }}>
+                      Add your home meals in Freezer — they bring the plan down.
+                    </button>
                   )}
                   <div style={{ fontSize: 12, color: "rgba(196,198,238,.7)", marginTop: 10 }}>
                     Prices from {new Date(catalogue.scannedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}. Offers change, so the till can differ.
@@ -1711,7 +1776,7 @@ function App({ session }) {
                   {allTicked ? "Clear all" : "Select all"}
                 </Btn>
                 <Btn kind="good" size="md" style={{ flex: 1.4 }}
-                  onClick={() => setConfirmShop(grocery.items.filter((i) => checked[i.id]).length)}>Groceries done →</Btn>
+                  onClick={() => setConfirmShop(grocery.items.filter((i) => checked[i.id]).length)}>Delivered →</Btn>
               </div>
             )}
 
@@ -1724,7 +1789,7 @@ function App({ session }) {
                 <div style={{ background: t.card, boxShadow: t.shadow, borderRadius: 24, overflow: "hidden" }}>
                   {sec.items.map((it, ri) => (
                     <div key={it.id} style={{ borderTop: ri ? `1px solid ${t.line}` : "none" }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", opacity: checked[it.id] ? .5 : 1 }}>
+                      <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 12, padding: "14px 16px", opacity: checked[it.id] ? .5 : 1 }}>
                         <button className="tick" aria-label={checked[it.id] ? `Untick ${it.name}` : `Tick ${it.name}`} aria-pressed={!!checked[it.id]} onClick={(e) => { if (!view.canEditItems) return; if (!checked[it.id]) flyToBasket(e.currentTarget); setChecked((p) => ({ ...p, [it.id]: !p[it.id] })); }}
                           style={{ width: 30, height: 30, borderRadius: 15, border: `2px solid ${checked[it.id] ? t.mint : "#C9C8DE"}`, background: checked[it.id] ? t.mint : "transparent", color: "#fff", display: "grid", placeItems: "center", flexShrink: 0, opacity: view.canEditItems ? 1 : .4 }}>
                           {checked[it.id] ? <Icon name="check" size={16} /> : null}
@@ -1733,24 +1798,22 @@ function App({ session }) {
                           <div style={{ fontSize: 16.5, fontWeight: 600, textDecoration: checked[it.id] ? "line-through" : "none" }}>{it.name}</div>
                           <div style={{ fontSize: 14, color: t.peri, fontWeight: 600, marginTop: 1 }}>{it.display}</div>
                           <div style={{ fontSize: 12, color: t.dim, marginTop: 2 }}>
-                            {it.product ? `${it.product} · ` : ""}£{it.estCost.toFixed(2)}{it.note ? ` · ${it.note}` : it.longLife ? " · lasts weeks" : ""}
+                            {it.product ? `${it.product} · ` : ""}£{it.estCost.toFixed(2)}{it.note ? ` · ${it.note}` : it.longLife ? " · lasts weeks" : ""}{markedSub(shopKey, it.id) ? " · substituted" : ""}
                             {it.usedIn?.length ? ` · for ${it.usedIn.length} meal${it.usedIn.length === 1 ? "" : "s"}` : ""}
                           </div>
                         </div>
-                        {/* This lived inside the how-to-pick panel, so it only
-                            existed for items that had shopping guidance and only
-                            after you tapped. It's the row's second real action. */}
                         {view.canEditItems && (
-                          <Btn size="sm" kind="ghost" aria-label={`I have enough ${it.name}`} style={{ flexShrink: 0, color: t.soft }}
-                            onClick={(e) => { e.stopPropagation(); toggleEnough(it.id, true); }}>
-                            Have it
-                          </Btn>
-                        )}
-                        {view.canEditItems && !it.custom && (
-                          <Btn size="sm" kind="ghost" aria-label={`Skip ${it.name} this shop`} style={{ flexShrink: 0, color: t.soft }}
-                            onClick={(e) => { e.stopPropagation(); skipShop(it.id, true); }}>
-                            Skip
-                          </Btn>
+                          <div style={{ flexBasis: "100%", display: "flex", gap: 6, flexWrap: "wrap", paddingLeft: 42 }}>
+                            <Btn size="sm" kind="ghost" aria-label={`I have enough ${it.name}`} style={{ color: t.soft }}
+                              onClick={(e) => { e.stopPropagation(); toggleEnough(it.id, true); }}>Have it</Btn>
+                            <Btn size="sm" kind="ghost" aria-pressed={markedSub(shopKey, it.id)} aria-label={`${it.name} was substituted`}
+                              style={{ color: markedSub(shopKey, it.id) ? t.amber : t.soft, fontWeight: markedSub(shopKey, it.id) ? 700 : undefined }}
+                              onClick={(e) => { e.stopPropagation(); toggleSub(shopKey, it.id); }}>{markedSub(shopKey, it.id) ? "Substituted ✓" : "Substituted"}</Btn>
+                            {!it.custom && (
+                              <Btn size="sm" kind="ghost" aria-label={`${it.name} is not available`} style={{ color: t.soft }}
+                                onClick={(e) => { e.stopPropagation(); skipShop(it.id, true); }}>Not available</Btn>
+                            )}
+                          </div>
                         )}
                       </div>
                       {guide[it.id] && (it.usedIn?.length > 0 || it.guide) && (
@@ -1833,7 +1896,7 @@ function App({ session }) {
           <>
             <h2 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-.02em", margin: "0 0 4px" }}>Your kitchen</h2>
             <p style={{ fontSize: 13.5, color: t.soft, margin: "0 0 18px" }}>
-              {pantry.length ? "The shopping list checks this first, so you don't buy things twice." : "Empty for now — tick things off in Shop and hit \u201cGroceries done\u201d to fill it."}
+              {pantry.length ? "The shopping list checks this first, so you don't buy things twice." : "Empty for now — tick things off in Shop and hit \u201cDelivered\u201d to fill it."}
             </p>
             {pantrySections.map((sec) => sec.items.length > 0 && (
               <div key={sec.key} style={{ marginBottom: 24 }}>
@@ -1851,7 +1914,7 @@ function App({ session }) {
                         {sec.key === "out"
                           ? <span style={{ fontSize: 12, fontWeight: 700, color: "#fff", background: t.coral, borderRadius: 100, padding: "3px 10px" }}>Ran out</span>
                           : <span style={{ fontSize: 13.5, color: sec.key === "low" ? t.amber : t.soft, fontWeight: sec.key === "low" ? 700 : 400, fontVariantNumeric: "tabular-nums" }}>
-                              {sec.key === "low" ? "Low: " : ""}{kitchenAmount(it.ingredient_id, Math.round(Number(it.quantity)))}
+                              {sec.key === "low" ? "Low: " : ""}{kitchenAmount(it.ingredient_id, Math.round(Number(it.quantity)))}{it.purchased_on ? ` · in ${new Date(it.purchased_on + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""}
                             </span>}
                       </div>
                       <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>

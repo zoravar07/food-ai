@@ -43,7 +43,9 @@ for (let i = 0; i < N; i++) {
   cost.push(g.weeklyCost);
   const cooked = w.flatMap((d) => d.meals).filter((m) => !m.eatOut && ["Breakfast", "Lunch", "Dinner"].includes(m.slot)).length;
   ok(cooked <= 18 && cooked >= 16, `week ${i}: ${cooked} cooked meals`);
-  w.forEach((d) => { const t = d.totals || {}; kcal.push((t.kcal || 0) + d.meals.filter((m) => m.home).reduce((s, m) => s + m.kcal, 0)); prot.push((t.protein || 0) + d.meals.filter((m) => m.home).reduce((s, m) => s + m.protein, 0)); });
+  // Home meals carry no macros inside the week, so the packets' own come from the plan that placed them.
+  const placed = planHomeMeals(home, days);
+  w.forEach((d) => { const t = d.totals || {}, h = placed.filter((x) => x.day === d.day).map((x) => x.meal); kcal.push((t.kcal || 0) + h.reduce((s, m) => s + m.kcal, 0)); prot.push((t.protein || 0) + h.reduce((s, m) => s + m.protein, 0)); });
 }
 const avg = (a) => Math.round(a.reduce((x, y) => x + y, 0) / a.length);
 cost.sort((a, b) => a - b);

@@ -512,7 +512,7 @@ export async function getLeftovers() {
 }
 
 /** After a shop, record what was bought so next week nets it off */
-export async function stockPantryFromShop(items) {
+export async function stockPantryFromShop(items, deliveredOn = null) {
   const existing = await getPantry();
   const rows = items.map((it) => {
     const prev = existing.find((p) => p.ingredient_id === it.id);
@@ -524,6 +524,7 @@ export async function stockPantryFromShop(items) {
       category: it.longLife ? "cupboard" : "fresh",
       low: false,
       display: it.display,
+      ...(deliveredOn ? { purchased_on: deliveredOn } : {}),
       updated_at: new Date().toISOString(),
     };
   });
