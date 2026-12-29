@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { analyseDay, targetsFor, GOALS } from "./lib/macroEngine.js";
+import { generateFirstShop } from "./lib/firstShop.js";
 import { generateWeek, templates, EAT_OUT, interpretRules, excludeDisliked, excludeIngredients, mergeBlocked, trimToBudget, weekCost, rebalanceAfterSwap, setMealOnDay, appliedRules, fitsDay, parseOut, refitPlan, weeklyOverCap } from "./lib/mealPlanner.js";
 import { buildGroceryList } from "./lib/groceryListGenerator.js";
 import { allIngredients, kitchenAmount, macrosFor, products } from "./lib/foodDatabase.js";
@@ -697,7 +698,8 @@ function App({ session }) {
     const rs = rulesArg || rules;
     const opts = { ...interpretRules(rs), blocked: blockedFor(prof, weekStartFor(offset, anchor)), days: daysFrom(weekStartFor(offset, anchor)),
       out: plannedOutFor(weekStartFor(offset, anchor)), home: homeForPlan(), ...(await tillOpts()) };
-    const p = generateWeek(tg, prof.budget_cap || 65, 60, opts);
+    const p = opts.steady ? generateWeek(tg, prof.budget_cap || 65, 60, opts) : generateFirstShop(tg, prof.budget_cap || 65, 60, opts);
+    if (p.pushed?.length) flash(`First shop kept under £90: ${p.pushed.map((id) => (allIngredients.find((x) => x.id === id)?.name || id).toLowerCase()).join(", ")} wait for the second shop`);
     const key = weekStartFor(offset, anchor);
     setWeeks((w) => ({ ...w, [key]: p }));
     setShopOffset(offset);   // the shop follows the plan you just generated
@@ -730,7 +732,8 @@ function App({ session }) {
       const tg = calculateTargets(profile);
       const cap = profile.budget_cap || 65;
       const opts = { ...interpretRules(rules), blocked: blockedFor(profile, todayKey), days: daysFrom(todayKey), out: plannedOutFor(todayKey), home: homeForPlan(), ...(await tillOpts()) };
-      const p = generateWeek(tg, cap, 60, opts);
+      const p = opts.steady ? generateWeek(tg, cap, 60, opts) : generateFirstShop(tg, cap, 60, opts);
+      if (p.pushed?.length) flash(`First shop kept under £90: ${p.pushed.map((id) => (allIngredients.find((x) => x.id === id)?.name || id).toLowerCase()).join(", ")} wait for the second shop`);
       await store.startWeek(todayKey, p, tg, cap);
       const spent = appliedRules(p, opts.matched).filter((m) => m.kind === "craving" && m.id);
       if (spent.length) { try { await store.removeRules(spent.map((m) => m.id)); await loadRules(); } catch {} }
@@ -1293,7 +1296,7 @@ function App({ session }) {
         @media(min-width:900px){.wrap{max-width:560px;margin:0 auto}}
         :root{
           --bar-h:calc(58px + env(safe-area-inset-bottom));--nav-h:0px;
-          --il-ghost:#E2DEF7;--il-line:#A9A6D0;--il-surface:#fff;--il-fill:#D6D2EE;--il-fill-soft:#EAE6FA;--il-stroke-soft:#8F8CB8;--il-accent:#6D4AFF;--il-accent-soft:#DDD6FF;--il-shadow-c:#171A4A;--il-shadow-o:.16;
+          --bar-bg:#E7E5F5;--il-ghost:#E2DEF7;--il-line:#A9A6D0;--il-surface:#fff;--il-fill:#D6D2EE;--il-fill-soft:#EAE6FA;--il-stroke-soft:#8F8CB8;--il-accent:#6D4AFF;--il-accent-soft:#DDD6FF;--il-shadow-c:#171A4A;--il-shadow-o:.16;
           --ease:cubic-bezier(.23,1,.32,1);
         }
         /* The app is one fixed frame the size of the screen. The page scrolls
@@ -1309,7 +1312,7 @@ function App({ session }) {
         .cap:before{content:"";position:absolute;left:0;right:0;top:-2px;height:2px;background:${t.ink}}
         .tile{background:${t.card};border-radius:24px;box-shadow:${t.shadow};padding:16px;position:relative;overflow:hidden}
         .tile.ink{background:linear-gradient(160deg,${t.ink2},${t.ink});color:#fff}
-        .bar{flex:none;box-sizing:border-box;height:var(--bar-h);padding:0 6px env(safe-area-inset-bottom);background:#fff;border-top:1px solid #E1E0EE;display:grid;grid-template-columns:repeat(5,1fr);align-items:start;position:relative;z-index:150}
+        .bar{flex:none;box-sizing:border-box;height:var(--bar-h);padding:0 6px env(safe-area-inset-bottom);background:var(--bar-bg);border-top:1px solid #D5D2EA;display:grid;grid-template-columns:repeat(5,1fr);align-items:start;position:relative;z-index:150}
         .bar button.tab{background:none;border:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:56px;margin-top:1px;font-size:11px;font-weight:600;color:${t.dim};position:relative}
         .bar button.tab[aria-current]{color:${t.peri}}
         .bar button.tab[aria-current]:after{content:"";position:absolute;bottom:2px;width:5px;height:5px;border-radius:3px;background:${t.peri}}

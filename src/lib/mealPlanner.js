@@ -1208,6 +1208,20 @@ export function fitToCap(week, targets, budgetCap, { pins = [], blocked = {}, le
 
 /** Re-check a saved plan against today's prices. Offers end, so a plan saved under an offer can cost more
  *  when it is opened later. `steady` costs it the way the till is measured (every shop after the first). */
+/** A day with home packets is lower in protein than a cooked one. When it still comes out short after the
+ *  usual passes, the shake takes a second scoop. Whey is owned stock, never on the shop list, so this costs
+ *  nothing against the cap. Home meals carry no macros of their own inside the week (their packets' protein
+ *  is passed in as `homeByDay`). */
+function topUpHomeProtein(week, targets, homeByDay) {
+  return week.map((day) => {
+    const hp = homeByDay[day.day] || 0;
+    if (!hp || targets.protein - ((day.totals?.protein || 0) + hp) <= 8) return day;
+    const meals = day.meals.map((m) => (m.slot === "Shake" ? { ...m, items: [["whey", 2]], scoops: 2, ...macrosForItems([["whey", 2]]) } : m));
+    const totals = meals.reduce((a, m) => ({ kcal: a.kcal + m.kcal, protein: a.protein + m.protein }), { kcal: 0, protein: 0 });
+    return { ...day, meals, totals: { kcal: Math.round(totals.kcal), protein: Math.round(totals.protein) } };
+  });
+}
+
 export function refitPlan(week, targets, budgetCap, options = {}) {
   const run = () => fitToCap(week, targets, budgetCap, { pins: usablePins(options.pins, options.blocked), blocked: options.blocked || {}, leftovers: options.leftovers || {} });
   if (!options.steady) return run();
@@ -1309,5 +1323,9 @@ function generateWeekInner(targets, budgetCap = 65, attempts = 60, options = {})
   // better on macros — going over budget is the one thing the user ruled out.
   const chosen = bestCompliant || best;
   const finished = chosen ? withCravings(chosen, targets, budgetCap, { ...options, pins: usablePins(options.pins, options.blocked), leftovers }) : chosen;
-  return finished ? fitToCap(finished, targets, budgetCap, { pins: usablePins(options.pins, options.blocked), blocked: options.blocked || {}, leftovers }) : finished;
+  if (!finished) return finished;
+  const fitted = fitToCap(finished, targets, budgetCap, { pins: usablePins(options.pins, options.blocked), blocked: options.blocked || {}, leftovers });
+  const homeByDay = {};
+  (options.out || []).forEach((o) => { if (o.meal?.home) homeByDay[o.day] = (homeByDay[o.day] || 0) + (o.meal.protein || 0); });
+  return Object.keys(homeByDay).length ? topUpHomeProtein(fitted, targets, homeByDay) : fitted;
 }

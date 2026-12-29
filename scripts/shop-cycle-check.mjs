@@ -6,13 +6,14 @@
 //  - "not available" removes the meals that need the item and keeps the cap
 //  - stock-up (long-life) items are bought on the first shop and mostly not again
 import { calculateTargets } from "../src/lib/macroEngine.js";
-import { generateWeek, excludeDisliked, excludeIngredients, mergeBlocked, refitPlan, weeklyOverCap, lateOn } from "../src/lib/mealPlanner.js";
+import { generateWeek, excludeDisliked, excludeIngredients, mergeBlocked, refitPlan, weeklyOverCap, lateOn, planHomeMeals } from "../src/lib/mealPlanner.js";
+import { generateFirstShop, FIRST_SHOP_TILL_MAX } from "../src/lib/firstShop.js";
 import { buildGroceryList } from "../src/lib/groceryListGenerator.js";
 import { pricing, products } from "../src/lib/foodDatabase.js";
 import { daysFrom, iso } from "../src/lib/weeks.js";
 
 const N = Number(process.env.N || 40);
-const CAP = 65, FIRST_TILL_FLAG = 90;
+const CAP = 65, FIRST_TILL_FLAG = FIRST_SHOP_TILL_MAX;
 const tg = calculateTargets({ age: 19, height_cm: 185, weight_kg: 72.5, sex: "male", training_days: 5, goal: "recomp" });
 const blocked = excludeDisliked(["corn", "peas"]);
 let fails = 0;
@@ -30,11 +31,15 @@ const homeOpt = (perWeek) => perWeek ? { varieties: V, counts: { bc: 12, pp: 12,
 const deliveryFor = (i) => iso(new Date(2026, 11, 29 + (i % 14)));   // 14 different delivery dates
 
 function firstShops(label, perWeek) {
-  const wk = [], till = [], kc = [], pr = [], dropped = [], hm = [];
+  const wk = [], till = [], kc = [], pr = [], dropped = [], hm = [], pushedN = [];
   for (let i = 0; i < N; i++) {
     const start = deliveryFor(i), days = daysFrom(start);
-    const w = generateWeek(tg, CAP, 40, { blocked, days, home: homeOpt(perWeek) });
+    const w = generateFirstShop(tg, CAP, 40, { blocked, days, home: homeOpt(perWeek) });
     const g = buildGroceryList(w);
+    ok(g.estimatedTotal <= FIRST_SHOP_TILL_MAX + 0.0001, `${label}: week ${i} first-shop till £${g.estimatedTotal} over £${FIRST_SHOP_TILL_MAX}`);
+    pushedN.push((w.pushed || []).length);
+    // Home meals carry no macros inside the week, so add the packets' own from the plan that placed them.
+    const placed = planHomeMeals(homeOpt(perWeek), days);
     ok(g.weeklyCost <= CAP + 0.0001, `${label}: week ${i} costs £${g.weeklyCost} a week, over £${CAP}`);
     // shelf life counts from delivery: day 0 of the plan IS the delivery day
     w.forEach((d, di) => d.meals.forEach((m) => { if (!m.eatOut) ok(!lateOn(m, di), `${label}: ${m.name} on day ${di} (delivery ${start}) is past its shelf life`); }));
@@ -42,13 +47,13 @@ function firstShops(label, perWeek) {
     dropped.push(w.flatMap((d) => d.meals).filter((m) => m.dropped).length);
     hm.push(w.flatMap((d) => d.meals).filter((m) => m.home).length);
     w.forEach((d) => {
-      const homeM = d.meals.filter((m) => m.home);
+      const homeM = placed.filter((x) => x.day === d.day).map((x) => x.meal);
       kc.push((d.totals?.kcal || 0) + homeM.reduce((s, m) => s + m.kcal, 0));
       pr.push((d.totals?.protein || 0) + homeM.reduce((s, m) => s + m.protein, 0));
     });
   }
   const over90 = till.filter((x) => x > FIRST_TILL_FLAG).length;
-  console.log(`${label}: ${N} first shops | till median £${med(till).toFixed(2)} (max £${Math.max(...till).toFixed(2)}${over90 ? `, ${over90} above £${FIRST_TILL_FLAG}` : ""}) | per week median £${med(wk).toFixed(2)} (max £${Math.max(...wk).toFixed(2)}) | ${Math.round(avg(kc))} kcal, ${Math.round(avg(pr))}g protein a day | home meals ${avg(hm).toFixed(1)}/wk | dropped ${avg(dropped).toFixed(2)}/wk`);
+  console.log(`${label}: ${N} first shops | till median £${med(till).toFixed(2)} (max £${Math.max(...till).toFixed(2)}${over90 ? `, ${over90} above £${FIRST_TILL_FLAG}` : ""}) | per week median £${med(wk).toFixed(2)} (max £${Math.max(...wk).toFixed(2)}) | ${Math.round(avg(kc))} kcal, ${Math.round(avg(pr))}g protein a day | home meals ${avg(hm).toFixed(1)}/wk | dropped ${avg(dropped).toFixed(2)}/wk | stock-up items left for shop two ${avg(pushedN).toFixed(1)}/wk`);
 }
 firstShops("0 home meals", 0);
 firstShops("4 home meals a week", 4);
