@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { analyseDay, targetsFor, GOALS } from "./lib/macroEngine.js";
 import { generateFirstShop, FIRST_SHOP_TILL_MAX } from "./lib/firstShop.js";
 import { kitchenSections, kitchenEmpty, kitchenBlank, shopMode } from "./lib/kitchen.js";
-import { generateWeek, proteinCounts, templates, EAT_OUT, interpretRules, excludeDisliked, excludeIngredients, mergeBlocked, trimToBudget, weekCost, rebalanceAfterSwap, setMealOnDay, appliedRules, fitsDay, parseOut, refitPlan, weeklyOverCap } from "./lib/mealPlanner.js";
+import { generateWeek, proteinCounts, templates, EAT_OUT, interpretRules, excludeDisliked, excludeIngredients, mergeBlocked, trimToBudget, weekCost, rebalanceAfterSwap, setMealOnDay, appliedRules, fitsDay, parseOut, refitPlan, weeklyOverCap, setPlannerSettings, rareUsedIn } from "./lib/mealPlanner.js";
+import { normaliseSettings, plannerSettings, withHomePerWeek, nextWeekday, SPICE_LABELS, REPEAT_CHOICES } from "./lib/settings.js";
 import { buildGroceryList } from "./lib/groceryListGenerator.js";
 import { allIngredients, kitchenAmount, macrosFor, products } from "./lib/foodDatabase.js";
 import { catalogue } from "./lib/catalogue.js";
@@ -360,9 +361,14 @@ function App({ session }) {
   // The week starts on the day he last shopped. Before the first shop that's the
   // date he expects to shop; failing that, today, so there is always a week to
   // show. One value, resolved here, and every week calculation takes it.
+  const savedPlanSettings = store.prefFrom(profile, "plan_settings", {});
+  const planSettings = normaliseSettings(savedPlanSettings, profile.budget_cap);
   const anchor = resolveAnchor({
     lastShopDate: shopped[0]?.week_start,
+    // Before the first shop the week starts on the delivery day he chose in Settings, if he chose one.
+    firstShopDate: savedPlanSettings.deliveryDay ? nextWeekday(planSettings.deliveryDay, iso(new Date())) : undefined,
   });
+  setPlannerSettings(planSettings);            // cook time, spice and repeat limits for every pick, swaps too
   const DAYS = daysFrom(anchor);              // e.g. a Tuesday shop -> Tue…Mon
   const pins = store.prefFrom(profile, "target_override", {});
   const autoTargets = targetsFor(profile, {});
@@ -759,7 +765,21 @@ function App({ session }) {
   }
 
   function homeForPlan() {
-    return homePlanOptions(home, { today: iso(new Date()), window: store.prefFrom(profile, "home_window", HOME_WINDOW) });
+    return withHomePerWeek(homePlanOptions(home, { today: iso(new Date()), window: store.prefFrom(profile, "home_window", HOME_WINDOW) }), planSettings);
+  }
+
+  /** Settings as the planner takes them for the week starting `weekStart`, with whether a rare meal is due. */
+  function settingsFor(weekStart) {
+    let last = {};
+    try { last = JSON.parse(localStorage.getItem("hv-rare") || "{}"); } catch {}
+    return plannerSettings(planSettings, { lastPlanned: last, weekStart });
+  }
+  function noteRare(weekStart, plan) {
+    try {
+      const last = JSON.parse(localStorage.getItem("hv-rare") || "{}");
+      rareUsedIn(plan, planSettings.onceInAWhile).forEach((id) => { last[id] = weekStart; });
+      localStorage.setItem("hv-rare", JSON.stringify(last));
+    } catch {}
   }
 
   async function makePlan(offset = weekOffset, prof = profile, { quiet = false, rules: rulesArg } = {}) {
@@ -769,9 +789,10 @@ function App({ session }) {
     // render, and generating without it would silently drop what he just asked for.
     const rs = rulesArg || rules;
     const opts = { ...interpretRules(rs), blocked: blockedFor(prof, weekStartFor(offset, anchor)), days: daysFrom(weekStartFor(offset, anchor)),
-      out: plannedOutFor(weekStartFor(offset, anchor)), home: homeForPlan(), lastFish: lastFishFor(weekStartFor(offset, anchor)), ...(await tillOpts(firstKeys.includes(weekStartFor(offset, anchor)))) };
+      out: plannedOutFor(weekStartFor(offset, anchor)), home: homeForPlan(), lastFish: lastFishFor(weekStartFor(offset, anchor)), settings: settingsFor(weekStartFor(offset, anchor)), ...(await tillOpts(firstKeys.includes(weekStartFor(offset, anchor)))) };
     markFirst(weekStartFor(offset, anchor), !opts.steady);
     const p = opts.steady ? generateWeek(tg, prof.budget_cap || 65, 60, opts) : generateFirstShop(tg, prof.budget_cap || 65, 60, opts);
+    noteRare(weekStartFor(offset, anchor), p);
     if (p.pushed?.length) flash(`First shop kept under £90: ${p.pushed.map((id) => (allIngredients.find((x) => x.id === id)?.name || id).toLowerCase()).join(", ")} wait for the second shop`);
     const key = weekStartFor(offset, anchor);
     setWeeks((w) => ({ ...w, [key]: p }));
@@ -812,9 +833,10 @@ function App({ session }) {
           settled = await store.settlePantry({ plan: endingPlan, daysSince: endingSince, logs: logsThen, allIngredients, products, dayIso });
         } catch (e) { console.error(e); flash("Couldn't update the pantry, so the list may be short. Check Pantry."); }
       }
-      const opts = { ...interpretRules(rules), blocked: blockedFor(profile, todayKey), days: daysFrom(todayKey), out: plannedOutFor(todayKey), home: homeForPlan(), lastFish: lastFishFor(todayKey), ...(await tillOpts(restart)) };
+      const opts = { ...interpretRules(rules), blocked: blockedFor(profile, todayKey), days: daysFrom(todayKey), out: plannedOutFor(todayKey), home: homeForPlan(), lastFish: lastFishFor(todayKey), settings: settingsFor(todayKey), ...(await tillOpts(restart)) };
       markFirst(todayKey, !opts.steady);
       const p = opts.steady ? generateWeek(tg, cap, 60, opts) : generateFirstShop(tg, cap, 60, opts);
+      noteRare(todayKey, p);
       if (p.pushed?.length) flash(`First shop kept under £90: ${p.pushed.map((id) => (allIngredients.find((x) => x.id === id)?.name || id).toLowerCase()).join(", ")} wait for the second shop`);
       await store.startWeek(todayKey, p, tg, cap);
       const spent = appliedRules(p, opts.matched).filter((m) => m.kind === "craving" && m.id);
@@ -2136,9 +2158,57 @@ function App({ session }) {
               </div>
             </Section>
 
-            <Section title="Budget and cooking">
+            <Section title="Budget">
               <Field label="Weekly budget (£)" type="number" value={profile.budget_cap} onSave={(v) => saveField("budget_cap", +v)} />
-              <Field label="Max cook time (min)" type="number" value={profile.max_cook_minutes} onSave={(v) => saveField("max_cook_minutes", +v)} />
+            </Section>
+
+            <Section title="Cook time" note="The longest a meal may take. The planner picks nothing slower on those days.">
+              <Field label="Weeknights (min)" type="number" value={planSettings.cookWeeknight} onSave={(v) => savePlanSetting({ cookWeeknight: +v })} />
+              <Field label="Weekends (min)" type="number" value={planSettings.cookWeekend} onSave={(v) => savePlanSetting({ cookWeekend: +v })} />
+            </Section>
+
+            <Section title="Meals I plan" note="A meal switched off is left open every day, like eating out. Snacks and the shake stay.">
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {["Breakfast", "Lunch", "Dinner"].map((sl) => (
+                  <Btn key={sl} size="sm" kind={planSettings.slots[sl] ? "solid" : "ghost"} style={chipBtn} onClick={() => savePlanSetting({ slots: { ...planSettings.slots, [sl]: !planSettings.slots[sl] } })}>{sl}</Btn>
+                ))}
+              </div>
+            </Section>
+
+            <Section title="Spice" note="The hottest a meal may be. Mild skips peri-peri, harissa, gochujang, chipotle and curry pastes.">
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {SPICE_LABELS.map(([v, label]) => <Btn key={v} size="sm" kind={planSettings.spice === v ? "solid" : "ghost"} style={chipBtn} onClick={() => savePlanSetting({ spice: v })}>{label}</Btn>)}
+              </div>
+            </Section>
+
+            <Section title="Repeats" note="The same lunch or dinner is not planned twice within this gap.">
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {REPEAT_CHOICES.map(([v, label]) => <Btn key={v} size="sm" kind={planSettings.repeatDays === v ? "solid" : "ghost"} style={chipBtn} onClick={() => savePlanSetting({ repeatDays: v })}>{label}</Btn>)}
+              </div>
+            </Section>
+
+            <Section title="Home meals a week" note="Freezer packets in the plan. Auto uses what the freezer holds, never more.">
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {[[null, "Auto"], [0, "0"], [1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"]].map(([v, label]) => <Btn key={label} size="sm" kind={planSettings.homePerWeek === v ? "solid" : "ghost"} style={chipBtn} onClick={() => savePlanSetting({ homePerWeek: v })}>{label}</Btn>)}
+              </div>
+            </Section>
+
+            <Section title="Delivery day" note="Where your first week starts. After that it follows the day you shop.">
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {DAY_NAMES.map((d) => <Btn key={d} size="sm" kind={planSettings.deliveryDay === d && savedPlanSettings.deliveryDay ? "solid" : "ghost"} style={chipBtn} onClick={() => savePlanSetting({ deliveryDay: d })}>{d}</Btn>)}
+              </div>
+            </Section>
+
+            <Section title="Once in a while" note="Planned at most once every 2 to 3 weeks, never more than one a week.">
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginBottom: planSettings.onceInAWhile.length ? 10 : 0 }}>
+                {planSettings.onceInAWhile.map((d) => (
+                  <span key={d} style={{ background: t.card, boxShadow: t.shadow, borderRadius: 100, padding: "8px 8px 8px 14px", fontSize: 13.5, display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    {d.replace(/_/g, " ")}
+                    <button onClick={() => savePlanSetting({ onceInAWhile: planSettings.onceInAWhile.filter((x) => x !== d) })} style={{ background: "none", border: "none", color: t.dim, fontSize: 17, padding: "0 4px", lineHeight: 1 }}>×</button>
+                  </span>
+                ))}
+              </div>
+              <QuickAdd placeholder="add an ingredient, e.g. gnocchi…" onAdd={(v) => savePlanSetting({ onceInAWhile: [...new Set([...planSettings.onceInAWhile, v.toLowerCase().replace(/\s+/g, "_")])] })} />
             </Section>
 
             {AI_ON && <>
@@ -2256,6 +2326,14 @@ function App({ session }) {
     setProfile((p) => ({ ...p, hob_overrides: next }));
     await store.savePref("hob_overrides", next);
     flash(level === null ? `${HOB[k].label}: back to ${HOB[k].level}/9` : `${HOB[k].label}: ${level}/9 from now on`);
+  }
+
+  /** One Settings value. Kept on this device, and in the profile row once it has the column. */
+  async function savePlanSetting(patch) {
+    const next = { ...savedPlanSettings, ...patch };
+    setProfile((p) => ({ ...p, plan_settings: next }));
+    await store.savePref("plan_settings", next);
+    flash("Saved. The next plan you build follows it.");
   }
 
   async function saveField(field, value) {

@@ -237,11 +237,12 @@ export const FLAVOURS = {
       pot: "Stir the passata, smoked paprika and onion granules into the pan and simmer on {simmer} for 10 minutes. Take off the heat and stir the cheddar through until melted.",
       tray: "Dust everything with the smoked paprika and onion granules, and scatter the cheddar over for the last 5 minutes.",
     },
-    names: { "panfry.burger": "burger", "panfry.chicken": "chicken melt", "panfry.mince": "cheeseburger", "assembly.chicken": "chicken melt", "assembly.egg": "egg & cheese", "traybake.mince": "loaded cheeseburger", "simmer.mince.pasta": "cheeseburger pasta!", "simmer.chicken.pasta": "cheesy chicken pasta!" },
-    // burger+bun and burger+sweet potato are the hand-written classics (burger_greens, burgers_wedges).
+    names: { "panfry.chicken": "chicken melt", "panfry.mince": "cheesy mince", "assembly.chicken": "chicken melt", "assembly.egg": "egg & cheese", "traybake.mince": "loaded cheesy mince", "simmer.mince.pasta": "cheesy mince pasta!", "simmer.chicken.pasta": "cheesy chicken pasta!" },
+    // Burgers are two meals a week from one pack of 4 patties: the hand-written burger_greens and burgers_wedges.
+    // The engine makes no burger-style meal (no patty protein, no mince patty in a bun).
     allow: {
-      panfry:   [...X(["burger"], ["wedges", "wrap"]), ...X(["chicken"], ["bun", "wedges"]), ...X(["mince"], ["bun", "wrap"])],
-      assembly: [...X(["chicken"], ["sourdough", "wrap"]), ...X(["egg"], ["bun", "sourdough"])],
+      panfry:   [...X(["chicken"], ["bun", "wedges"]), ...X(["mince"], ["wrap"])],
+      assembly: [...X(["chicken"], ["sourdough", "wrap"]), ...X(["egg"], ["bun", "sourdough", "wrap"])],
       traybake: ["mince.wedges"],
       simmer:   ["mince.pasta", "chicken.pasta"],
     },
@@ -260,9 +261,9 @@ export const FLAVOURS = {
       pot: "Stir the peri-peri, passata and garlic together and simmer on {simmer} for 8-10 minutes until thick.",
       tray: "Mix the peri-peri sauce, lime juice and garlic and coat everything on the tray before it goes in.",
     },
-    names: { "simmer.chicken.pasta": "peri-peri chicken pasta!", "simmer.chicken.rice": "peri-peri chicken stew", "panfry.burger": "peri-peri burger" },
+    names: { "simmer.chicken.pasta": "peri-peri chicken pasta!", "simmer.chicken.rice": "peri-peri chicken stew", },
     allow: {
-      panfry:   [...X(["chicken"], ["rice", "bun"]), "burger.bun"],
+      panfry:   X(["chicken"], ["rice", "bun", "wedges"]),
       traybake: X(["chicken"], ["sweetpot", "wedges"]),
       assembly: X(["chicken"], ["wrap", "sourdough", "naan"]),
       simmer:   ["chicken.pasta", "chicken.rice"],

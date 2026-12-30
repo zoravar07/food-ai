@@ -127,3 +127,16 @@ Status: not built. `/api/zopro/days` exists today (log feed with stamps: eaten_a
 11. Get the owner's reaction to the two 390x844 screens (meal action sheet and re-flow warning).
 12. Only after 10 and 11: merge `fix/rules-audit`, then `feat/flexible-week`, into `main`, push with the credential-helper command above, confirm Vercel deployed, and tell the owner to re-add the app to the home screen.
 13. Still open from earlier: the owner adds `ZOFOOD_KEY` on Netlify; the grey-band layout symptom never reproduced; the planner stores home meals with 0 kcal and 0 protein inside generated weeks (latent quirk); Google Calendar is an empty hook (`blocksFromCalendar` in `weekOps.js`).
+
+## 5. Update, 30 Dec 2026 (later session)
+
+Done on `feat/flexible-week`, uncommitted until the owner reacts:
+- Burgers: exactly 2 a week, 2 patties and 2 buns each (one pack of 4), never on consecutive days, planted as dinner pins in `generateWeekInner` (`burgerPins`). The engine no longer makes any patty meal; mince "cheeseburger" meals were renamed "cheesy mince". `rules-check` asserts all of it. Distinct engine meals: exactly 150 (the gate floor), so there is no headroom.
+- Protein basis: pasta and rice noodles are now dry-weight rows (356 kcal / 12 g, 360 kcal / 6.5 g) because portions come off the dry bag. Coconut milk 1.0 g and light mayo 0.5 g (the Ocado label rounds both to 0.0; my numbers, unverified against the packs).
+- Target fixed at 170 g (`PROTEIN_TARGET_G`), whey 1.5 scoops every day, second-scoop top-up removed, portion nudges added (`nudgeProtein`: +1 egg, +50 g chicken or mince, only if the pack count and £65 hold).
+- Gate: two freezers (empty, 5 home packets), average and worst day reported. `HOME_MAX` is now 5.
+- Settings: `src/lib/settings.js`, planner honours cook time (weeknight/weekend), spice, repeat gap (lunch and dinner; breakfast keeps 3 days), meal slots, once-in-a-while meals, home meals a week, delivery day (first week only). `scripts/settings-check.mjs`.
+- `GET /api/zopro/summary` (`api/zopro/summary.js`, `src/lib/zoproSummary.js`), checked in `zopro-check`. Not tried against live Supabase.
+- Safety net `replaceLate`: a meal past its use-by is swapped out at the end (the "Peri-peri eggs on sourdough on day 6" failure existed before these changes, about 1 first shop in 30).
+
+Known problems: in the gate's costing most weeks still drop 1 or 2 meals to hold £65 (baseline did too: 80 drops in 40 weeks before, 65 after), and a dropped lunch plus dinner gives a 66 g day. `check.mjs` showed one `skip wok_noodles+edamame: over budget` failure at 40 weeks. `npm run check` takes well over 30 minutes end to end. The default home meals a week is still 3 to 4, not the 5 in the owner's structure.

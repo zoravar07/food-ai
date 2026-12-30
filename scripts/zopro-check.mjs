@@ -1,12 +1,13 @@
 // Checks the Zopro feed: auth, validation, empty days, midnight grouping in both zones, the 31-day cap.
 // Runs as part of `npm run check`. Also greps the built bundle for the service key.
 import { zoproDays, eatenAtFor, localDate, isoWithOffset, zonedNoon, categoryOf, slotKey } from "../src/lib/zopro.js";
+import { zoproSummary, trendsFor, weekStartOf } from "../src/lib/zoproSummary.js";
 import fs from "node:fs";
 
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.log("  FAIL: " + m); } };
 const KEY = "test-key-not-real";
-const profile = (z) => ({ where_am_i: z, targets: { targetKcal: 2554, protein: 174 } });
+const profile = (z) => ({ where_am_i: z, targets: { targetKcal: 2554, protein: 170 } });
 const mk = (rows, z = "Europe/London", plan = null) => ({
   key: KEY,
   fetchRows: async () => rows,
@@ -32,7 +33,7 @@ ok((await call({ from: "2027-01-01", to: "2027-02-01" }, mk([]))).status === 400
 // empty days are still there
 let r = await call({ from: "2027-02-01", to: "2027-02-03" }, mk([]));
 ok(r.body.days.length === 3 && r.body.days.every((d) => d.meals.length === 0 && d.totals.kcal === 0), "empty days included with zero totals");
-ok(r.body.timezone === "Europe/London" && r.body.targets.kcal === 2554 && r.body.targets.protein_g === 174, "timezone and targets reported");
+ok(r.body.timezone === "Europe/London" && r.body.targets.kcal === 2554 && r.body.targets.protein_g === 170, "timezone and targets reported");
 ok(!("next" in r.body), "no plan, no next");
 
 // midnight grouping: the same UTC instant lands on different local dates
@@ -67,6 +68,42 @@ ok(eatenAtFor("2027-02-02", "Europe/London", new Date("2027-02-02T09:00:00Z")).t
 ok(eatenAtFor("2027-02-01", "Asia/Kuala_Lumpur", new Date("2027-02-02T09:00:00Z")).toISOString() === "2027-02-01T04:00:00.000Z", "a past day is stamped at local noon");
 ok(categoryOf({ status: "eaten" }) === "cooked" && categoryOf({ status: "swapped" }) === "home" && categoryOf({ status: "eaten", note: "home:[]" }) === "home" && categoryOf({ status: "ate_out" }, "healthy") === "out_healthy" && categoryOf({ status: "ate_out" }, "unhealthy") === "out_unhealthy", "categories");
 ok(slotKey("Breakfast") === "breakfast" && slotKey("Extra 1") === "snack" && slotKey("Snack") === "snack" && slotKey("Shake") === "snack", "slot keys");
+
+
+// ---- /api/zopro/summary: same key, read-only, three sections, unlogged days are not misses ----
+{
+  const NOW = new Date("2027-02-03T12:00:00Z");   // a Wednesday
+  const sRow = (id, at, over = {}) => ({ id, eaten_at: at, timezone: "Europe/London", meal_slot: "dinner", category: "cooked", meal_name: id, kcal: 700, protein: 60, ...over });
+  const sdeps = (rows, shops = [], plan = null) => ({ key: KEY, fetchRows: async () => rows, getProfile: async () => ({ ...profile("Europe/London"), budget_cap: 65 }), getPlan: async () => plan, fetchShops: async () => shops });
+  const get = (deps, auth = `Bearer ${KEY}`, method = "GET") => zoproSummary({ method, headers: auth ? { authorization: auth } : {} }, deps, NOW);
+  ok((await get(sdeps([]), null)).status === 401 && (await get(sdeps([]), "Bearer nope")).status === 401, "summary: no key or a wrong key is 401");
+  ok((await get({ ...sdeps([]), key: "" })).status === 401, "summary: no configured key is never a match");
+  for (const m of ["POST", "PUT", "DELETE"]) ok((await get(sdeps([]), `Bearer ${KEY}`, m)).status === 405, `summary: ${m} is 405`);
+  const empty = await get(sdeps([]));
+  ok(empty.status === 200 && ["today", "spend", "trends"].every((k) => k in empty.body), "summary: three sections");
+  ok(empty.body.trends.last_7_days.days_logged === 0 && empty.body.trends.last_7_days.protein_target_days_missed === 0 && empty.body.trends.last_7_days.current_streak === 0, "summary: nothing logged means no misses");
+  ok(!JSON.stringify(empty.body).includes(KEY), "summary: the key is never in the answer");
+  ok(empty.body.today.protein_left_g === 170, "summary: nothing eaten leaves the whole target");
+
+  // seven days: Mon hit, Tue not logged, Wed hit (today, partly), Sun miss, Sat hit
+  const day = (d, protein, over = {}) => sRow(`m-${d}-${protein}`, `${d}T12:00:00Z`, { protein, ...over });
+  const rows = [day("2027-02-03", 120), day("2027-02-03", 55, { meal_name: "dinner two", category: "home" }), day("2027-02-01", 175), day("2027-01-31", 100), day("2027-01-30", 180), day("2027-01-29", 40, { category: "out_unhealthy", meal_name: "Pizza" }), day("2027-01-29", 40, { category: "out_healthy", meal_name: "Poke" })];
+  const sum = await get(sdeps(rows, [{ shop_date: "2027-02-01", estimated_total: 60, actual_total: 58.5 }, { shop_date: "2027-01-12", estimated_total: 70, actual_total: null }, { shop_date: "2027-01-05", actual_total: 99 }], { days: { "2027-02-03": [{ slot: "Lunch", name: "Chicken rice bowl", time: 15 }, { slot: "Dinner", name: "Eating out", eatOut: true, time: 0 }] } }));
+  const b = sum.body;
+  ok(b.today.so_far.protein_g === 175 && b.today.protein_left_g === 0, `summary: today's protein so far and left (${b.today.so_far.protein_g}, ${b.today.protein_left_g})`);
+  ok(b.today.planned_meals[0].name === "Chicken rice bowl" && b.today.planned_meals[0].cook_minutes === 15 && b.today.eaten_so_far.length === 2, "summary: planned meals with cook minutes, and what was eaten");
+  const t7 = b.trends.last_7_days;
+  ok(t7.days_logged === 5 && t7.protein_target_days_hit === 3 && t7.protein_target_days_missed === 2, `summary: 7-day hits ${JSON.stringify(t7)}`);
+  ok(t7.current_streak === 2, `summary: streak skips the unlogged Tuesday and stops at the miss (${t7.current_streak})`);
+  ok(t7.meals_by_source.eaten_out === 2 && t7.meals_by_source.home_packets === 1 && t7.meals_by_source.home_cooked === 4, `summary: sources ${JSON.stringify(t7.meals_by_source)}`);
+  ok(t7.distinct_meals === 5, `summary: distinct meals leave eat-outs out (${t7.distinct_meals})`);
+  ok(b.trends.last_30_days.days === 30 && b.trends.last_7_days.days === 7, "summary: both windows present");
+  ok(b.spend.this_week_gbp === 58.5 && b.spend.this_month_gbp === 58.5 && b.spend.budget_cap_gbp === 65, `summary: spend uses the actual total when there is one (${JSON.stringify(b.spend)})`);
+  ok(b.spend.cost_per_meal_gbp === 19.5, `summary: cost per meal is the week's spend over its home meals (${b.spend.cost_per_meal_gbp})`);
+  ok(b.spend.eat_outs_this_week.total === 0, "summary: eat-outs are counted from this Monday only");
+  ok(weekStartOf("2027-02-03") === "2027-02-01" && weekStartOf("2027-02-07") === "2027-02-01", "summary: weeks start on Monday");
+  ok(trendsFor([], "2027-02-03", 7, 170).days_logged === 0, "summary: trendsFor with no meals");
+}
 
 // the service key and the Zopro key never reach the browser bundle
 if (fs.existsSync("dist/assets")) {

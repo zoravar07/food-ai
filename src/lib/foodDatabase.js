@@ -36,7 +36,7 @@ export const carbs = [
   { id: "rice", name: "Microwave jasmine rice", kcal: 143, protein: 2.9, carbs: 28.2, fat: 1.9, fibre: 0.7, potassium: 35, sodium: 10, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 270 },
   { id: "potato", name: "Potato", kcal: 87, protein: 2, carbs: 20, fat: 0.1, fibre: 2.2, potassium: 425, storageDays: { fridge: 21, freezer: 0 } },
   { id: "sweet_potato", name: "Sweet potato", kcal: 86, protein: 1.6, carbs: 20, fat: 0.1, fibre: 3, potassium: 337, storageDays: { fridge: 14, freezer: 0 } },
-  { id: "pasta", name: "Rigatoni", kcal: 131, protein: 5, carbs: 25, fat: 1.1, fibre: 1.8, potassium: 44, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 730 },
+  { id: "pasta", name: "Rigatoni (dry weight)", kcal: 356, protein: 12, carbs: 72, fat: 1.5, fibre: 3, potassium: 44, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 730 },
   { id: "pita", name: "Pita / flatbread", kcal: 275, protein: 9, carbs: 55, fat: 1.2, unit: "each", gPerUnit: 60, kcalPerUnit: 165, proteinPerUnit: 5.5, storageDays: { fridge: 5, freezer: 90 } },
   // Jason's The Great White, which he's started buying. Counted in slices:
   // a 450g loaf is about 7 (Ocado label). Potassium isn't on the label, so
@@ -48,7 +48,7 @@ export const carbs = [
   { id: "granola", name: "High-protein granola", kcal: 416, protein: 21, carbs: 44, fat: 15, fibre: 18, potassium: 450, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 180 },
   // Amoy Straight to Wok medium noodles: a 150g pouch is one portion, two to a pack. Counted in pouches.
   { id: "wok_noodles", name: "Straight-to-wok noodles", kcal: 140, protein: 4.5, carbs: 29, fat: 0.9, fibre: 1.5, potassium: 60, unit: "each", gPerUnit: 150, kcalPerUnit: 210, proteinPerUnit: 6.8, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 180 },
-  { id: "rice_noodles", name: "Rice noodles", kcal: 109, protein: 1.8, carbs: 25, fat: 0.2, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 365 },
+  { id: "rice_noodles", name: "Rice noodles (dry weight)", kcal: 360, protein: 6.5, carbs: 80, fat: 0.6, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 365 },
 ];
 
 export const veg = [
@@ -146,13 +146,16 @@ function parsePack(pack) {
 }
 const NICE = { wedges: "Potato wedges", peppers_frozen: "Frozen peppers", onions_frozen: "Frozen onions", mixed_veg_frozen: "Frozen mixed veg", garlic_frozen: "Frozen garlic", cheddar_light: "Light cheddar", light_mayo: "Light mayo", peri_peri: "Peri-peri sauce" };
 const baseIds = new Set([...proteins, ...carbs, ...veg, ...fruit, ...dairy, ...pantry, ...fats, ...cookingSauces].map((x) => x.id));
+const PROTEIN_FIX = { coconut_milk: 1.0, light_mayo: 0.5 };
 export const extraIngredients = [];
 export const extraProducts = {};
 export const extraAisle = {};
 for (const [key, it] of Object.entries(catalogue.items)) {
   const id = APP_ID[key] || key;
   if (baseIds.has(id) || it.tier === "home" || key === "peas_frozen") continue;
-  const mac = it.macros_per_100, shelf = it.shelf_days || {};
+  const mac = { ...it.macros_per_100 }, shelf = it.shelf_days || {};
+  // The Ocado label rounds these to 0.0 g, which is not what is in the pack. Real values are about 1 g per 100 g.
+  if (PROTEIN_FIX[id] !== undefined) mac.protein = PROTEIN_FIX[id];
   extraIngredients.push({
     id, name: NICE[key] || key.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()),
     kcal: mac.kcal, protein: mac.protein, carbs: mac.carbs, fat: mac.fat, fibre: mac.fibre || 0,
@@ -177,7 +180,7 @@ export const allIngredients = [...proteins, ...carbs, ...veg, ...fruit, ...dairy
 // Macros read off the Ocado product pages (docs/v2/ingredient_catalogue.json,
 // macros_source "ocado_label") replace the generic table values. The map is
 // app id -> catalogue key. Left out on purpose:
-//   pasta         the app counts cooked weight, the label is dry weight.
+//   pasta         portions are grams off the dry 500g bag, so the row carries the dry label values already.
 //   sweet_potato  the M&S frozen label says 42 kcal / 7g carbs per 100g, which
 //                 isn't sweet potato; check the pack before trusting it.
 const VERIFIED = {

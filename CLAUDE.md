@@ -18,13 +18,13 @@ Environment variables (`.env` locally, Vercel dashboard in production):
 ## Who it's for
 
 19M, 185cm, ~72.5kg, trains 5x/week, wants a lean athletic build. Targets are
-derived, not hardcoded: ~2440 kcal, ~174g protein, high potassium, moderate sodium.
+derived, not hardcoded: ~2440 kcal, ~170g protein, high potassium, moderate sodium.
 Cooks fresh in a shared uni kitchen in London, ≤30 min, hates reheating leftovers.
 Budget is a hard £65 a week at the Ocado checkout (set in Goals), measured on the till total with the pantry taken off, not an amortised cost; only the first shop may go over, for the cupboard stock-up. Every later shop is planned in till mode (`options.steady`, `scripts/till-check.mjs`). If £65 cannot hit protein and calories the plan shows the shortfall; the cap does not move.
 Cooks ~90% of meals and eats out 1-2 times a week, but the planner plans all 21
 meals. Eating out is marked per meal, never as a weekly setting (see "Eating out"
 below). Induction hob, numbered 1-9. Goal is Recomp (-8%, 2,554 kcal,
-174g protein): he trains 5x a week, is already lean and isn't trying to lose
+170g protein): he trains 5x a week, is already lean and isn't trying to lose
 weight. A 12% deficit was the third thing underfeeding him, after the old
 top-up stops. Big foodie — lunches and dinners must
 vary. Breakfast is the same granola bowl most days, by his choice.
@@ -211,7 +211,7 @@ of `.app`), Log sheets and the undo toast sit above it.
 
 ## Priorities and protein rules (Dec 2026)
 
-In order: stay under £65, hit protein (174g), protein variety, then calories. The plan is NOT padded to
+In order: stay under £65, hit protein (170g), protein variety, then calories. The plan is NOT padded to
 close a calorie gap: he eats about 2,500 a day and tops up with unplanned biscuits and chocolate, which he
 logs from the one-tap Snack presets in Log. `topUp` only runs while protein is short.
 Protein variety (`mainProtein`, `proteinCounts`, `fitsDay` in mealPlanner.js): at least 3 different main
@@ -244,7 +244,7 @@ the label and starting level. These are estimates. His corrections live in
 
 Re-anchored to real Ocado orders in Nov 2026. With his constraints (pouches,
 fruit twice a week, no tinned fish, granola at a box a week) the lowest cap
-that hits 2443 kcal and 174g protein in ~90% of weeks is £68 at current
+that hits 2443 kcal and 170g protein in ~90% of weeks is £68 at current
 offers and £72 at shelf prices (Estate Dairy and Warburtons buns are on
 offer). Below ~£64 it falls off a cliff. The top-up runs each day to 100% of
 its calorie and protein targets (it stopped at 92%, then 98%; neither had a

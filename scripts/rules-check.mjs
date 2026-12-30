@@ -56,7 +56,12 @@ for (let i = 0; i < N; i++) {
   Object.entries(pc).forEach(([p, n]) => ok(n <= proteinMax(p), "protein-max", `${p} in ${n} meals`));
   const burgers = ld.filter((x) => x.m.items.some(([id]) => id === "qp_burger")).length;
   maxBurgers = Math.max(maxBurgers, burgers);
-  ok(burgers <= 1, "burgers", `week ${i}: ${burgers} burger meals`);
+  ok(burgers === 2, "burgers", `week ${i}: ${burgers} burger meals (want exactly 2)`);
+  const burgerDays = ld.filter((x) => x.m.items.some(([id]) => id === "qp_burger")).map((x) => x.di).sort((p, q) => p - q);
+  burgerDays.forEach((d, k) => ok(!k || d - burgerDays[k - 1] > 1, "burgers-consecutive", `week ${i}: burgers on days ${burgerDays}`));
+  const pattyQty = w.flatMap((d) => d.meals).reduce((n, m) => n + (m.items || []).filter(([id]) => id === "qp_burger").reduce((a, [, q]) => a + q, 0), 0);
+  ok(pattyQty === 4, "burger-pack", `week ${i}: ${pattyQty} patties planned (one pack of 4)`);
+  w.flatMap((d) => d.meals).filter((m) => /burger/i.test(m.name || "") && !m.items.some(([id]) => id === "qp_burger")).forEach((m) => ok(false, "burger-style", `week ${i}: "${m.name}" is burger-style but is not one of the two burger meals`));
   const premium = ["salmon", "prawns"].filter((p) => pc[p]);
   ok(premium.length <= 1, "salmon-prawns", `week ${i} has both salmon and prawns`);
   ld.filter((x) => mainProtein(x.m) === "chicken").forEach((x) => {
@@ -80,7 +85,7 @@ for (let i = 0; i < N; i++) {
   const eggRow = list.items.find((x) => x.id === "eggs");
   ok(!eggRow || (eggRow.packs || 1) <= 1, "eggs-box", `week ${i}: shop list buys ${eggRow?.packs} boxes (${eggRow?.display})`);
 }
-console.log(`weeks: ${N} first shops | fewest main proteins ${minMains} | most burger meals ${maxBurgers} | most egg meals ${maxEggMeals}`);
+console.log(`weeks: ${N} first shops | fewest main proteins ${minMains} | most burger meals ${maxBurgers} (must be 2) | most egg meals ${maxEggMeals}`);
 
 // ---- 3. Home meals are placed automatically once the freezer has stock ----
 {
