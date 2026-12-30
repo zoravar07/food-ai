@@ -87,6 +87,22 @@ for (let i = 0; i < N; i++) {
 }
 console.log(`weeks: ${N} first shops | fewest main proteins ${minMains} | most burger meals ${maxBurgers} (must be 2) | most egg meals ${maxEggMeals}`);
 
+// ---- 2b. The fixed week: 5 home packets + chicken 2, mince 2, burgers 2, salmon 1, prawns 1, one simple meal ----
+{
+  const V2 = [{ id: "bc", name: "Butter chicken", kind: "main", kcal: 380, protein: 20, carbs: 30, fat: 18 }, { id: "dl", name: "Kaali daal", kind: "daal", kcal: 230, protein: 11, carbs: 30, fat: 7 }];
+  const home5 = { varieties: V2, counts: { bc: 20, dl: 10 }, perWeek: 5 };
+  for (let i = 0; i < Math.min(N, 10); i++) {
+    const days = daysFrom(deliveryFor(i));
+    const w = generateFirstShop(tg, 65, 40, { blocked, days, home: home5 });
+    const homes = w.flatMap((d, di) => d.meals.filter((m) => m.home).map(() => di));
+    ok(homes.length === 5 && new Set(homes).size === 5, "structure-home", `week ${i}: home packets on days ${homes}`);
+    ok(w.flatMap((d) => d.meals).every((m) => !m.dropped), "no-drops", `week ${i}: a meal was dropped`);
+    const pc = proteinCounts(w);
+    const want = { chicken_breast: 2, beef_mince_5: 2, qp_burger: 2, salmon: 1, prawns: 1, eggs: 1 };
+    for (const [k, v] of Object.entries(want)) ok((pc[k] || 0) === v, "structure", `week ${i}: ${k} in ${pc[k] || 0} meals, want ${v}`);
+  }
+}
+
 // ---- 3. Home meals are placed automatically once the freezer has stock ----
 {
   const V = [
@@ -104,7 +120,7 @@ console.log(`weeks: ${N} first shops | fewest main proteins ${minMains} | most b
     if (opt) {
       const w = generateWeek(tg, 65, 30, { blocked, days: daysFrom(today), home: opt });
       const homes = w.flatMap((d) => d.meals).filter((m) => m.home).length;
-      ok(homes >= 3 && homes <= 4, "home-auto", `week from ${today} has ${homes} home meals`);
+      ok(homes === 5, "home-auto", `week from ${today} has ${homes} home meals`);
     }
   }
 }

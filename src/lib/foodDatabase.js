@@ -568,7 +568,9 @@ export function stapleWeeklyCost(id, used) {
   if (!p || used <= 0) return 0;
   const pk = p.packs[p.default] || p.packs[0];
   const byUse = used * (pk.price / pk.size);
-  return p.lastsWeeks ? Math.max(byUse, pk.price / p.lastsWeeks) : byUse;
+  // Cost is the share used (BUILD_BRIEF section 3). It used to be floored at price / lastsWeeks, which charged
+  // 40 g of peanut butter at 1.75 and 6 g of oil spray at 1.67 a week.
+  return byUse;
 }
 
 /** What `qty` of an ingredient adds to a week's cost: whole packs for fresh

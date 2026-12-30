@@ -29,14 +29,15 @@ const FREEZERS = [
   { name: "empty freezer", home: null },
   { name: "5 home packets", home: { varieties: V, counts: { bc: 12, pp: 12, dl: 6, pr: 10 }, perWeek: 5 } },
 ];
-const result = {};
+const result = {}, dropped = {};
 let over = 0, worstTill = 0, kcal = [], packUse = [], lowPack = {};
 for (const fz of FREEZERS) {
-  const prot = [], weeklyProt = [];
+  const prot = [], weeklyProt = []; dropped[fz.name] = 0;
   for (let i = 0; i < N; i++) {
     const days = daysFrom(anchors[i % anchors.length]);
     const w = generateWeek(tg, 65, 12, { blocked: excludeDisliked(dis), days, ...(fz.home ? { home: fz.home } : {}) });
     const g = buildGroceryList(w);
+    dropped[fz.name] += w.flatMap((d) => d.meals).filter((m) => m.dropped).length;
     if (g.weeklyCost > 65.0001) { over++; bad(`${fz.name} week ${i}: £${g.weeklyCost} true cost over £65`); }
     if (typeof g.estimatedTotal !== "number") bad("till total not reported");
     worstTill = Math.max(worstTill, g.estimatedTotal);
@@ -65,9 +66,10 @@ for (const fz of FREEZERS) {
 }
 const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 for (const [name, r] of Object.entries(result)) {
+  if (dropped[name] > 0) bad(`${name}: ${dropped[name]} meals were dropped to hold the cap`);
   const underProt = r.weeklyProt.filter((x) => x < 0.9).length;
   if (underProt / N > 0.1) bad(`${name}: ${underProt} of ${N} weeks under 90% of ${tg.protein}g protein (more than 10%)`);
-  console.log(`gate [${name}]: protein avg ${Math.round(avg(r.prot))}g a day (${Math.round(100 * avg(r.weeklyProt))}% of ${tg.protein}g) | worst day ${Math.min(...r.prot)}g | weeks under 90%: ${underProt} of ${N}`);
+  console.log(`gate [${name}]: protein avg ${Math.round(avg(r.prot))}g a day (${Math.round(100 * avg(r.weeklyProt))}% of ${tg.protein}g) | worst day ${Math.min(...r.prot)}g | dropped meals ${dropped[name]} in ${N} weeks (must be 0) | weeks under 90%: ${underProt} of ${N}`);
 }
 const lowest = Object.entries(lowPack).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${k} ${v}`).join(", ");
 console.log(`gate: ${N} weeks x 2 freezers | over £65: ${over} | worst till £${worstTill.toFixed(2)} | distinct engine meals ${distinct}`);

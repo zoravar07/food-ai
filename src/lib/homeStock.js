@@ -161,5 +161,5 @@ export function homePlanOptions(home, { today, window = DEFAULT_WINDOW } = {}) {
   if (!home || !home.loaded || home.needsSetup || !(home.varieties || []).length) return undefined;
   const s = summarise({ varieties: home.varieties, ledger: home.ledger || [], today, window });
   if (s.phase === "after" || s.packetsLeft <= 0) return undefined;
-  return { varieties: home.varieties, counts: s.counts, perWeek: Math.min(4, Math.max(3, Math.round(s.perWeekToSpread))) };
+  return { varieties: home.varieties, counts: s.counts, perWeek: 5 };   // the default is 5 a week, on 5 different days; planHomeMeals never plans more than the freezer holds
 }
