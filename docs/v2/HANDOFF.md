@@ -15,10 +15,10 @@ How to read the quotes below: text in "quotation marks" is the owner's own wordi
 |---|---|---|
 | `main` | `d249605` | Live on Vercel. Contains the shop cycle (delivery date, Delivered, In the kitchen, logging eats stock, next shop ≤ £65), first-shop till cap £90, home-meal protein top-up, tinted tab bar. |
 | `fix/rules-audit` | `02f0275` | One commit ahead of `main`. NOT merged, NOT pushed. Kitchen fixes, planner rule audit, one shop price, `scripts/rules-check.mjs`. Its `gate-check` protein gate fails (see section 4). |
-| `feat/flexible-week` | `02f0275` | Created from `fix/rules-audit`, same commit. NOT pushed. **All flexible-week work is uncommitted in the working tree** (listed below). If the working tree is lost, that work is lost. |
+| `feat/flexible-week` | `3c6399a` (+ this handoff) | Created from `fix/rules-audit`. Two commits ahead of it: the handoff (`7b09945`) and the flexible-week work (`3c6399a`, committed on the owner's say-so). NOT pushed, NOT merged. Working tree is clean apart from this file. |
 | Everything else | various | Old feature branches from earlier phases (`feat/shop-cycle`, `feat/gate`, `feat/till`, `feat/home-planner`, and so on). Their work is already in `main` or superseded. Do not build on them. |
 
-Uncommitted on `feat/flexible-week` (the flexible-week work):
+In `3c6399a` (the flexible-week work):
 - New: `src/lib/quantities.js`, `src/lib/weekOps.js`, `src/lib/flexApp.js`, `src/components/FlexWeek.jsx`, `scripts/flex-check.mjs`.
 - Edited: `src/App.jsx` (Change button and sheets, portion picker, pre-shop check, Ran out / Still have some, snacks section, frozen tag), `src/lib/foodDatabase.js` (blueberries, carrots, hummus), `src/lib/groceryListGenerator.js`, `src/lib/mealPlanner.js` (blueberry breakfast, edamame and carrot snacks), `src/lib/recipes.js`, `package.json` (`flex-check` added to `npm run check`).
 
@@ -39,10 +39,11 @@ Screens: the meal action sheet and the re-flow warning were built and screenshot
 
 That is 14 lunch and dinner slots: 5 home packets and 9 cooked meals. This was listed in the message that asked for this file, so I have it only in that form. The earlier original message is in the transcript.
 
-**Open conflict to settle with the owner:** the rules-audit encoded "burgers at most 1" (`rules-check` reports "most burger meals 1"), but the structure above says burgers 2. Either the structure means two burger meals a week, or it means one pack served twice. Ask before touching it.
+**Burgers, settled by the owner:** "two burger meals a week, from one pack of 4 (2 patties per meal). That replaces the older 'max 1' rule. Update rules-check: exactly 2 burger meals a week, never on consecutive days, and no other burger-style meals."
+Not yet implemented. Today the code has `BURGERS_MAX = 1`, one patty (`qp_burger`, `each`) per meal, and several burger templates (`burger_greens`, `burgers_wedges`, the burger wrap). The pack is already 4 patties (Ocado Reduced Fat Quarter Pounders, 454 g, £4.75). Work needed: 2 patties per meal, exactly 2 meals a week, never on consecutive days, drop or retire any other burger-style template, then change `scripts/rules-check.mjs` (`burgers <= 1` becomes `burgers === 2` plus the not-consecutive check).
 
 ### 2b. Rules from the rules audit (from my summary of the owner's message, not word for word)
-- Burgers: at most 1 per week as implemented today (see the conflict above).
+- Burgers: at most 1 per week as implemented today. REPLACED by the owner's new rule in 2a (exactly 2 a week, from one pack of 4).
 - Eggs: at most 4 egg meals a week, at most 12 eggs, one box.
 - No meal repeats within 3 days.
 - At least 3 kinds of meat across the week.
@@ -72,6 +73,9 @@ Carrot and hummus prices in the code are my estimates (carrots £0.10 per 100 g,
 - "If a day is still a little short, the planner can nudge portions: one extra egg in an egg meal, or up to ~50 g extra chicken/mince in a meat meal, as long as it stays within the pack (whole-pack rule) and under £65."
 - "Run the gate again at 170 g and show me the average and worst day, with 5 home packets and with an empty freezer."
 
+Protein basis, settled by the owner: "match each item to how it's bought. Microwave rice pouches and ready-to-wok noodles are sold cooked, so cooked values are right as long as portions are in pouch/pack grams. Dry pasta and dry rice noodles need dry values (~12–13 g/100 g pasta, ~6–7 g rice noodles) if portions are dry grams. Fix coconut milk and light mayo to real values."
+Note from the code: `foodDatabase.js` says the app counts pasta in cooked weight (label is dry weight), and the rice entry is already a microwave pouch in cooked grams. So the pasta row (131 kcal, 5 g protein) may already be internally consistent. Check what the pasta portions in the templates really mean before changing it. Rice noodles (1.8 g) look like a cooked value; check whether portions are dry grams.
+
 None of these protein changes are in the code yet. Today's code still uses 2.4 g/kg (174 g), a one-scoop shake, and a second-scoop top-up only on home-packet days (`topUpHomeProtein` in `src/lib/mealPlanner.js`).
 
 ### 2f. Budget
@@ -88,8 +92,16 @@ None of these protein changes are in the code yet. Today's code still uses 2.4 g
 - Simulation requirement: random move, swap, eat out, home packet, skip, simple-instead, small and big portions, snacks from reserved items, and the pre-shop check, over 8 weeks. Invariants: nothing negative, nothing past its use-by, budget held, undo exact. This is `scripts/flex-check.mjs`.
 - "Show me the meal action sheet and the re-flow warning on a 390x844 screen before merging." Done, awaiting the owner's reaction.
 
-### 2h. Settings and the Zopro summary API
-The owner listed "settings list" and "Zopro summary API (today, spend, trends)" in the request for this file, but I do not have their original wording. What exists: a Settings screen with Goal, Account and the "Changes" control; and `zopro-ai`/`zopro-web` consume a food summary (today, 7-day and 30-day views, protein headline) through the `ZOFOOD_KEY`-protected endpoint, tested by `scripts/zopro-check.mjs`. Treat both as "needs the owner to restate". Look in the transcript before changing either.
+### 2h. Settings and the Zopro summary API (restated by the owner)
+Settings: "one screen, sensible defaults, the planner respects every one: max cook time on weeknights and weekends; which meal slots I plan; never list; 'once in a while' list (at most once every 2–3 weeks, e.g. gnocchi, gochujang); spice level; repeat tolerance; home meals per week; default delivery day; budget cap. No batch cooking or leftovers. Every meal is cooked fresh as a single portion."
+Status: not built as one screen. Today's Settings has Goal, Account and the "Changes" control, and the planner reads some of these from elsewhere. Building this screen, and making the planner respect each setting, is on the to-do list.
+
+Zopro summary API: "GET /api/zopro/summary, read-only, same ZOPRO_KEY auth, key never logged, /api/zopro/days unchanged. Three sections:
+- today: planned meals (name, slot, cook minutes), meals eaten so far, protein/kcal so far vs target, protein left to hit
+- spend: this week and this month grocery spend, budget cap, cost per meal, eat-out count split healthy/unhealthy
+- trends (7 and 30 days): protein-target days hit and current streak, split of home-cooked vs home packets vs eaten out, number of distinct meals
+Days with nothing logged don't count as misses."
+Status: not built. `/api/zopro/days` exists today (log feed with stamps: eaten_at, zone, slot, category, estimated) and is checked by `scripts/zopro-check.mjs`. Leave it unchanged. Add `/summary` beside it, with the same key check and no logging of the key. Note the owner wrote `ZOPRO_KEY` here; the zopro-ai side has used `ZOFOOD_KEY` for the food endpoint. Check which name the hungryvar server reads before wiring it, and do not print either value.
 
 ## 3. How the engine works (so the next person does not re-derive it)
 - Plan: 7 days, each `{day, meals:[{slot, id, name, items:[[ingredientId, grams|count]], kcal, protein}], totals}`. Slots: Breakfast, Lunch, Snack, Shake, Dinner, Dessert. Eat-out meals are `{eatOut:true, items:[]}`. Home meals are `{eatOut:true, home:true, packets, kcal, protein}`.
@@ -98,17 +110,20 @@ The owner listed "settings list" and "Zopro summary API (today, spend, trends)" 
 
 ## 4. What is left to do, in order
 
-1. **Finish the protein audit** (I was part-way through; no code changed yet). Findings so far, from a script over all 104 catalogue ingredients:
-   - Protein 0 or missing: `olive_oil_g`, `sesame_oil_g` (fine at 0), `coconut_milk` and `light_mayo` (real values are small but not 0; set them, about 1 g per 100 g each, after checking the pack label in `docs/v2/ingredient_catalogue.json`).
-   - To verify: whether rice (3.6), pasta (5), rice noodles (1.8) and wok noodles (4.5) are per 100 g cooked while the planner counts raw grams. Raw pasta is about 12 g per 100 g and raw rice about 7. If the basis is wrong, protein is undercounted. Fix the basis, not the planner.
+1. **Burgers** (decision in 2a): 2 patties a meal, exactly 2 burger meals a week, never on consecutive days, no other burger-style meals. Update the planner, then `scripts/rules-check.mjs`.
+2. **Protein basis and the rest of the audit** (decision in 2e). Findings so far, from a script over all 104 catalogue ingredients:
+   - Protein 0 or missing: `olive_oil_g`, `sesame_oil_g` (fine at 0), `coconut_milk` and `light_mayo` (set real values, about 1 g per 100 g each; check `docs/v2/ingredient_catalogue.json` and the pack labels).
+   - Pasta (5) and rice noodles (1.8): apply the owner's dry-value rule if portions are dry grams. Rice and wok noodles are cooked-as-sold, so they stay.
    - Looked fine: eggs 13, sourdough 9.7, oats 11, granola 21, milk 3.6, Greek yoghurt 9.8, cheese 25, burger bun 11, naan 8.3, tortilla 9.1, edamame 12, hummus 8.
-   - Still to confirm that every counted item reaches the day total (`analyseDay` in `macroEngine.js` counts all items; check the planner's own totals match it).
-2. **Set the target to 170 g**: `src/lib/macroEngine.js` (fixed 170, not 2.4 g/kg), `scripts/goals-check.mjs` (currently asserts 174 in two places), `scripts/zopro-check.mjs` (fixture 174), the Goals screen text, and `docs/v2/BUILD_BRIEF.md` (lines mentioning 174 g and "1 scoop/day").
-3. **Whey 1.5 scoops per shake**: change the Shake template in `mealPlanner.js` (`items: [["whey", 1]]`) to 1.5 and retire the second-scoop `topUpHomeProtein`. Whey stays owned stock and off the list. Check the "1.5 scoops" label in `foodDatabase.js` (`displayQty`).
-4. **Portion nudges**: when a day is still a little short, add one egg in an egg meal, or up to about 50 g chicken or mince in a meat meal, only if it stays inside the pack already being bought and the week stays under £65.
-5. **Run the gate at 170 g** and report average and worst day twice: with 5 home packets and with an empty freezer. Update `scripts/gate-check.mjs` (the 90% rule becomes 90% of 170 g, and add a worst-day figure).
-6. Settle the burger conflict in 2a, and the whey gym-days question in 2e.
-7. Run `npm run check` all the way through.
-8. Commit the flexible-week work on `feat/flexible-week` and get the owner's reaction to the two 390x844 screens.
-9. Only after steps 7 and 8: merge `fix/rules-audit`, then `feat/flexible-week`, into `main`, push with the credential-helper command above, confirm Vercel deployed, and tell the owner to re-add the app to the home screen.
-10. Still open from earlier: the owner adds `ZOFOOD_KEY` on Netlify; the grey-band layout symptom never reproduced; the planner stores home meals with 0 kcal and 0 protein inside generated weeks (latent quirk); Google Calendar is an empty hook (`blocksFromCalendar` in `weekOps.js`).
+   - Confirm every counted item reaches the day total (`analyseDay` in `macroEngine.js` counts all items; check the planner's own totals match it).
+3. **Target 170 g**: `src/lib/macroEngine.js` (fixed 170, not 2.4 g/kg), `scripts/goals-check.mjs` (asserts 174 in two places), `scripts/zopro-check.mjs` (fixture 174), the Goals screen text, and `docs/v2/BUILD_BRIEF.md` (lines mentioning 174 g and "1 scoop/day").
+4. **Whey 1.5 scoops per shake**: change the Shake template in `mealPlanner.js` (`items: [["whey", 1]]`) to 1.5 and retire the second-scoop `topUpHomeProtein`. Whey stays owned stock and off the list. Check the scoop label in `foodDatabase.js`.
+5. **Portion nudges**: when a day is still a little short, add one egg in an egg meal, or up to about 50 g chicken or mince in a meat meal, only inside the pack already being bought and under £65.
+6. **Run the gate at 170 g** and report average and worst day twice: with 5 home packets and with an empty freezer. Update `scripts/gate-check.mjs` (90% of 170 g, plus a worst-day figure).
+7. **Settings screen** (2h) and make the planner respect every setting.
+8. **`GET /api/zopro/summary`** (2h), with a check in `scripts/zopro-check.mjs`.
+9. Whey "after gym days": there is no gym-days setting. Ask the owner whether to limit the shake to gym days.
+10. Run `npm run check` all the way through.
+11. Get the owner's reaction to the two 390x844 screens (meal action sheet and re-flow warning).
+12. Only after 10 and 11: merge `fix/rules-audit`, then `feat/flexible-week`, into `main`, push with the credential-helper command above, confirm Vercel deployed, and tell the owner to re-add the app to the home screen.
+13. Still open from earlier: the owner adds `ZOFOOD_KEY` on Netlify; the grey-band layout symptom never reproduced; the planner stores home meals with 0 kcal and 0 protein inside generated weeks (latent quirk); Google Calendar is an empty hook (`blocksFromCalendar` in `weekOps.js`).
