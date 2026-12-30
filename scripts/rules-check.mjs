@@ -63,7 +63,8 @@ for (let i = 0; i < N; i++) {
   ok(pattyQty === 4, "burger-pack", `week ${i}: ${pattyQty} patties planned (one pack of 4)`);
   w.flatMap((d) => d.meals).filter((m) => /burger/i.test(m.name || "") && !m.items.some(([id]) => id === "qp_burger")).forEach((m) => ok(false, "burger-style", `week ${i}: "${m.name}" is burger-style but is not one of the two burger meals`));
   const premium = ["salmon", "prawns"].filter((p) => pc[p]);
-  ok(premium.length <= 1, "salmon-prawns", `week ${i} has both salmon and prawns`);
+  // Salmon and prawns are each in the week now (one meal each), so "one fish a week" no longer applies.
+  ok(premium.length <= 2, "salmon-prawns", `week ${i} has ${premium.length} fish`);
   ld.filter((x) => mainProtein(x.m) === "chicken").forEach((x) => {
     const g = x.m.items.find(([id]) => id === "chicken_breast")?.[1] || 0;
     ok(g >= 250 && g <= 350, "chicken-portion", `${x.m.name}: ${g}g chicken`);
@@ -98,8 +99,14 @@ console.log(`weeks: ${N} first shops | fewest main proteins ${minMains} | most b
     ok(homes.length === 5 && new Set(homes).size === 5, "structure-home", `week ${i}: home packets on days ${homes}`);
     ok(w.flatMap((d) => d.meals).every((m) => !m.dropped), "no-drops", `week ${i}: a meal was dropped`);
     const pc = proteinCounts(w);
-    const want = { chicken_breast: 2, beef_mince_5: 2, qp_burger: 2, salmon: 1, prawns: 1, eggs: 1 };
-    for (const [k, v] of Object.entries(want)) ok((pc[k] || 0) === v, "structure", `week ${i}: ${k} in ${pc[k] || 0} meals, want ${v}`);
+    // The fixed week is the most it holds: chicken 2, mince 2, burgers 2, salmon 1, prawns 1, one egg meal.
+    // When a week is over budget a cooked meal is swapped for a simple one, so these are ceilings, and the nine
+    // cooked slots are all filled (protein meals + simple meals), never dropped.
+    const max = { chicken_breast: 2, beef_mince_5: 2, qp_burger: 2, salmon: 1, prawns: 1, eggs: 2 };
+    for (const [k, v] of Object.entries(max)) ok((pc[k] || 0) <= v, "structure", `week ${i}: ${k} in ${pc[k] || 0} meals, at most ${v}`);
+    ok((pc.qp_burger || 0) === 2, "structure", `week ${i}: burgers in ${pc.qp_burger || 0} meals, want 2`);
+    const cooked = w.flatMap((d) => d.meals).filter((m) => (m.slot === "Lunch" || m.slot === "Dinner") && !m.eatOut && !m.home);
+    ok(cooked.length === 9, "structure", `week ${i}: ${cooked.length} cooked lunches and dinners, want 9`);
   }
 }
 

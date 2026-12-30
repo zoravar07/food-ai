@@ -2,6 +2,7 @@
 // every later shop must come to £65 or less, with the pantry carried over from the weeks before.
 import { calculateTargets } from "../src/lib/macroEngine.js";
 import { generateWeek, excludeDisliked } from "../src/lib/mealPlanner.js";
+import { generateFirstShop, FIRST_SHOP_TILL_MAX } from "../src/lib/firstShop.js";
 import { buildGroceryList } from "../src/lib/groceryListGenerator.js";
 import { products } from "../src/lib/foodDatabase.js";
 import { daysFrom } from "../src/lib/weeks.js";
@@ -33,9 +34,9 @@ for (let c = 0; c < CHAINS; c++) {
   let owned = {}, start = "2026-09-06";
   for (let w = 0; w < WEEKS; w++) {
     const days = daysFrom(start);
-    const wk = generateWeek(tg, 65, 30, { blocked, days, leftovers: owned, steady: w > 0 });
+    const wk = w === 0 ? generateFirstShop(tg, 65, 30, { blocked, days }) : generateWeek(tg, 65, 30, { blocked, days, leftovers: owned, steady: true });
     const list = buildGroceryList(wk, owned);
-    if (w === 0) firsts.push(list.estimatedTotal);
+    if (w === 0) { firsts.push(list.estimatedTotal); if (list.estimatedTotal > FIRST_SHOP_TILL_MAX + 0.0001) bad(`chain ${c}: first shop till £${list.estimatedTotal} over £${FIRST_SHOP_TILL_MAX}`); }
     else { tills.push(list.estimatedTotal); if (list.estimatedTotal > 65.0001) bad(`chain ${c} week ${w + 1}: till £${list.estimatedTotal}`); }
     if (w > 0) wk.forEach((d) => { kc.push(d.totals?.kcal || 0); pr.push(d.totals?.protein || 0); });
     owned = carry(wk, list, owned);
@@ -45,5 +46,6 @@ const s = [...tills].sort((a, b) => a - b), q = (p) => s[Math.min(s.length - 1, 
 console.log(`till: first shops median £${[...firsts].sort((a, b) => a - b)[Math.floor(firsts.length / 2)].toFixed(2)} | later shops (${s.length}) median £${q(0.5).toFixed(2)}, 90th £${q(0.9).toFixed(2)}, worst £${s[s.length - 1].toFixed(2)}`);
 const av = (x) => Math.round(x.reduce((u, v) => u + v, 0) / x.length);
 console.log(`till: later shops average ${av(kc)} kcal and ${av(pr)}g protein a day`);
-console.log(fails ? `till: ${fails} FAILURES` : "till: every later shop at or under £65");
+console.log(`till: first shop max £${Math.max(...firsts).toFixed(2)}, later shop max £${Math.max(...tills).toFixed(2)}`);
+console.log(fails ? `till: ${fails} FAILURES` : "till: every first shop at or under £95 and every later shop at or under £65");
 process.exit(fails ? 1 : 0);

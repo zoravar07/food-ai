@@ -151,6 +151,40 @@ export const recipes = {
     ],
     tip: "Break the rice up in the bag before it goes in, and it fries instead of clumping.",
   },
+  simple_egg_rice: {
+    blurb: "The cheap fallback: eggs and a rice pouch, five minutes.",
+    steps: [
+      "Pan on {stirfry}, spray of oil. Eggs in and scramble for a minute.",
+      "Rice pouch in, loosened by hand, then the soy sauce. Toss for 2 minutes until it steams.",
+    ],
+    tip: "Break the rice up in the bag first and it fries instead of clumping.",
+  },
+  simple_eggs_toast: {
+    blurb: "Eggs on toast. Nothing to buy that is not already in the kitchen.",
+    steps: [
+      "Sourdough in the toaster.",
+      "Pan on {eggs_soft}, a spray of oil. Eggs in, stir slowly for 2 minutes until just set.",
+      "Pile onto the toast.",
+    ],
+    tip: "Take the pan off the heat while the eggs still look slightly wet. They finish cooking on the plate.",
+  },
+  simple_pasta: {
+    blurb: "Pasta and sauce, made from what is left in the cupboard.",
+    steps: [
+      "Pan of water on {boil}. Pasta in once it is bubbling, then turn to {pasta}. 10 to 11 minutes.",
+      "Sauce and the spinach into a pan on {simmer} for 3 minutes. Drain the pasta, toss it through.",
+    ],
+    tip: "Keep a cup of the pasta water. A splash loosens a thick sauce.",
+  },
+  simple_noodles: {
+    blurb: "Wok noodles with soy and sesame. Two minutes of work.",
+    steps: [
+      "Edamame and broccoli in a covered bowl with a splash of water, 4 minutes in the microwave.",
+      "Pan on {noodles}, spray of oil. Noodle pouch in, loosened by hand, then the greens.",
+      "Soy sauce and the sesame oil. Toss for 2 minutes.",
+    ],
+    tip: "Soy goes in last so the noodles stay glossy rather than soggy.",
+  },
   egg_noodles: {
     blurb: "Eggs and a wok noodle pouch. Cheap, quick, and 20g of protein from the eggs alone.",
     steps: [

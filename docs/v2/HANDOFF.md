@@ -140,3 +140,12 @@ Done on `feat/flexible-week`, uncommitted until the owner reacts:
 - Safety net `replaceLate`: a meal past its use-by is swapped out at the end (the "Peri-peri eggs on sourdough on day 6" failure existed before these changes, about 1 first shop in 30).
 
 Known problems: in the gate's costing most weeks still drop 1 or 2 meals to hold £65 (baseline did too: 80 drops in 40 weeks before, 65 after), and a dropped lunch plus dinner gives a 66 g day. `check.mjs` showed one `skip wok_noodles+edamame: over budget` failure at 40 weeks. `npm run check` takes well over 30 minutes end to end. The default home meals a week is still 3 to 4, not the 5 in the owner's structure.
+
+## 6. Update, 31 Dec 2026: the planner is built, not searched
+
+- `buildWeek` in `src/lib/mealPlanner.js` replaces the random search. Burgers (2, pinned) and home packets (5 a week by default, one a day) go in first; each other lunch and dinner gets a protein from a fixed order (chicken, mince, salmon, prawns, chicken, mince, egg, then more chicken and mince when packets are fewer); perishables go on the earliest days; each slot takes the valid meal that adds least to the shop, priced as the plan grows. Over the cap, or over the first shop's till ceiling, single meals are swapped for the cheapest valid one (the four `SIMPLE_MEALS` included). Nothing is dropped. The old search is still in the file behind `options.legacy` and can be deleted.
+- First shop: aim about £90, hard cap £95 (`FIRST_SHOP_AIM`, `FIRST_SHOP_HARD`). The push-stock-up-to-shop-two loop in `firstShop.js` only runs if the build is over £95.
+- Prawns are costed by share (`share: true` in foodDatabase): a 400 g bag for a 200 g meal costs half in the weekly figure, the till still pays the bag.
+- Re-flow: `weekOps.settle` replaces the silent re-flow. A move or swap changes only itself and its swap partner. If food would go past its date elsewhere, a "reflow" Heads up lists the exact moves; Apply or Undo (`chooseOption(..., "accept")`, App `chooseWarn` "undo"). `scripts/reflow-check.mjs` covers it.
+- `npm run check` now takes under a minute. Gate runs 100 weeks per freezer and reports planning time and first-shop till.
+- Known: flex-check fails about 1 run in 50 on "offered as covered but the free food does not cover it" (not reproduced on demand). The "salmon and prawns, not both" rule was dropped: both are in the week.

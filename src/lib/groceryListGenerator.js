@@ -3,7 +3,7 @@
 // buy things: "2 avocados", "1 × 300g jar" peanut butter, "2 × 650g pack"
 // chicken — whole packs of the products he really buys, priced as such.
 
-import { extraAisle, allIngredients, shoppingGuide, choosePacks, productFor, isStaple, stapleWeeklyCost, packsForFreshness, toFreeze, kitchenAmount } from "./foodDatabase.js";
+import { extraAisle, allIngredients, shoppingGuide, choosePacks, productFor, isStaple, sharesCost, stapleWeeklyCost, packsForFreshness, toFreeze, kitchenAmount } from "./foodDatabase.js";
 
 const AISLES = {
   meat: ["chicken_breast", "chicken_thigh", "salmon", "steak", "beef_mince_5", "turkey_mince", "pork_tenderloin", "qp_burger", "lean_burger"],
@@ -56,7 +56,7 @@ export function weeklyCostOf(week, leftovers = {}, haveEnough = [], till = false
       const fresh = packsForFreshness(id, uses[id] || []);
       if (fresh > pick.n) pick = { ...pick, n: fresh, cost: fresh * pick.pack.price };
     }
-    cost += staple && !till ? stapleWeeklyCost(id, rawQty) : (pick ? pick.cost : 0);
+    cost += (staple || sharesCost(id)) && !till ? stapleWeeklyCost(id, rawQty) : (pick ? pick.cost : 0);
   }
   return Math.round(cost * 100) / 100;
 }
@@ -106,7 +106,7 @@ export function buildGroceryList(week, leftovers = {}, haveEnough = []) {
       if (fresh > pick.n) pick = { ...pick, n: fresh, cost: fresh * pick.pack.price, amount: fresh * pick.pack.size };
     }
     const tillCost = pick ? pick.cost : 0;
-    const weekly = staple ? stapleWeeklyCost(id, rawQty) : tillCost;
+    const weekly = staple || sharesCost(id) ? stapleWeeklyCost(id, rawQty) : tillCost;
     weeklyCost += weekly;
     if (!pick) return null; // covered by the pantry, or you said you've got plenty
 

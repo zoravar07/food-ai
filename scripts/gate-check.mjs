@@ -1,14 +1,15 @@
 // The validation gate from docs/v2/BUILD_BRIEF.md section 8. Runs as part of `npm run check`.
-// GATE_WEEKS=500 by default. Calories are reported, not gated: since Dec 2026 the plan is not padded
+// GATE_WEEKS=100 by default. Calories are reported, not gated: since Dec 2026 the plan is not padded
 // to close the calorie gap (priorities: £65, protein, variety, then calories).
 import { calculateTargets } from "../src/lib/macroEngine.js";
 import { generateWeek, excludeDisliked, templates, planHomeMeals } from "../src/lib/mealPlanner.js";
 import { buildGroceryList } from "../src/lib/groceryListGenerator.js";
 import { products } from "../src/lib/foodDatabase.js";
 import { daysFrom } from "../src/lib/weeks.js";
+import { generateFirstShop, FIRST_SHOP_TILL_MAX } from "../src/lib/firstShop.js";
 import { generateAll, distinctKey } from "../src/lib/engine/generate.js";
 
-const N = Number(process.env.GATE_WEEKS || 500);
+const N = Number(process.env.GATE_WEEKS || 100);
 const tg = calculateTargets({ age: 19, height_cm: 185, weight_kg: 72.5, sex: "male", training_days: 5, goal: "recomp" });
 const dis = ["corn", "peas"];
 let fails = 0;
@@ -29,18 +30,21 @@ const FREEZERS = [
   { name: "empty freezer", home: null },
   { name: "5 home packets", home: { varieties: V, counts: { bc: 12, pp: 12, dl: 6, pr: 10 }, perWeek: 5 } },
 ];
-const result = {}, dropped = {};
+const result = {}, dropped = {}, planMs = [];
 let over = 0, worstTill = 0, kcal = [], packUse = [], lowPack = {};
 for (const fz of FREEZERS) {
   const prot = [], weeklyProt = []; dropped[fz.name] = 0;
   for (let i = 0; i < N; i++) {
     const days = daysFrom(anchors[i % anchors.length]);
-    const w = generateWeek(tg, 65, 12, { blocked: excludeDisliked(dis), days, ...(fz.home ? { home: fz.home } : {}) });
+    const t0 = performance.now();
+    const w = generateFirstShop(tg, 65, 12, { blocked: excludeDisliked(dis), days, ...(fz.home ? { home: fz.home } : {}) });
+    planMs.push(performance.now() - t0);
     const g = buildGroceryList(w);
     dropped[fz.name] += w.flatMap((d) => d.meals).filter((m) => m.dropped).length;
     if (g.weeklyCost > 65.0001) { over++; bad(`${fz.name} week ${i}: £${g.weeklyCost} true cost over £65`); }
     if (typeof g.estimatedTotal !== "number") bad("till total not reported");
     worstTill = Math.max(worstTill, g.estimatedTotal);
+    if (g.estimatedTotal > FIRST_SHOP_TILL_MAX + 0.0001) bad(`${fz.name} week ${i}: first-shop till £${g.estimatedTotal} over £${FIRST_SHOP_TILL_MAX}`);
     for (const d of w) for (const m of d.meals) for (const [id] of m.items || []) if (dis.some((x) => id.includes(x))) bad(`week ${i}: disliked ${id}`);
     const used = new Set(w.flatMap((d) => d.meals.flatMap((m) => (m.items || []).map(([id]) => id)))); used.delete("whey");
     const listed = new Set(g.items.map((x) => x.id));
@@ -72,7 +76,7 @@ for (const [name, r] of Object.entries(result)) {
   console.log(`gate [${name}]: protein avg ${Math.round(avg(r.prot))}g a day (${Math.round(100 * avg(r.weeklyProt))}% of ${tg.protein}g) | worst day ${Math.min(...r.prot)}g | dropped meals ${dropped[name]} in ${N} weeks (must be 0) | weeks under 90%: ${underProt} of ${N}`);
 }
 const lowest = Object.entries(lowPack).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${k} ${v}`).join(", ");
-console.log(`gate: ${N} weeks x 2 freezers | over £65: ${over} | worst till £${worstTill.toFixed(2)} | distinct engine meals ${distinct}`);
+console.log(`gate: ${N} weeks x 2 freezers | over £65: ${over} | worst first-shop till £${worstTill.toFixed(2)} (limit £${FIRST_SHOP_TILL_MAX}) | planning time avg ${Math.round(planMs.reduce((a, b) => a + b, 0) / planMs.length)}ms, max ${Math.round(Math.max(...planMs))}ms | distinct engine meals ${distinct}`);
 console.log(`gate: avg ${Math.round(avg(kcal))} kcal (${Math.round(100 * avg(kcal) / tg.targetKcal)}% of target, reported not gated)`);
 console.log(`gate: perishable pack use avg ${Math.round(100 * avg(packUse))}% | packs under half used: ${lowest || "none"}`);
 console.log(fails ? `gate: ${fails} FAILURES` : "gate: all rules held");

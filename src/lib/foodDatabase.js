@@ -399,7 +399,7 @@ export const products = {
   // One meal is the whole pack (two fillets).
   salmon:         { fixed: true, life: 2, freezable: true, packs: [{ name: "Ocado 2 Salmon Skin On Mid/Tail Fillets", size: 240, price: 4.55, label: "240g pack of 2 fillets" }] },
   // Two meals of 200g. Rule: of the raw peeled king prawns on offer, take the biggest with the lowest price per kg that week.
-  prawns:         { fixed: true, opened: 2, freezable: true, packs: [{ name: "Tiger Delight Large Raw Peeled King Prawns", size: 400, price: 6.00, label: "400g bag" }] },
+  prawns:         { fixed: true, opened: 2, freezable: true, share: true, packs: [{ name: "Tiger Delight Large Raw Peeled King Prawns", size: 400, price: 6.00, label: "400g bag" }] },
   // Chilled, so it keeps days, not weeks: the planner puts it early in the week.
   edamame:        { fixed: true, life: 4, packs: [{ name: "M&S Edamame Beans", size: 160, price: 2.20, label: "160g bag" }] },
   // Amoy Straight to Wok, medium (udon or rice are the same price). One pouch is one portion.
@@ -563,6 +563,10 @@ export function choosePacks(id, need) {
 
 /** What one week of using `used` of a staple really costs: the pack spread
  *  over the weeks it lasts, or what was eaten, whichever is more. */
+/** A frozen pack used half at a time (prawns: a 400g bag, a 200g meal). The rest goes back in the freezer for
+ *  next week's meal, so the week is charged its share and not the whole bag. The till still pays the bag. */
+export const sharesCost = (id) => Boolean(productFor(id)?.share);
+
 export function stapleWeeklyCost(id, used) {
   const p = productFor(id);
   if (!p || used <= 0) return 0;

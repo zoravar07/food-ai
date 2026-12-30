@@ -19,7 +19,7 @@
 // Eating a meal is the only thing that takes food out of the kitchen. Planned meals only RESERVE it, so
 // "eaten out", "skipped" and "home packet" put the ingredients back by simply no longer reserving them.
 
-import { templates, setMealOnDay, EAT_OUT } from "./mealPlanner.js";
+import { templates, setMealOnDay, EAT_OUT, SIMPLE_MEALS } from "./mealPlanner.js";
 import { allIngredients } from "./foodDatabase.js";
 import { analyseDay } from "./macroEngine.js";
 import { packetMacros, homeLabel } from "./homeStock.js";
@@ -103,12 +103,7 @@ export function candidates(state, at) {
 // ------------------------------------------------------------------ simple meals
 
 /** Quick meals made from what is lying around. Each needs only what the kitchen can spare. */
-export const SIMPLE = [
-  { id: "simple_egg_rice", name: "Egg fried rice", items: [["eggs", 2], ["rice", 250], ["soy_sauce", 10]], time: 10, simple: true },
-  { id: "simple_eggs_toast", name: "Eggs on toast", items: [["eggs", 3], ["sourdough", 2]], time: 6, simple: true },
-  { id: "simple_pasta", name: "Pasta with what's left", items: [["pasta", 110], ["pasta_sauce", 150]], time: 12, simple: true },
-  { id: "simple_noodles", name: "Plain wok noodles with soy", items: [["wok_noodles", 1], ["soy_sauce", 15], ["sesame_oil_g", 3]], time: 6, simple: true },
-];
+export const SIMPLE = SIMPLE_MEALS;
 const withMacros = (t) => ({ proteinAnchor: null, carbAnchor: null, ...t, ...analyseDay([t], allIngredients) });
 function simpleMeals() { return SIMPLE.map(withMacros); }
 
@@ -213,25 +208,38 @@ function lateWarning(state, l) {
 export function chooseOption(state, warning, kind) {
   const opt = warning.options.find((o) => o.kind === kind);
   if (!opt) return { state, warnings: [warning], note: "That option is not available." };
+  if (kind === "accept" && warning.type === "reflow") return { state: warning.proposed, warnings: warning.remaining || [], note: `Moved to keep food in date: ${warning.changes.join(", ")}.` };
   if (kind === "freeze") {
     const row = state.kitchen[opt.id];
     const kitchen = { ...state.kitchen, [opt.id]: { ...row, frozenOn: addDays(state.start, state.today) } };
-    return { ...reflow({ ...state, kitchen }), note: `Frozen. It keeps until ${useByOf(opt.id, kitchen[opt.id])}.` };
+    return settle({ ...state, kitchen }, `Frozen. It keeps until ${useByOf(opt.id, kitchen[opt.id])}.`);
   }
   if (kind === "earlier") {
     const from = mealAt(state, warning.at.di, warning.at.slot), to = mealAt(state, opt.to.di, opt.to.slot);
     const s = swapPositions(state, { ...warning.at, meal: from }, { ...opt.to, meal: to });
-    return { ...reflow(s), note: `${from.name} moved to ${label(s, opt.to.di, opt.to.slot)}.` };
+    return settle(s, `${from.name} moved to ${label(s, opt.to.di, opt.to.slot)}.`);
   }
   return simpleInstead(state, warning.at);
 }
 
 // ------------------------------------------------------------------ the actions
 
-const wrap = (state, note) => {
+/** The change itself is all that happens. If keeping food in date would need other meals to move, they do not
+ *  move: they come back as a "reflow" heads-up listing the exact changes, which the owner accepts or undoes. */
+function settle(state, note, more = []) {
   const r = reflow(state);
-  return { ...r, note: r.moved.length ? `${note} To keep food in date I also moved ${r.moved.join(", and ")}.` : note };
-};
+  if (!r.moved.length) return { state, warnings: [...more, ...r.warnings], note, moved: [] };
+  const warn = {
+    type: "reflow",
+    text: "To keep your food in date, these meals would also move:",
+    changes: r.moved,
+    proposed: r.state,
+    remaining: r.warnings,
+    options: [{ kind: "accept", text: "Apply these moves" }, { kind: "undo", text: "Undo my change" }],
+  };
+  return { state, warnings: [...more, warn], note, moved: [] };
+}
+const wrap = (state, note) => settle(state, note);
 
 /** Move a meal to another slot or day. Whatever is in the target slot swaps into its place. */
 export function moveMeal(state, from, to) {
@@ -324,8 +332,7 @@ export function replaceWith(state, at, tplId, { fixDisplaced = true } = {}) {
       }
     }
   }
-  const r = reflow(s);
-  return { ...r, warnings: [...warnings, ...r.warnings], note: `${label(r.state, at.di, at.slot)}: ${tpl.name}.` };
+  return settle(s, `${label(s, at.di, at.slot)}: ${tpl.name}.`, warnings);
 }
 
 /** Put an eaten-out, skipped or home-packet slot back on the plan as the meal it was. */

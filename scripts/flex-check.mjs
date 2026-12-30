@@ -6,7 +6,7 @@
 // Runs as part of `npm run check`. RUNS env = how many 8-week runs (default 3).
 import { calculateTargets } from "../src/lib/macroEngine.js";
 import { generateWeek, excludeDisliked } from "../src/lib/mealPlanner.js";
-import { generateFirstShop } from "../src/lib/firstShop.js";
+import { generateFirstShop, FIRST_SHOP_TILL_MAX } from "../src/lib/firstShop.js";
 import { buildGroceryList } from "../src/lib/groceryListGenerator.js";
 import { daysFrom, iso } from "../src/lib/weeks.js";
 import {
@@ -111,7 +111,7 @@ function runOnce(seed) {
     const first = shopped === 0;
     const plan = first ? generateFirstShop(tg, 65, 30, { blocked, days }) : generateWeek(tg, 65, 30, { blocked, days, leftovers, steady: true });
     const list = buildGroceryList(plan, leftovers), bare = buildGroceryList(plan, {});
-    ok(list.estimatedTotal <= (first ? 90 : 65) + 1e-6, `week ${w}: shop £${list.estimatedTotal} over the limit`);
+    ok(list.estimatedTotal <= (first ? FIRST_SHOP_TILL_MAX : 65) + 1e-6, `week ${w}: shop £${list.estimatedTotal} over the limit`);
     (first ? stats.shopsFirst : stats.shopsSteady).push(list.estimatedTotal);
     if (!first) { stats.noLeftover.push(bare.estimatedTotal); stats.withLeftover.push(list.estimatedTotal); ok(list.estimatedTotal <= bare.estimatedTotal + 1e-6, `week ${w}: carry-over made the shop dearer`); }
     list.items.forEach((it) => {

@@ -133,17 +133,18 @@ export function MealSheet({ ui, state, at, onDo, onClose }) {
 /** The heads-up after a change: what would go off or run short, and the closest options that work. */
 export function WarnSheet({ ui, warnings, onChoose, onKeep }) {
   const { t, Btn, Modal } = ui;
-  const list = warnings.filter((w) => w.type === "late" || w.type === "short" || w.type === "noPackets" || w.type === "nothingSimple");
+  const list = warnings.filter((w) => w.type === "late" || w.type === "short" || w.type === "noPackets" || w.type === "nothingSimple" || w.type === "reflow");
   const other = warnings.filter((w) => w.type === "borrow" || w.type === "swapped");
   return (
     <Modal title="Heads up" onClose={onKeep}
-      body="The change is made. Here is what it affects, and the closest way to fix each one."
+      body="Your change is made and nothing else has moved. Here is what it affects, and what you can do about it."
       extra={
         <div style={{ display: "grid", gap: 12 }}>
           {other.map((w, i) => <div key={i} style={{ fontSize: 14, color: t.soft, lineHeight: 1.45 }}>{w.text}</div>)}
           {list.map((w, i) => (
             <div key={i} style={{ background: t.cardHi, borderRadius: 16, padding: "12px 14px" }}>
               <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.35, marginBottom: 8 }}>{w.text}</div>
+              {w.changes && <ul style={{ margin: "0 0 10px", paddingLeft: 18, fontSize: 14, lineHeight: 1.5, color: t.soft }}>{w.changes.map((c, k) => <li key={k}>{c}</li>)}</ul>}
               <div style={{ display: "grid", gap: 6 }}>
                 {w.options.map((o) => <button key={o.kind + (o.id || "")} type="button" onClick={() => onChoose(w, o.kind)} style={{ width: "100%", minHeight: 48, textAlign: "left", background: t.card, border: `1px solid ${t.line}`, borderRadius: 14, padding: "10px 12px", fontSize: 14.5, fontWeight: 600, lineHeight: 1.3, color: t.text, fontFamily: "inherit" }}>{o.text}</button>)}
               </div>

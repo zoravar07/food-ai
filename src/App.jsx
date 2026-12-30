@@ -716,7 +716,7 @@ function App({ session }) {
     const dates = pl.map((_, i) => iso(dateForDay(offset, i, anchor)));
     return engineState({ plan: pl, start: dates[0], dates, today: todayIn(offset), pantry, logs, frozen, full: fullMap, home: { varieties: home.varieties, counts: homeCounts }, targets });
   }
-  const WARN_TYPES = ["late", "short", "noPackets", "nothingSimple", "borrow", "swapped"];
+  const WARN_TYPES = ["late", "short", "noPackets", "nothingSimple", "borrow", "swapped", "reflow"];
   /** Run one change on the week, save it, and keep it undoable. Anything it would push past its date comes back as a heads-up. */
   async function runFlex(fn, offset = weekOffset) {
     const s0 = flexStateFor(offset); if (!s0) return;
@@ -725,11 +725,12 @@ function App({ session }) {
     await applyPlanFor(key, toPlan(r.state));
     flash(r.note || "Changed", async () => { await applyPlanFor(key, before); putFrozen(beforeFrozen); });
     const hot = (r.warnings || []).filter((w) => WARN_TYPES.includes(w.type));
-    setFlexWarn(hot.length ? { warnings: hot, state: r.state, key, offset } : null);
+    setFlexWarn(hot.length ? { warnings: hot, state: r.state, key, offset, before, beforeFrozen } : null);
   }
   /** Take one of the options a heads-up offered. It always does the closest thing that works. */
   async function chooseWarn(w, kind) {
     const { state, key, offset } = flexWarn; setFlexWarn(null);
+    if (kind === "undo" && w.type === "reflow") { await applyPlanFor(key, flexWarn.before); putFrozen(flexWarn.beforeFrozen); flash("Change undone"); return; }
     const before = weeks[key], beforeFrozen = frozen;
     let r;
     if (w.type === "short") r = ops.fixShort(state, w);
