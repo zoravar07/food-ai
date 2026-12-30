@@ -66,7 +66,7 @@ Later wording in the handoff request: "yoghurt + any one fruit a week". Blueberr
 Carrot and hummus prices in the code are my estimates (carrots £0.10 per 100 g, hummus £0.50 per 100 g).
 
 ### 2e. Whey and protein
-- "Whey: after gym days, already owned, not on the list." (flexible-week request.) The app has no gym-days setting. The plan today has a Shake slot every day. Ask the owner whether to limit it to gym days.
+- "Whey: after gym days, already owned, not on the list." (flexible-week request.) Settled later by the owner: "count 1.5 scoops every day, gym or not. Owned stock, never on the shop list." So no gym-days setting is needed; the Shake slot stays daily.
 - Latest instruction: "Whey: 1.5 scoops per shake instead of a second shake. Still owned stock, not on the shop list."
 - "Target is now 170 g a day (update Goals and the gate)."
 - "Count protein from everything, including milk, yoghurt, granola, bread, cheese and rice/noodles. Check every catalogue item has real protein values and none are 0 by mistake."
@@ -101,7 +101,7 @@ Zopro summary API: "GET /api/zopro/summary, read-only, same ZOPRO_KEY auth, key 
 - spend: this week and this month grocery spend, budget cap, cost per meal, eat-out count split healthy/unhealthy
 - trends (7 and 30 days): protein-target days hit and current streak, split of home-cooked vs home packets vs eaten out, number of distinct meals
 Days with nothing logged don't count as misses."
-Status: not built. `/api/zopro/days` exists today (log feed with stamps: eaten_at, zone, slot, category, estimated) and is checked by `scripts/zopro-check.mjs`. Leave it unchanged. Add `/summary` beside it, with the same key check and no logging of the key. Note the owner wrote `ZOPRO_KEY` here; the zopro-ai side has used `ZOFOOD_KEY` for the food endpoint. Check which name the hungryvar server reads before wiring it, and do not print either value.
+Status: not built. `/api/zopro/days` exists today (log feed with stamps: eaten_at, zone, slot, category, estimated) and is checked by `scripts/zopro-check.mjs`. Leave it unchanged. Add `/summary` beside it, with the same key check and no logging of the key. Key name, settled by the owner: "both are right, it's the same key under two names. The zofood (hungryvar) server reads ZOPRO_KEY from its Vercel env. The Zopro side stores the same value as ZOFOOD_KEY. The summary API uses ZOPRO_KEY, same as /api/zopro/days." Never print either value.
 
 ## 3. How the engine works (so the next person does not re-derive it)
 - Plan: 7 days, each `{day, meals:[{slot, id, name, items:[[ingredientId, grams|count]], kcal, protein}], totals}`. Slots: Breakfast, Lunch, Snack, Shake, Dinner, Dessert. Eat-out meals are `{eatOut:true, items:[]}`. Home meals are `{eatOut:true, home:true, packets, kcal, protein}`.
@@ -113,7 +113,7 @@ Status: not built. `/api/zopro/days` exists today (log feed with stamps: eaten_a
 1. **Burgers** (decision in 2a): 2 patties a meal, exactly 2 burger meals a week, never on consecutive days, no other burger-style meals. Update the planner, then `scripts/rules-check.mjs`.
 2. **Protein basis and the rest of the audit** (decision in 2e). Findings so far, from a script over all 104 catalogue ingredients:
    - Protein 0 or missing: `olive_oil_g`, `sesame_oil_g` (fine at 0), `coconut_milk` and `light_mayo` (set real values, about 1 g per 100 g each; check `docs/v2/ingredient_catalogue.json` and the pack labels).
-   - Pasta (5) and rice noodles (1.8): apply the owner's dry-value rule if portions are dry grams. Rice and wok noodles are cooked-as-sold, so they stay.
+   - Pasta (5) and rice noodles (1.8): apply the owner's dry-value rule if portions are dry grams. The owner confirmed: check the portions first, and "only change the value if the basis doesn't match". Rice and wok noodles are cooked-as-sold, so they stay.
    - Looked fine: eggs 13, sourdough 9.7, oats 11, granola 21, milk 3.6, Greek yoghurt 9.8, cheese 25, burger bun 11, naan 8.3, tortilla 9.1, edamame 12, hummus 8.
    - Confirm every counted item reaches the day total (`analyseDay` in `macroEngine.js` counts all items; check the planner's own totals match it).
 3. **Target 170 g**: `src/lib/macroEngine.js` (fixed 170, not 2.4 g/kg), `scripts/goals-check.mjs` (asserts 174 in two places), `scripts/zopro-check.mjs` (fixture 174), the Goals screen text, and `docs/v2/BUILD_BRIEF.md` (lines mentioning 174 g and "1 scoop/day").
@@ -122,7 +122,7 @@ Status: not built. `/api/zopro/days` exists today (log feed with stamps: eaten_a
 6. **Run the gate at 170 g** and report average and worst day twice: with 5 home packets and with an empty freezer. Update `scripts/gate-check.mjs` (90% of 170 g, plus a worst-day figure).
 7. **Settings screen** (2h) and make the planner respect every setting.
 8. **`GET /api/zopro/summary`** (2h), with a check in `scripts/zopro-check.mjs`.
-9. Whey "after gym days": there is no gym-days setting. Ask the owner whether to limit the shake to gym days.
+9. (Closed) Whey is 1.5 scoops every day, gym or not. No gym-days setting.
 10. Run `npm run check` all the way through.
 11. Get the owner's reaction to the two 390x844 screens (meal action sheet and re-flow warning).
 12. Only after 10 and 11: merge `fix/rules-audit`, then `feat/flexible-week`, into `main`, push with the credential-helper command above, confirm Vercel deployed, and tell the owner to re-add the app to the home screen.
