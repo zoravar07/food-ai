@@ -343,6 +343,24 @@ export const recipes = {
     ],
     tip: "Granola goes on last, right before eating, or it goes soft.",
   },
+  yoghurt_blueberries: {
+    blurb: "Yoghurt and blueberries. Two minutes, no cooking.",
+    steps: [
+      "Blueberries in a bowl, 30 seconds in the microwave so they soften and bleed a little juice.",
+      "Yoghurt on top, then the granola.",
+    ],
+    tip: "Granola goes on last, right before eating, or it goes soft.",
+  },
+  edamame_snack: {
+    blurb: "A handful of fresh edamame. Nothing to cook.",
+    steps: ["Tip a handful into a bowl.", "A pinch of salt if you like."],
+    tip: "Chilled edamame keeps a few days, so eat the bag early in the week.",
+  },
+  carrot_hummus_snack: {
+    blurb: "Carrot sticks and hummus.",
+    steps: ["Cut the carrot into sticks.", "Dip."],
+    tip: "",
+  },
   eggs_sourdough: {
     blurb: "Eight minutes. Eggs, greens and proper toast.",
     steps: [

@@ -14,6 +14,10 @@ import * as store from "./lib/store.js";
 import { DAY_NAMES, DAY_NAMES_LONG, iso, weekStartFor, dateForDay, weekLabel,
          todayIndex, dayOffsetToday, daysFrom, resolveAnchor } from "./lib/weeks.js";
 import { shopView } from "./lib/shopView.js";
+import * as ops from "./lib/weekOps.js";
+import { engineState, toPlan } from "./lib/flexApp.js";
+import { PORTIONS, SCOOPED, CHECK_LEVELS, fullOf, addDays as addDaysIso } from "./lib/quantities.js";
+import { MealSheet, WarnSheet, PortionSheet, ShopCheckSheet } from "./components/FlexWeek.jsx";
 import { Icon, Illus, mealKind, DayDial } from "./components/Kit.jsx";
 import { motion, AnimatePresence, Roll, Bar, Bump, SwipeDay, Flights, RecipeShell, Parallax } from "./components/Motion.jsx";
 
@@ -179,7 +183,7 @@ function RecipePage({ meal, from, onBack, hob = {}, onHob = () => {} }) {
 const tileStyle = { background: t.card, borderRadius: 24, boxShadow: t.shadow, padding: "14px 16px 14px" };
 const chipBtn = { flex: "0 0 auto", padding: "0 14px", minHeight: 40 };
 
-function MealCard({ meal, log, onOpen, onMark, onReplace, onHome, onPlanOut, onPlanBack, readOnly, missing = [] }) {
+function MealCard({ meal, log, onOpen, onMark, onHome, onChange, mark, readOnly, missing = [] }) {
   if (meal.home) {
     // A packet from the freezer: nothing is bought, and its packets come off the Freezer count when he logs it.
     return (
@@ -187,7 +191,7 @@ function MealCard({ meal, log, onOpen, onMark, onReplace, onHome, onPlanOut, onP
         <div style={{ fontSize: 13, fontWeight: 600, color: t.soft, marginBottom: 3 }}>{meal.slot}</div>
         <div style={{ fontSize: 17, fontWeight: 600, color: t.text }}>{meal.name}</div>
         <div style={{ fontSize: 13, color: t.dim, marginTop: 4, fontVariantNumeric: "tabular-nums" }}>{`About ${meal.kcal} kcal, ${meal.protein} g protein (estimate). Nothing is bought for it.`}</div>
-        {!readOnly && onHome && <div style={{ display: "flex", gap: 8, marginTop: 12 }}><Btn size="sm" kind="solid" style={chipBtn} onClick={() => onHome(meal)}>I ate it</Btn></div>}
+        {!readOnly && <div style={{ display: "flex", gap: 8, marginTop: 12 }}>{onHome && <Btn size="sm" kind="solid" style={chipBtn} onClick={() => onHome(meal)}>I ate it</Btn>}{onChange && <Btn size="sm" kind="ghost" style={chipBtn} onClick={() => onChange(meal)}>Change</Btn>}</div>}
       </div>
     );
   }
@@ -198,9 +202,9 @@ function MealCard({ meal, log, onOpen, onMark, onReplace, onHome, onPlanOut, onP
     return (
       <div style={{ ...tileStyle, boxShadow: "inset 0 0 0 1.5px #D5D2EA", background: "transparent" }}>
         <div style={{ fontSize: 13, fontWeight: 600, color: t.soft, marginBottom: 3 }}>{meal.slot}</div>
-        <div style={{ fontSize: 17, fontWeight: 600, color: logged ? t.text : t.soft }}>{logged && log?.meal_name ? log.meal_name : "Eating out"}</div>
+        <div style={{ fontSize: 17, fontWeight: 600, color: logged ? t.text : t.soft }}>{logged && log?.meal_name ? log.meal_name : meal.skipped ? "Skipped" : mark === "event" ? "Event" : mark === "late" ? "Late" : mark === "out" ? `${meal.slot} out` : "Eating out"}</div>
         <div style={{ fontSize: 13, color: t.dim, marginTop: 4, fontVariantNumeric: "tabular-nums" }}>
-          {logged ? `${Math.round(log?.kcal || 0)} kcal, ${Math.round(log?.protein || 0)} g protein` : "Nothing is bought for this one. Its ingredients stay off the list."}
+          {logged ? `${Math.round(log?.kcal || 0)} kcal, ${Math.round(log?.protein || 0)} g protein` : "Nothing is bought for this one. Its food stays in the kitchen."}
         </div>
         {!readOnly && (
           <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
@@ -208,10 +212,9 @@ function MealCard({ meal, log, onOpen, onMark, onReplace, onHome, onPlanOut, onP
             {onHome && <Btn size="sm" kind="solid" style={chipBtn} onClick={() => onHome(meal)}>Home food</Btn>}
           </div>
         )}
-        {(onPlanBack || onReplace) && (
-          <div style={{ display: "flex", gap: 8, marginTop: readOnly ? 12 : 8, flexWrap: "wrap" }}>
-            {onPlanBack && !logged && <Btn size="sm" kind="ghost" style={chipBtn} onClick={() => onPlanBack(meal)}>Put it back on the plan</Btn>}
-            {onReplace && !readOnly && <Btn size="sm" kind="ghost" style={chipBtn} onClick={() => onReplace(meal)}>Cook instead</Btn>}
+        {onChange && !readOnly && !logged && (
+          <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+            <Btn size="sm" kind="ghost" style={chipBtn} onClick={() => onChange(meal)}>Change</Btn>
           </div>
         )}
       </div>
@@ -242,15 +245,14 @@ function MealCard({ meal, log, onOpen, onMark, onReplace, onHome, onPlanOut, onP
         </div>
       </div>
 
-      {(!readOnly || onPlanOut) && (
+      {(!readOnly) && (
         <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
           {!out && <Btn size="sm" kind="solid" style={chipBtn} onClick={(e) => onOpen(meal, e.currentTarget)}>Recipe</Btn>}
-          {!out && onReplace && !readOnly && <Btn size="sm" kind="solid" style={chipBtn} onClick={() => onReplace(meal)}>Replace</Btn>}
+          {!out && onChange && !readOnly && !done && <Btn size="sm" kind="solid" style={chipBtn} onClick={() => onChange(meal)}>Change</Btn>}
           {!readOnly && <Btn size="sm" kind="solid" style={{ ...chipBtn, color: out ? t.amber : "#3B22C4" }}
             onClick={() => onMark(meal, ateOutNow && !hasEstimate(log) ? null : "ate_out")}>{ateOutNow ? "Edit" : "Ate out"}</Btn>}
           {!readOnly && onHome && !ateOutNow && <Btn size="sm" kind="solid" style={chipBtn} onClick={() => onHome(meal)}>{home ? "Change" : "Home food"}</Btn>}
-          {onPlanOut && !out && !done && <Btn size="sm" kind="ghost" style={chipBtn} onClick={() => onPlanOut(meal)}>Eating out</Btn>}
-          {!readOnly && !ateOutNow && !home && !done && <Btn size="sm" kind="ghost" style={chipBtn} onClick={() => onMark(meal, log?.status === "skipped" ? null : "skipped")}>{log?.status === "skipped" ? "Unskip" : "Skip"}</Btn>}
+          {!readOnly && log?.status === "skipped" && <Btn size="sm" kind="ghost" style={chipBtn} onClick={() => onMark(meal, null)}>Unskip</Btn>}
           {!readOnly && (ateOutNow || home) && <Btn size="sm" kind="ghost" style={chipBtn} onClick={() => onMark(meal, null)}>Clear</Btn>}
         </div>
       )}
@@ -317,6 +319,16 @@ function App({ session }) {
   const [shopCheckOff, setShopCheckOff] = useState(false);
   const [confirmToday, setConfirmToday] = useState(false);
   const [restartShop, setRestartShop] = useState(false);   // "Big restart shop": plan as if the kitchen were empty
+  // The flexible week: the meal sheet, the heads-up after a change, the portion question, the quick check before a shop.
+  const readMap = (k) => { try { return JSON.parse(localStorage.getItem(k) || "{}"); } catch { return {}; } };
+  const [flexSheet, setFlexSheet] = useState(null);     // { di, slot, offset }
+  const [flexWarn, setFlexWarn] = useState(null);       // { warnings, state, key, offset }
+  const [portionAsk, setPortionAsk] = useState(null);   // the meal being logged
+  const [shopCheck, setShopCheck] = useState(null);     // scooped rows to ask about
+  const [frozen, setFrozen] = useState(() => readMap("hv-frozen"));   // { ingredientId: date it went in the freezer }
+  const [fullMap, setFullMap] = useState(() => readMap("hv-full"));   // { ingredientId: amount at Delivered }
+  const saveMap = (k, setter) => (m) => { setter(m); try { localStorage.setItem(k, JSON.stringify(m)); } catch {} };
+  const putFrozen = saveMap("hv-frozen", setFrozen), putFull = saveMap("hv-full", setFullMap);
   // Weeks planned as a first shop (stock-up, up to £90): the first one, any Big restart shop, any shop with an empty kitchen.
   const [firstKeys, setFirstKeys] = useState(() => { try { return JSON.parse(localStorage.getItem("hv-first-shops") || "[]"); } catch { return []; } });
   const markFirst = (key, on) => setFirstKeys((ks) => {
@@ -689,6 +701,42 @@ function App({ session }) {
     try { await store.saveWeek(key, fixed, targets, profile.budget_cap || 65); } catch {}
   }
 
+  /** Today's place in a week: past weeks are all gone (7), future weeks start at 0. */
+  function todayIn(offset) { return offset < 0 ? 7 : offset > 0 ? 0 : Math.min(7, Math.max(0, dayOffsetToday(anchor))); }
+  /** The week as the engine sees it: plan, kitchen, freezer packets, what has already been logged. */
+  function flexStateFor(offset = weekOffset) {
+    const key = weekStartFor(offset, anchor), pl = weeks[key];
+    if (!pl) return null;
+    const dates = pl.map((_, i) => iso(dateForDay(offset, i, anchor)));
+    return engineState({ plan: pl, start: dates[0], dates, today: todayIn(offset), pantry, logs, frozen, full: fullMap, home: { varieties: home.varieties, counts: homeCounts }, targets });
+  }
+  const WARN_TYPES = ["late", "short", "noPackets", "nothingSimple", "borrow", "swapped"];
+  /** Run one change on the week, save it, and keep it undoable. Anything it would push past its date comes back as a heads-up. */
+  async function runFlex(fn, offset = weekOffset) {
+    const s0 = flexStateFor(offset); if (!s0) return;
+    const key = weekStartFor(offset, anchor), before = weeks[key], beforeFrozen = frozen;
+    const r = fn(s0, ops); if (!r?.state) return;
+    await applyPlanFor(key, toPlan(r.state));
+    flash(r.note || "Changed", async () => { await applyPlanFor(key, before); putFrozen(beforeFrozen); });
+    const hot = (r.warnings || []).filter((w) => WARN_TYPES.includes(w.type));
+    setFlexWarn(hot.length ? { warnings: hot, state: r.state, key, offset } : null);
+  }
+  /** Take one of the options a heads-up offered. It always does the closest thing that works. */
+  async function chooseWarn(w, kind) {
+    const { state, key, offset } = flexWarn; setFlexWarn(null);
+    const before = weeks[key], beforeFrozen = frozen;
+    let r;
+    if (w.type === "short") r = ops.fixShort(state, w);
+    else if (kind === "out") r = ops.eatOut(state, w.at);
+    else r = ops.chooseOption(state, w, kind);
+    if (!r?.state) return;
+    if (kind === "freeze" && w.id && r.state.kitchen[w.id]?.frozenOn) putFrozen({ ...frozen, [w.id]: r.state.kitchen[w.id].frozenOn });
+    await applyPlanFor(key, toPlan(r.state));
+    flash(r.note || "Changed", async () => { await applyPlanFor(key, before); putFrozen(beforeFrozen); });
+    const hot = (r.warnings || []).filter((x) => WARN_TYPES.includes(x.type));
+    setFlexWarn(hot.length ? { warnings: hot, state: r.state, key, offset } : null);
+  }
+
   // The £65 cap is what he pays at the checkout. Every shop after the first is planned against that
   // till total, with what is already in the pantry taken off; the first shop keeps the stock-up allowance.
   async function tillOpts(restart = false) {
@@ -794,13 +842,17 @@ function App({ session }) {
    *  every change of state has to settle up in BOTH directions. Consumption
    *  used to be one-way: un-ticking left the stock spent, so tick/untick/tick
    *  charged the pantry twice for one meal. */
-  async function settlePantry(meal, wasEaten, isEaten) {
+  async function settlePantry(meal, wasEaten, isEaten, fWas = 1, fNow = 1) {
     if (!meal?.items || wasEaten === isEaten) return;
-    const items = meal.items.filter(([id]) => id !== "whey");
-    if (isEaten) await store.consumeIngredients(items);
-    else await store.restoreIngredients(items);
+    // A small or big portion of a scooped item takes off (or puts back) that share, not the planned amount.
+    const scale = (f) => meal.items.filter(([id]) => id !== "whey").map(([id, q]) => [id, SCOOPED.has(id) ? Math.round(q * f * 10) / 10 : q]);
+    if (isEaten) await store.consumeIngredients(scale(fNow));
+    else await store.restoreIngredients(scale(fWas));
     await loadPantry();
   }
+  /** The portion a log row was saved with ("portion:small"), as a multiplier. */
+  const portionOf = (note) => PORTIONS[String(note || "").match(/^portion:(small|normal|big)/)?.[1]] ?? 1;
+  const scaledMeal = (meal, f) => ({ ...meal, items: (meal.items || []).map(([id, q]) => [id, SCOOPED.has(id) ? Math.round(q * f * 10) / 10 : q]) });
 
   /** Put a log row back exactly as it was — in the database as well as on
    *  screen, and in the pantry too. `applied` is the status the action being
@@ -811,7 +863,7 @@ function App({ session }) {
     try {
       if (prev) await store.logMeal({ date, slot, status: prev.status, mealName: prev.meal_name, kcal: prev.kcal, protein: prev.protein, carbs: prev.carbs, fat: prev.fat, note: prev.note });
       else await store.clearMeal(date, slot);
-      await settlePantry(meal, applied === "eaten", prev?.status === "eaten");
+      await settlePantry(meal, applied === "eaten", prev?.status === "eaten", 1, portionOf(prev?.note));
       // A home meal that was logged here comes back with its packets.
       const pk = packetsFromNote(prev?.note);
       if (pk) { await store.recordHomeMeal({ date, slot, packets: pk }); await loadHome(); }
@@ -827,7 +879,7 @@ function App({ session }) {
     return pk;
   }
 
-  async function mark(meal, status) {
+  async function mark(meal, status, size) {
     const date = iso(dateForDay(weekOffset, dayIdx, anchor));
     const prev = logs[`${date}|${meal.slot}`];
 
@@ -843,27 +895,32 @@ function App({ session }) {
     // overwrite that made the burger revert to the planned wrap.
     if (status === "eaten" && hasEstimate(prev)) { setOverwrite({ meal, date, existing: prev }); return; }
 
+    // A meal with scooped items (yoghurt, granola, milk) asks how big the portion was first.
+    if (status === "eaten" && size === undefined && (meal.items || []).some(([id]) => SCOOPED.has(id))) { setPortionAsk({ meal }); return; }
+    const factor = status === "eaten" ? (PORTIONS[size] ?? 1) : 1;
+    const eaten = factor === 1 ? meal : scaledMeal(meal, factor);
+    const note = status === "eaten" && size ? `portion:${size}` : undefined;
     await freeHome(date, meal.slot, prev);
-    const mac = analyseDay([meal], allIngredients);
+    const mac = analyseDay([eaten], allIngredients);
     setLogs((p) => {
       const n = { ...p };
-      if (status) n[`${date}|${meal.slot}`] = { log_date: date, slot: meal.slot, status, meal_name: meal.name, ...mac };
+      if (status) n[`${date}|${meal.slot}`] = { log_date: date, slot: meal.slot, status, meal_name: meal.name, ...mac, ...(note ? { note } : {}) };
       else delete n[`${date}|${meal.slot}`];
       return n;
     });
     try {
       if (status) {
-        await store.logMeal({ date, slot: meal.slot, status, mealName: meal.name, kcal: mac.kcal, protein: mac.protein, carbs: mac.carbs, fat: mac.fat });
+        await store.logMeal({ date, slot: meal.slot, status, mealName: meal.name, kcal: mac.kcal, protein: mac.protein, carbs: mac.carbs, fat: mac.fat, note });
       } else {
         await store.clearMeal(date, meal.slot);
       }
-      await settlePantry(meal, prev?.status === "eaten", status === "eaten");
+      await settlePantry(eaten, prev?.status === "eaten", status === "eaten", portionOf(prev?.note), 1);
     } catch {}
     // Clearing a log used to happen with no toast and no undo at all.
     flash(status
       ? `Logged ${dayName(weekOffset, dayIdx)} ${slotOf(meal)}: ${meal.name}, ${Math.round(mac.kcal)} kcal`
       : `Cleared ${dayName(weekOffset, dayIdx)} ${slotOf(meal)} log`,
-      () => restoreLog(meal, date, prev, status));
+      () => restoreLog(eaten, date, prev, status));
   }
 
   /** Go ahead and log the planned meal over an estimate, after confirming. */
@@ -996,13 +1053,41 @@ function App({ session }) {
   }
 
   /* ------- pantry ------- */
+  /** Before each shop: scooped items (yoghurt, granola, milk, oats) get a none / a bit / half / most check. */
+  function startPlanShop() {
+    const rows = pantry.filter((p) => SCOOPED.has(p.ingredient_id) && Number(p.quantity) > 0).map((p) => ({ id: p.ingredient_id, name: p.name, qty: Number(p.quantity), row: { qty: Number(p.quantity), full: fullMap[p.ingredient_id] } }));
+    if (rows.length) setShopCheck(rows); else setConfirmToday(true);
+  }
+  async function applyShopCheckAnswers(ans) {
+    const prior = pantry.map((p) => ({ ...p }));
+    setShopCheck(null);
+    try {
+      for (const [id, level] of Object.entries(ans)) {
+        const row = pantry.find((p) => p.ingredient_id === id); if (!row || !(level in CHECK_LEVELS)) continue;
+        const qty = Math.round(fullOf(id, { qty: Number(row.quantity), full: fullMap[id] }) * CHECK_LEVELS[level]);
+        await store.setPantryItem(id, row.name, qty, row.unit, { category: row.category, low: false, purchased_on: row.purchased_on || iso(new Date()) });
+      }
+      await loadPantry();
+      flash("Amounts corrected. The list will use them.", async () => { for (const p of prior) if (SCOOPED.has(p.ingredient_id)) await store.setPantryItem(p.ingredient_id, p.name, p.quantity, p.unit, { category: p.category, low: p.low, purchased_on: p.purchased_on }); await loadPantry(); });
+    } catch { flash("Couldn't save those. Try again."); }
+    setConfirmToday(true);
+  }
+
   async function pantryAction(id, state) {
     const before = pantry.find((x) => x.ingredient_id === id);
-    try { await store.markPantry(id, state); await loadPantry(); } catch {}
+    try {
+      if (state === "some") {
+        // "Still have some": a small amount, so it counts as in the kitchen again (15% of what was bought, a quarter for cupboard items).
+        const share = before?.category === "cupboard" ? 0.25 : 0.15;
+        const qty = Math.max(1, Math.round(fullOf(id, { qty: 0, full: fullMap[id] }) * share));
+        await store.setPantryItem(id, before?.name || id, Math.max(qty, Number(before?.quantity) || 0), before?.unit || "g", { category: before?.category, low: false, purchased_on: before?.purchased_on || iso(new Date()) });
+      } else await store.markPantry(id, state);
+      await loadPantry();
+    } catch {}
     // Name the item: the Changes control shows this text, and "Marked as run out"
     // on its own tells you nothing about what you'd be undoing.
     const what = before?.name || "item";
-    const label = state === "out" ? `${what} marked run out` : state === "low" ? `${what} running low` : `${what} marked plenty`;
+    const label = state === "out" ? `${what} marked run out` : state === "low" ? `${what} running low` : state === "some" ? `${what}: still have some` : `${what} marked plenty`;
     flash(label, before ? async () => {
       await store.setPantryItem(id, before.name, before.quantity, before.unit, { category: before.category, low: before.low });
       loadPantry();
@@ -1065,6 +1150,8 @@ function App({ session }) {
     const priorStock = pantry.map((p) => ({ ...p }));
     try {
       await store.stockPantryFromShop(picked, iso(new Date()));
+      // The amount at Delivered is what "most / half / a bit" is measured against before the next shop.
+      try { const rows = await store.getPantry(); const m = { ...fullMap }; for (const it of picked) { const r = rows.find((x) => x.ingredient_id === it.id); if (r && SCOOPED.has(it.id)) m[it.id] = Number(r.quantity); } putFull(m); } catch {}
       try { await store.saveShop(iso(new Date()), picked, picked.reduce((a, i) => a + i.estCost, 0)); } catch {}
       await loadPantry();
     } catch (e) {
@@ -1425,6 +1512,10 @@ function App({ session }) {
         </Modal>
       )}
 
+      {flexSheet && (() => { const st = flexStateFor(flexSheet.offset); return st ? <MealSheet ui={{ t, Btn, Modal }} state={st} at={{ di: flexSheet.di, slot: flexSheet.slot }} onDo={(fn) => runFlex(fn, flexSheet.offset)} onClose={() => setFlexSheet(null)} /> : null; })()}
+      {flexWarn && <WarnSheet ui={{ t, Btn, Modal }} warnings={flexWarn.warnings} onChoose={chooseWarn} onKeep={() => setFlexWarn(null)} />}
+      {portionAsk && <PortionSheet ui={{ t, Btn, Modal }} meal={portionAsk.meal} onClose={() => setPortionAsk(null)} onPick={(size) => { const m = portionAsk.meal; setPortionAsk(null); mark(m, "eaten", size); }} />}
+      {shopCheck && <ShopCheckSheet ui={{ t, Btn, Modal }} rows={shopCheck} onSkip={() => { setShopCheck(null); setConfirmToday(true); }} onDone={(ans) => { applyShopCheckAnswers(ans); }} />}
       {homeSheet && (
         <HomeFoodSheet ui={{ t, Btn, Modal }} varieties={home.varieties} counts={homeCounts}
           title={homeSheet.mode === "instead" ? "Had home food instead" : "Had a home packet too"}
@@ -1599,9 +1690,8 @@ function App({ session }) {
 
                 <div className="stack" style={{ marginBottom: 18 }}>
                   {day.meals.map((m, i) => (
-                    <MealCard key={i} meal={m} log={dayLog(m.slot)} onOpen={openRecipe} onMark={mark} onReplace={AI_ON ? replaceMeal : null} readOnly={weekOffset !== 0} missing={missingFor(m, weekOffset, dayIdx)}
-                      onPlanOut={!m.eatOut && ["Breakfast", "Lunch", "Dinner"].includes(m.slot) && !dayLog(m.slot) && iso(dateForDay(weekOffset, dayIdx, anchor)) >= iso(new Date()) ? (mm) => planOut(mm) : null}
-                      onPlanBack={m.eatOut && !m.home && !dayLog(m.slot) && iso(dateForDay(weekOffset, dayIdx, anchor)) >= iso(new Date()) ? (mm) => planBack(mm) : null}
+                    <MealCard key={i} meal={m} log={dayLog(m.slot)} onOpen={openRecipe} onMark={weekOffset > 0 ? () => flash("That week has not started yet. Plan it here, log it when it comes.") : mark} readOnly={weekOffset < 0} missing={missingFor(m, weekOffset, dayIdx)} mark={day.blocks?.[m.slot]}
+                      onChange={["Breakfast", "Lunch", "Dinner"].includes(m.slot) && !dayLog(m.slot) && (weekOffset > 0 || iso(dateForDay(weekOffset, dayIdx, anchor)) >= iso(new Date())) ? (mm) => setFlexSheet({ di: dayIdx, slot: mm.slot, offset: weekOffset }) : null}
                       onHome={Object.values(homeCounts).some((n) => n > 0) ? (mm) => setHomeSheet({ meal: mm, date: iso(dateForDay(weekOffset, dayIdx, anchor)), mode: "instead" }) : null} />
                   ))}
                 </div>
@@ -1651,7 +1741,7 @@ function App({ session }) {
               Nothing was bought for since, so these days have no meals rather than being quietly rolled into a new week.
             </div>
             <div style={{ display: "flex", gap: 8 }}>
-              <Btn kind="good" size="sm" style={{ flex: 1 }} onClick={() => { setDeliveryDate(iso(new Date(Date.now() + (preFirstShop ? 86400000 : 0)))); setRestartShop(false); setConfirmToday(true); }}>Plan a shop</Btn>
+              <Btn kind="good" size="sm" style={{ flex: 1 }} onClick={() => { setDeliveryDate(iso(new Date(Date.now() + (preFirstShop ? 86400000 : 0)))); setRestartShop(false); startPlanShop(); }}>Plan a shop</Btn>
               <Btn size="sm" onClick={() => makePlan(0)}>Extend this one</Btn>
             </div>
           </div>
@@ -1692,7 +1782,7 @@ function App({ session }) {
                 date is — that comes from weekStartFor(0, anchor) inside shopView. */}
             {tab === "groceries" && (
               <div style={{ marginBottom: 12 }}>
-                <Btn kind="good" size="lg" style={{ width: "100%" }} disabled={busy} onClick={() => { setDeliveryDate(iso(new Date(Date.now() + (preFirstShop ? 86400000 : 0)))); setRestartShop(false); setConfirmToday(true); }}>
+                <Btn kind="good" size="lg" style={{ width: "100%" }} disabled={busy} onClick={() => { setDeliveryDate(iso(new Date(Date.now() + (preFirstShop ? 86400000 : 0)))); setRestartShop(false); startPlanShop(); }}>
                   {busy ? "Working…" : shopped.length && sinceShop === 0 ? "Rebuild the plan from today" : preFirstShop ? "Set the delivery date" : "Plan a shop"}
                 </Btn>
                 <div style={{ fontSize: 12.5, color: t.dim, marginTop: 7, textAlign: "center", lineHeight: 1.45 }}>
@@ -1890,6 +1980,12 @@ function App({ session }) {
               </div>
             )}
 
+            <div style={{ margin: "14px 0 6px", fontSize: 11.5, fontWeight: 700, color: t.soft }}>Snacks, optional</div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginBottom: 12 }}>
+              {[["Fresh edamame", "1 bag"], ["Carrots and hummus", "1 bag, 1 tub"], ["Granola or cereal", "1 box"], ["Pepperoni", "1 pack"]].map(([n, q]) => (
+                <Btn key={n} size="sm" disabled={custom.some((c) => c.name === n)} onClick={async () => { try { await store.addCustomItem(n, q); setCustom(await store.getCustomItems()); flash(`${n} added to the list`); } catch {} }} style={{ borderRadius: 100 }}>{custom.some((c) => c.name === n) ? `${n}, on the list` : `+ ${n}`}</Btn>
+              ))}
+            </div>
             <AddItem onAdd={async (n, q) => { try { await store.addCustomItem(n, q); setCustom(await store.getCustomItems()); flash("Added"); } catch {} }} />
             {custom.length > 0 && (
               <div className="stack" style={{ marginTop: 14 }}>
@@ -1931,13 +2027,15 @@ function App({ session }) {
                         {sec.key === "out"
                           ? <span style={{ fontSize: 12, fontWeight: 700, color: "#fff", background: t.coral, borderRadius: 100, padding: "3px 10px" }}>Ran out</span>
                           : <span style={{ fontSize: 13.5, color: sec.key === "low" ? t.amber : t.soft, fontWeight: sec.key === "low" ? 700 : 400, fontVariantNumeric: "tabular-nums" }}>
-                              {sec.key === "low" ? "Low: " : ""}{kitchenAmount(it.ingredient_id, Math.round(Number(it.quantity)))}{it.purchased_on ? ` · in ${new Date(it.purchased_on + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""}
+                              {sec.key === "low" ? "Low: " : ""}{it.category === "cupboard" ? "Have it" : `${kitchenAmount(it.ingredient_id, Math.round(Number(it.quantity)))}${SCOOPED.has(it.ingredient_id) ? " (estimate)" : ""}`}{it.purchased_on ? ` · in ${new Date(it.purchased_on + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""}{frozen[it.ingredient_id] ? " · frozen" : ""}
                             </span>}
                       </div>
                       <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
-                        <Btn size="sm" onClick={() => pantryAction(it.ingredient_id, "out")}>Ran out</Btn>
-                        <Btn size="sm" onClick={() => pantryAction(it.ingredient_id, "low")}>Running low</Btn>
-                        <Btn size="sm" onClick={() => pantryAction(it.ingredient_id, "plenty")}>Got plenty</Btn>
+                        {sec.key === "out"
+                          ? <Btn size="sm" kind="solid" onClick={() => pantryAction(it.ingredient_id, "some")}>Still have some</Btn>
+                          : <Btn size="sm" onClick={() => pantryAction(it.ingredient_id, "out")}>Ran out</Btn>}
+                        {sec.key !== "out" && it.category !== "cupboard" && <Btn size="sm" onClick={() => pantryAction(it.ingredient_id, "low")}>Running low</Btn>}
+                        {sec.key !== "out" && it.category !== "cupboard" && <Btn size="sm" onClick={() => pantryAction(it.ingredient_id, "plenty")}>Got plenty</Btn>}
                       </div>
                     </div>
                   ))}

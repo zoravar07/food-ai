@@ -38,7 +38,7 @@ const INGREDIENT_MAX_G = {
   sourdough: 4, pita: 130, tortilla: 3, breadcrumbs: 60, greek_yoghurt: 300,
   naan: 2, burger_bun: 2, qp_burger: 2, granola: 42, milk: 300,
   peanut_butter_g: 30,
-  berries: 200, banana: 150, mango: 200, cheese: 60, avocado: 100,
+  berries: 200, blueberries: 150, banana: 150, mango: 200, cheese: 60, avocado: 100,
 };
 
 // The library is built from what his Ocado orders show he actually buys, plus
@@ -53,6 +53,8 @@ export const templates = {
   breakfast: [
     { id: "granola_bowl", name: "Protein granola & yoghurt", cuisine: "simple", items: [["greek_yoghurt", 130], ["granola", 42], ["milk", 150]], proteinAnchor: null, carbAnchor: "granola", time: 2, max: 7 },
     { id: "granola_berry_bowl", name: "Protein granola, yoghurt & strawberries", cuisine: "simple", items: [["greek_yoghurt", 130], ["granola", 42], ["berries", 80], ["milk", 100]], proteinAnchor: null, carbAnchor: "granola", time: 2 },
+    // The third breakfast in the rotation: granola and milk, eggs on sourdough, yoghurt and blueberries.
+    { id: "yoghurt_blueberries", name: "Greek yoghurt & blueberries", cuisine: "simple", items: [["greek_yoghurt", 200], ["blueberries", 100], ["granola", 20]], proteinAnchor: null, carbAnchor: "granola", time: 2, max: 3 },
     { id: "mango_granola_bowl", name: "Protein granola, yoghurt & mango", cuisine: "simple", items: [["greek_yoghurt", 130], ["granola", 42], ["mango", 80], ["milk", 100]], proteinAnchor: null, carbAnchor: "granola", time: 2 },
     { id: "eggs_sourdough", name: "Scrambled eggs & spinach on sourdough", cuisine: "simple", items: [["eggs", 3], ["sourdough", 2], ["spinach", 100], ["milk", 30]], proteinAnchor: "eggs", carbAnchor: "sourdough", time: 8, max: 3 },
     { id: "pb_toast_breakfast", name: "Peanut butter sourdough & yoghurt", cuisine: "simple", items: [["sourdough", 2], ["peanut_butter_g", 20], ["greek_yoghurt", 150]], proteinAnchor: null, carbAnchor: "sourdough", time: 4, max: 3 },
@@ -74,6 +76,9 @@ export const templates = {
     // The only snack. A small handful a day rather than half a pack, so a 130g pack lasts most of a week.
     { id: "pepperoni_snack", name: "Pepperoni slices", items: [["pepperoni", 18]], proteinAnchor: null, carbAnchor: null, time: 1, max: 7 },
     // Straight from the cupboard or fridge, nothing to thaw or cook. Swap pool only (`optional`): a second box of granola or tub of yoghurt costs more than the snack is worth.
+    // Optional snacks, picked from the Shop tab: fresh edamame, carrots and hummus, granola or cereal, pepperoni.
+    { id: "edamame_snack", name: "Fresh edamame", items: [["edamame", 80]], proteinAnchor: null, carbAnchor: null, time: 1, max: 2, optional: true },
+    { id: "carrot_hummus_snack", name: "Carrots & hummus", items: [["carrots", 100], ["hummus", 50]], proteinAnchor: null, carbAnchor: null, time: 2, max: 2, optional: true },
     { id: "granola_snack", name: "Protein granola handful", items: [["granola", 30]], proteinAnchor: null, carbAnchor: null, time: 1, max: 3, optional: true },
     { id: "yoghurt_snack", name: "Greek yoghurt pot", items: [["greek_yoghurt", 150]], proteinAnchor: null, carbAnchor: null, time: 1, max: 3, optional: true },
   ],
@@ -134,7 +139,7 @@ const flavoursInWeek = (week, skipDi, skipSlot) => new Set(week.flatMap((d, di) 
 // He has fruit once or twice a week, not daily. Every template with fruit in
 // it, in any slot, counts towards this.
 export const FRUIT_PER_WEEK = 2;
-const FRUIT = new Set(["berries", "mango", "banana", "pineapple", "grapes", "watermelon"]);
+const FRUIT = new Set(["berries", "blueberries", "mango", "banana", "pineapple", "grapes", "watermelon"]);
 export const hasFruit = (tpl) => (tpl?.items || []).some(([id]) => FRUIT.has(id));
 export const fruitCount = (week) => week.reduce((n, d) => n + d.meals.filter(hasFruit).length, 0);
 

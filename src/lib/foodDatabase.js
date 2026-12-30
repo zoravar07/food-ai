@@ -69,12 +69,20 @@ export const veg = [
   { id: "avocado", name: "Avocado", kcal: 160, protein: 2, carbs: 8.5, fat: 15, fibre: 6.7, potassium: 485, storageDays: { fridge: 5, freezer: 0 } },
 ];
 
+// Snack-only items with no price in the Ocado scan: priced as estimates, so they show as estimates on the list.
+export const snackFoods = [
+  { id: "carrots", name: "Carrots", kcal: 41, protein: 0.9, carbs: 10, fat: 0.2, fibre: 2.8, potassium: 320, storageDays: { fridge: 21, freezer: 0 } },
+  { id: "hummus", name: "Hummus", kcal: 166, protein: 8, carbs: 14, fat: 10, fibre: 6, potassium: 228, storageDays: { fridge: 7, freezer: 0 } },
+];
+
 export const fruit = [
   { id: "kiwi", name: "Kiwi", kcal: 61, protein: 1.1, carbs: 15, fat: 0.5, fibre: 3, potassium: 312, storageDays: { fridge: 14, freezer: 0 } },
   { id: "orange", name: "Orange", kcal: 47, protein: 0.9, carbs: 12, fat: 0.1, fibre: 2.4, potassium: 181, storageDays: { fridge: 21, freezer: 0 } },
   { id: "pineapple", name: "Pineapple", kcal: 50, protein: 0.5, carbs: 13, fat: 0.1, fibre: 1.4, potassium: 109, storageDays: { fridge: 5, freezer: 180 } },
   { id: "grapes", name: "Grapes", kcal: 69, protein: 0.7, carbs: 18, fat: 0.2, fibre: 0.9, potassium: 191, storageDays: { fridge: 7, freezer: 0 } },
   { id: "berries", name: "Frozen strawberries", kcal: 32, protein: 0.7, carbs: 7.7, fat: 0.3, fibre: 2, potassium: 153, storageDays: { fridge: 2, freezer: 240 } },
+  // Typical values per 100g for blueberries. Priced from the Ocado frozen bag in the scan; no fresh blueberry price is in the scan.
+  { id: "blueberries", name: "Frozen blueberries", kcal: 57, protein: 0.7, carbs: 14.5, fat: 0.3, fibre: 2.4, potassium: 77, storageDays: { fridge: 2, freezer: 240 } },
   { id: "watermelon", name: "Watermelon", kcal: 30, protein: 0.6, carbs: 8, fat: 0.2, storageDays: { fridge: 7, freezer: 0 } },
   { id: "banana", name: "Banana", kcal: 89, protein: 1.1, carbs: 23, fat: 0.3, fibre: 2.6, potassium: 358, storageDays: { fridge: 5, freezer: 60 } },
   { id: "apple", name: "Apple", kcal: 52, protein: 0.3, carbs: 14, fat: 0.2, storageDays: { fridge: 21, freezer: 0 } },
@@ -164,7 +172,7 @@ for (const [key, it] of Object.entries(catalogue.items)) {
   extraAisle[id] = it.tier === "freezer" ? "frozen" : ["mozzarella", "cheddar_light", "gnocchi"].includes(key) ? "chilled" : "cupboard";
 }
 
-export const allIngredients = [...proteins, ...carbs, ...veg, ...fruit, ...dairy, ...pantry, ...fats, ...cookingSauces, ...extraIngredients];
+export const allIngredients = [...proteins, ...carbs, ...veg, ...fruit, ...dairy, ...pantry, ...fats, ...cookingSauces, ...snackFoods, ...extraIngredients];
 
 // Macros read off the Ocado product pages (docs/v2/ingredient_catalogue.json,
 // macros_source "ocado_label") replace the generic table values. The map is
@@ -229,6 +237,7 @@ export const purchaseUnits = {
   grapes:     { unit: "punnet", perUnit: 400, size: "400g" },
   apple:      { unit: "apple", perUnit: 180 },
   berries:    { unit: "punnet", perUnit: 250, size: "250g" },
+  blueberries: { unit: "bag", perUnit: 350, size: "350g" },
   mango:      { unit: "mango", perUnit: 300 },
   watermelon: { unit: "quarter melon", perUnit: 1500 },
 
@@ -360,7 +369,7 @@ export const pricePer100g = {
   pasta: 0.12, pita: 0.3, sourdough: 0.35, oats: 0.15, rice_noodles: 0.35,
   broccoli: 0.25, asparagus: 0.7, spinach: 0.4, cucumber: 0.2, zucchini: 0.3,
   peppers: 0.5, cherry_tomato: 0.5, mushroom: 0.4, celery: 0.2, edamame: 0.6,
-  avocado: 0.8, berries: 1.2, watermelon: 0.15, banana: 0.2, apple: 0.25, mango: 0.4,
+  avocado: 0.8, berries: 1.2, blueberries: 0.89, carrots: 0.1, hummus: 0.5, watermelon: 0.15, banana: 0.2, apple: 0.25, mango: 0.4,
   greek_yoghurt: 0.28, feta: 1.0, kiwi: 0.5, orange: 0.25, pineapple: 0.3, grapes: 0.6, milk: 0.09, coconut_water: 0.25, breadcrumbs: 0.35, peanut_butter_g: 0.6, olive_oil_g: 0.7, sesame_oil_g: 1.2, flour: 0.15, cheese: 0.9, tortilla: 0.45,
 };
 export const priceEach = { eggs: 0.28 };
@@ -419,6 +428,7 @@ export const products = {
   // are bought per use.
   sweet_potato:   { fixed: true, life: 4, packs: [{ name: "Ocado Diced Sweet Potato", size: 350, price: 1.70, label: "350g pack" }] },
   berries:        { fixed: true, staple: true, packs: [{ name: "Ocado Frozen Strawberries", size: 350, price: 3.10, label: "350g bag" }] },
+  blueberries:    { fixed: true, staple: true, packs: [{ name: "Ocado Frozen Blueberries", size: 350, price: 3.10, label: "350g bag" }] },
   olive_oil_g:    { fixed: true, lastsWeeks: 3, packs: [{ name: "Filippo Berio Extra Virgin Olive Oil Spray", size: 200, price: 2.50, regular: 5.00, offerEnds: "2026-12-29", label: "200ml spray" }] },
   peri_rub:       { fixed: true, lastsWeeks: 1.5, packs: [{ name: "Nando's Hot Seasoning Rub", size: 25, price: 1.00, label: "25g sachet" }] },
 

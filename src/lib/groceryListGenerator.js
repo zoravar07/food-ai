@@ -7,10 +7,10 @@ import { extraAisle, allIngredients, shoppingGuide, choosePacks, productFor, isS
 
 const AISLES = {
   meat: ["chicken_breast", "chicken_thigh", "salmon", "steak", "beef_mince_5", "turkey_mince", "pork_tenderloin", "qp_burger", "lean_burger"],
-  chilled: ["edamame", "greek_yoghurt", "milk", "cheese", "feta", "eggs", "coconut_water", "guacamole", "pepperoni", "tikka_sauce", "pasta_sauce"],
-  produce: ["cucumber", "zucchini", "peppers", "avocado", "asparagus", "cherry_tomato", "mushroom", "celery", "sweet_potato", "potato", "banana", "apple", "watermelon", "kiwi", "orange", "pineapple", "grapes"],
+  chilled: ["edamame", "hummus", "greek_yoghurt", "milk", "cheese", "feta", "eggs", "coconut_water", "guacamole", "pepperoni", "tikka_sauce", "pasta_sauce"],
+  produce: ["carrots", "cucumber", "zucchini", "peppers", "avocado", "asparagus", "cherry_tomato", "mushroom", "celery", "sweet_potato", "potato", "banana", "apple", "watermelon", "kiwi", "orange", "pineapple", "grapes"],
   bakery: ["sourdough", "pita", "tortilla", "naan", "burger_bun"],
-  frozen: ["berries", "mango", "broccoli", "spinach", "prawns"],
+  frozen: ["berries", "blueberries", "mango", "broccoli", "spinach", "prawns"],
   cupboard: ["rice", "oats", "pasta", "granola", "rice_noodles", "breadcrumbs", "flour", "peanut_butter_g", "olive_oil_g", "sesame_oil_g", "soy_sauce", "honey", "wok_noodles", "peri_sauce", "peri_rub"],
 };
 
