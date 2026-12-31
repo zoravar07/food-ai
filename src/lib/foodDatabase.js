@@ -33,10 +33,10 @@ export const pantry = [
 
 export const carbs = [
   // Quantities are cooked weight, which is how a microwave pouch is sold (250g).
-  { id: "rice", name: "Microwave basmati rice", kcal: 143, protein: 2.9, carbs: 28.2, fat: 1.9, fibre: 0.7, potassium: 35, sodium: 10, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 270 },
+  { id: "rice", name: "Microwave jasmine rice", kcal: 143, protein: 2.9, carbs: 28.2, fat: 1.9, fibre: 0.7, potassium: 35, sodium: 10, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 270 },
   { id: "potato", name: "Potato", kcal: 87, protein: 2, carbs: 20, fat: 0.1, fibre: 2.2, potassium: 425, storageDays: { fridge: 21, freezer: 0 } },
   { id: "sweet_potato", name: "Sweet potato", kcal: 86, protein: 1.6, carbs: 20, fat: 0.1, fibre: 3, potassium: 337, storageDays: { fridge: 14, freezer: 0 } },
-  { id: "pasta", name: "Rigatoni", kcal: 131, protein: 5, carbs: 25, fat: 1.1, fibre: 1.8, potassium: 44, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 730 },
+  { id: "pasta", name: "Rigatoni (dry weight)", kcal: 356, protein: 12, carbs: 72, fat: 1.5, fibre: 3, potassium: 44, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 730 },
   { id: "pita", name: "Pita / flatbread", kcal: 275, protein: 9, carbs: 55, fat: 1.2, unit: "each", gPerUnit: 60, kcalPerUnit: 165, proteinPerUnit: 5.5, storageDays: { fridge: 5, freezer: 90 } },
   // Jason's The Great White, which he's started buying. Counted in slices:
   // a 450g loaf is about 7 (Ocado label). Potassium isn't on the label, so
@@ -48,7 +48,7 @@ export const carbs = [
   { id: "granola", name: "High-protein granola", kcal: 416, protein: 21, carbs: 44, fat: 15, fibre: 18, potassium: 450, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 180 },
   // Amoy Straight to Wok medium noodles: a 150g pouch is one portion, two to a pack. Counted in pouches.
   { id: "wok_noodles", name: "Straight-to-wok noodles", kcal: 140, protein: 4.5, carbs: 29, fat: 0.9, fibre: 1.5, potassium: 60, unit: "each", gPerUnit: 150, kcalPerUnit: 210, proteinPerUnit: 6.8, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 180 },
-  { id: "rice_noodles", name: "Rice noodles", kcal: 109, protein: 1.8, carbs: 25, fat: 0.2, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 365 },
+  { id: "rice_noodles", name: "Rice noodles (dry weight)", kcal: 360, protein: 6.5, carbs: 80, fat: 0.6, storageDays: { fridge: 0, freezer: 0 }, pantryLife: 365 },
 ];
 
 export const veg = [
@@ -69,12 +69,20 @@ export const veg = [
   { id: "avocado", name: "Avocado", kcal: 160, protein: 2, carbs: 8.5, fat: 15, fibre: 6.7, potassium: 485, storageDays: { fridge: 5, freezer: 0 } },
 ];
 
+// Snack-only items with no price in the Ocado scan: priced as estimates, so they show as estimates on the list.
+export const snackFoods = [
+  { id: "carrots", name: "Carrots", kcal: 41, protein: 0.9, carbs: 10, fat: 0.2, fibre: 2.8, potassium: 320, storageDays: { fridge: 21, freezer: 0 } },
+  { id: "hummus", name: "Hummus", kcal: 166, protein: 8, carbs: 14, fat: 10, fibre: 6, potassium: 228, storageDays: { fridge: 7, freezer: 0 } },
+];
+
 export const fruit = [
   { id: "kiwi", name: "Kiwi", kcal: 61, protein: 1.1, carbs: 15, fat: 0.5, fibre: 3, potassium: 312, storageDays: { fridge: 14, freezer: 0 } },
   { id: "orange", name: "Orange", kcal: 47, protein: 0.9, carbs: 12, fat: 0.1, fibre: 2.4, potassium: 181, storageDays: { fridge: 21, freezer: 0 } },
   { id: "pineapple", name: "Pineapple", kcal: 50, protein: 0.5, carbs: 13, fat: 0.1, fibre: 1.4, potassium: 109, storageDays: { fridge: 5, freezer: 180 } },
   { id: "grapes", name: "Grapes", kcal: 69, protein: 0.7, carbs: 18, fat: 0.2, fibre: 0.9, potassium: 191, storageDays: { fridge: 7, freezer: 0 } },
   { id: "berries", name: "Frozen strawberries", kcal: 32, protein: 0.7, carbs: 7.7, fat: 0.3, fibre: 2, potassium: 153, storageDays: { fridge: 2, freezer: 240 } },
+  // Typical values per 100g for blueberries. Priced from the Ocado frozen bag in the scan; no fresh blueberry price is in the scan.
+  { id: "blueberries", name: "Frozen blueberries", kcal: 57, protein: 0.7, carbs: 14.5, fat: 0.3, fibre: 2.4, potassium: 77, storageDays: { fridge: 2, freezer: 240 } },
   { id: "watermelon", name: "Watermelon", kcal: 30, protein: 0.6, carbs: 8, fat: 0.2, storageDays: { fridge: 7, freezer: 0 } },
   { id: "banana", name: "Banana", kcal: 89, protein: 1.1, carbs: 23, fat: 0.3, fibre: 2.6, potassium: 358, storageDays: { fridge: 5, freezer: 60 } },
   { id: "apple", name: "Apple", kcal: 52, protein: 0.3, carbs: 14, fat: 0.2, storageDays: { fridge: 21, freezer: 0 } },
@@ -138,13 +146,16 @@ function parsePack(pack) {
 }
 const NICE = { wedges: "Potato wedges", peppers_frozen: "Frozen peppers", onions_frozen: "Frozen onions", mixed_veg_frozen: "Frozen mixed veg", garlic_frozen: "Frozen garlic", cheddar_light: "Light cheddar", light_mayo: "Light mayo", peri_peri: "Peri-peri sauce" };
 const baseIds = new Set([...proteins, ...carbs, ...veg, ...fruit, ...dairy, ...pantry, ...fats, ...cookingSauces].map((x) => x.id));
+const PROTEIN_FIX = { coconut_milk: 1.0, light_mayo: 0.5 };
 export const extraIngredients = [];
 export const extraProducts = {};
 export const extraAisle = {};
 for (const [key, it] of Object.entries(catalogue.items)) {
   const id = APP_ID[key] || key;
   if (baseIds.has(id) || it.tier === "home" || key === "peas_frozen") continue;
-  const mac = it.macros_per_100, shelf = it.shelf_days || {};
+  const mac = { ...it.macros_per_100 }, shelf = it.shelf_days || {};
+  // The Ocado label rounds these to 0.0 g, which is not what is in the pack. Real values are about 1 g per 100 g.
+  if (PROTEIN_FIX[id] !== undefined) mac.protein = PROTEIN_FIX[id];
   extraIngredients.push({
     id, name: NICE[key] || key.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()),
     kcal: mac.kcal, protein: mac.protein, carbs: mac.carbs, fat: mac.fat, fibre: mac.fibre || 0,
@@ -152,6 +163,9 @@ for (const [key, it] of Object.entries(catalogue.items)) {
   });
   const size = parsePack(it.pick.pack);
   const prod = { default: 0, estimate: false, packs: [{ name: it.pick.name, size, price: it.pick.price, label: it.pick.pack }] };
+  // BUILD_BRIEF section 3: freezer items are assumed in stock and costed by the share used, like
+  // the staples above. They were charged as a whole bag every week.
+  if (it.tier === "freezer") prod.staple = true;
   if (it.tier === "cupboard") prod.lastsWeeks = size <= 100 ? 40 : 12;
   else if (it.tier === "per_plan" && (shelf.opened || 0) >= 28) prod.lastsWeeks = Math.min(8, Math.floor(shelf.opened / 7));
   else if (it.tier === "per_plan" && shelf.opened) prod.opened = shelf.opened;
@@ -161,12 +175,12 @@ for (const [key, it] of Object.entries(catalogue.items)) {
   extraAisle[id] = it.tier === "freezer" ? "frozen" : ["mozzarella", "cheddar_light", "gnocchi"].includes(key) ? "chilled" : "cupboard";
 }
 
-export const allIngredients = [...proteins, ...carbs, ...veg, ...fruit, ...dairy, ...pantry, ...fats, ...cookingSauces, ...extraIngredients];
+export const allIngredients = [...proteins, ...carbs, ...veg, ...fruit, ...dairy, ...pantry, ...fats, ...cookingSauces, ...snackFoods, ...extraIngredients];
 
 // Macros read off the Ocado product pages (docs/v2/ingredient_catalogue.json,
 // macros_source "ocado_label") replace the generic table values. The map is
 // app id -> catalogue key. Left out on purpose:
-//   pasta         the app counts cooked weight, the label is dry weight.
+//   pasta         portions are grams off the dry 500g bag, so the row carries the dry label values already.
 //   sweet_potato  the M&S frozen label says 42 kcal / 7g carbs per 100g, which
 //                 isn't sweet potato; check the pack before trusting it.
 const VERIFIED = {
@@ -226,6 +240,7 @@ export const purchaseUnits = {
   grapes:     { unit: "punnet", perUnit: 400, size: "400g" },
   apple:      { unit: "apple", perUnit: 180 },
   berries:    { unit: "punnet", perUnit: 250, size: "250g" },
+  blueberries: { unit: "bag", perUnit: 350, size: "350g" },
   mango:      { unit: "mango", perUnit: 300 },
   watermelon: { unit: "quarter melon", perUnit: 1500 },
 
@@ -357,7 +372,7 @@ export const pricePer100g = {
   pasta: 0.12, pita: 0.3, sourdough: 0.35, oats: 0.15, rice_noodles: 0.35,
   broccoli: 0.25, asparagus: 0.7, spinach: 0.4, cucumber: 0.2, zucchini: 0.3,
   peppers: 0.5, cherry_tomato: 0.5, mushroom: 0.4, celery: 0.2, edamame: 0.6,
-  avocado: 0.8, berries: 1.2, watermelon: 0.15, banana: 0.2, apple: 0.25, mango: 0.4,
+  avocado: 0.8, berries: 1.2, blueberries: 0.89, carrots: 0.1, hummus: 0.5, watermelon: 0.15, banana: 0.2, apple: 0.25, mango: 0.4,
   greek_yoghurt: 0.28, feta: 1.0, kiwi: 0.5, orange: 0.25, pineapple: 0.3, grapes: 0.6, milk: 0.09, coconut_water: 0.25, breadcrumbs: 0.35, peanut_butter_g: 0.6, olive_oil_g: 0.7, sesame_oil_g: 1.2, flour: 0.15, cheese: 0.9, tortilla: 0.45,
 };
 export const priceEach = { eggs: 0.28 };
@@ -384,7 +399,7 @@ export const products = {
   // One meal is the whole pack (two fillets).
   salmon:         { fixed: true, life: 2, freezable: true, packs: [{ name: "Ocado 2 Salmon Skin On Mid/Tail Fillets", size: 240, price: 4.55, label: "240g pack of 2 fillets" }] },
   // Two meals of 200g. Rule: of the raw peeled king prawns on offer, take the biggest with the lowest price per kg that week.
-  prawns:         { fixed: true, opened: 2, freezable: true, packs: [{ name: "Tiger Delight Large Raw Peeled King Prawns", size: 400, price: 6.00, label: "400g bag" }] },
+  prawns:         { fixed: true, opened: 2, freezable: true, share: true, packs: [{ name: "Tiger Delight Large Raw Peeled King Prawns", size: 400, price: 6.00, label: "400g bag" }] },
   // Chilled, so it keeps days, not weeks: the planner puts it early in the week.
   edamame:        { fixed: true, life: 4, packs: [{ name: "M&S Edamame Beans", size: 160, price: 2.20, label: "160g bag" }] },
   // Amoy Straight to Wok, medium (udon or rice are the same price). One pouch is one portion.
@@ -416,6 +431,7 @@ export const products = {
   // are bought per use.
   sweet_potato:   { fixed: true, life: 4, packs: [{ name: "Ocado Diced Sweet Potato", size: 350, price: 1.70, label: "350g pack" }] },
   berries:        { fixed: true, staple: true, packs: [{ name: "Ocado Frozen Strawberries", size: 350, price: 3.10, label: "350g bag" }] },
+  blueberries:    { fixed: true, staple: true, packs: [{ name: "Ocado Frozen Blueberries", size: 350, price: 3.10, label: "350g bag" }] },
   olive_oil_g:    { fixed: true, lastsWeeks: 3, packs: [{ name: "Filippo Berio Extra Virgin Olive Oil Spray", size: 200, price: 2.50, regular: 5.00, offerEnds: "2026-12-29", label: "200ml spray" }] },
   peri_rub:       { fixed: true, lastsWeeks: 1.5, packs: [{ name: "Nando's Hot Seasoning Rub", size: 25, price: 1.00, label: "25g sachet" }] },
 
@@ -436,7 +452,7 @@ export const products = {
   burger_bun: { default: 0, life: 7, freezable: true, packs: [{ name: "Ocado Large Seeded Burger Buns", size: 4, price: 1.00, label: "pack of 4" }] },
   // A different brand each time, £1.00–£1.55. 2–3 weeks a bag.
   pasta: { default: 0, lastsWeeks: 2.5, packs: [{ name: "Rigatoni 500g (any brand)", size: 500, price: 1.28, label: "500g bag" }] },
-  rice: { default: 0, packs: [{ name: "Tilda Microwave Pure Basmati Rice", size: 250, price: 1.00, label: "250g pouch" }] },
+  rice: { default: 0, packs: [{ name: "Tilda Microwave Fragrant Jasmine Rice", size: 250, price: 1.00, label: "250g pouch" }] },
   // Ocado guarantees 3 days; he finds a loaf lasts about 5. Not marked
   // freezable on purpose: he wants it eaten fresh, not a loaf spread over
   // ten days.
@@ -547,12 +563,18 @@ export function choosePacks(id, need) {
 
 /** What one week of using `used` of a staple really costs: the pack spread
  *  over the weeks it lasts, or what was eaten, whichever is more. */
+/** A frozen pack used half at a time (prawns: a 400g bag, a 200g meal). The rest goes back in the freezer for
+ *  next week's meal, so the week is charged its share and not the whole bag. The till still pays the bag. */
+export const sharesCost = (id) => Boolean(productFor(id)?.share);
+
 export function stapleWeeklyCost(id, used) {
   const p = productFor(id);
   if (!p || used <= 0) return 0;
   const pk = p.packs[p.default] || p.packs[0];
   const byUse = used * (pk.price / pk.size);
-  return p.lastsWeeks ? Math.max(byUse, pk.price / p.lastsWeeks) : byUse;
+  // Cost is the share used (BUILD_BRIEF section 3). It used to be floored at price / lastsWeeks, which charged
+  // 40 g of peanut butter at 1.75 and 6 g of oil spray at 1.67 a week.
+  return byUse;
 }
 
 /** What `qty` of an ingredient adds to a week's cost: whole packs for fresh

@@ -459,19 +459,35 @@ export async function getLogsForRange(startDate, endDate) {
 
 // ---------- Grocery shops ----------
 export async function saveShop(shopDate, items, estimatedTotal) {
-  const row = { shop_date: shopDate, items, estimated_total: estimatedTotal };
-  if (!supabase) { memory.shops.unshift(row); return row; }
+  const row = { shop_date: shopDate, items, estimated_total: Math.round(estimatedTotal * 100) / 100 };
+  if (!supabase) { const r = { id: `local-${Date.now()}-${memory.shops.length}`, actual_total: null, created_at: new Date().toISOString(), ...row }; memory.shops.unshift(r); return r; }
   const { data, error } = await supabase.from("grocery_shops").insert(row).select().single();
   if (error) throw error;
   return data;
 }
 
-export async function getShopHistory(limit = 12) {
-  if (!supabase) return memory.shops;
+export async function getShopHistory(limit = 500) {
+  if (!supabase) return memory.shops.slice(0, limit);
   const { data, error } = await supabase
-    .from("grocery_shops").select("*").order("shop_date", { ascending: false }).limit(limit);
+    .from("grocery_shops").select("*").order("shop_date", { ascending: false }).order("created_at", { ascending: false }).limit(limit);
   if (error) throw error;
   return data || [];
+}
+
+/** The real till total from the receipt. null clears it, so the estimate counts again. */
+export async function setShopActual(id, actual) {
+  const value = actual == null ? null : Math.round(Number(actual) * 100) / 100;
+  if (value !== null && !(value >= 0)) throw new Error("That isn't a total");
+  if (!supabase) { const r = memory.shops.find((x) => x.id === id); if (r) r.actual_total = value; return r; }
+  const { data, error } = await supabase.from("grocery_shops").update({ actual_total: value }).eq("id", id).select().single();
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteShop(id) {
+  if (!supabase) { memory.shops = memory.shops.filter((x) => x.id !== id); return; }
+  const { error } = await supabase.from("grocery_shops").delete().eq("id", id);
+  if (error) throw error;
 }
 
 // ---------- Pantry (leftover stock between weeks) ----------
@@ -483,7 +499,14 @@ export async function getPantry() {
 }
 
 export async function setPantryItem(ingredientId, name, quantity, unit = "g", extra = {}) {
-  const row = { ingredient_id: ingredientId, name, quantity, unit, ...extra, updated_at: new Date().toISOString() };
+  // A pantry row exists because food was bought. Never create one at zero; a row that is already
+  // there may run down to zero ("Ran out"), and keeps the date it was bought.
+  const have = supabase ? null : memory.pantry.find((p) => p.ingredient_id === ingredientId);
+  if (!(Number(quantity) > 0) && supabase) {
+    const cur = await supabase.from("pantry").select("ingredient_id").eq("ingredient_id", ingredientId).maybeSingle();
+    if (!cur.data) return null;
+  } else if (!(Number(quantity) > 0) && !have) return null;
+  const row = { ...(have || {}), ingredient_id: ingredientId, name, quantity, unit, ...extra, updated_at: new Date().toISOString() };
   // If the newer columns (category/low/display) aren't in the database yet, the
   // insert fails wholesale. Retry with just the core fields rather than losing
   // the whole shop.
@@ -514,7 +537,8 @@ export async function getLeftovers() {
 /** After a shop, record what was bought so next week nets it off */
 export async function stockPantryFromShop(items, deliveredOn = null) {
   const existing = await getPantry();
-  const rows = items.map((it) => {
+  // Only food that was actually bought goes in: an item with nothing to buy never makes a row.
+  const rows = items.filter((it) => Number(it.buyGrams) > 0).map((it) => {
     const prev = existing.find((p) => p.ingredient_id === it.id);
     return {
       ingredient_id: it.id,
@@ -529,6 +553,7 @@ export async function stockPantryFromShop(items, deliveredOn = null) {
     };
   });
 
+  if (!rows.length) return [];
   if (!supabase) {
     rows.forEach((r) => {
       memory.pantry = memory.pantry.filter((p) => p.ingredient_id !== r.ingredient_id).concat(r);
@@ -556,9 +581,22 @@ export async function markPantry(ingredientId, state) {
   const rows = await getPantry();
   const row = rows.find((p) => p.ingredient_id === ingredientId);
   if (!row) return;
-  if (state === "out") await setPantryItem(ingredientId, row.name, 0, row.unit, { low: false, category: row.category });
+  if (state === "out") await setPantryItem(ingredientId, row.name, 0, row.unit, { low: false, category: row.category, purchased_on: row.purchased_on || new Date().toISOString().slice(0, 10) });
   if (state === "low") await setPantryItem(ingredientId, row.name, row.quantity, row.unit, { low: true, category: row.category });
   if (state === "plenty") await setPantryItem(ingredientId, row.name, Math.max(row.quantity, PLENTY_FLOOR), row.unit, { low: false, category: row.category });
+}
+
+/** Delete rows that hold nothing and were never bought (quantity 0, no purchase date). Rows that were
+ *  bought and used up keep their place as "Ran out". Returns how many rows went. */
+export async function purgeEmptyPantry() {
+  if (!supabase) {
+    const before = memory.pantry.length;
+    memory.pantry = memory.pantry.filter((p) => Number(p.quantity) > 0 || p.purchased_on);
+    return before - memory.pantry.length;
+  }
+  const { data, error } = await supabase.from("pantry").delete().lte("quantity", 0).is("purchased_on", null).select("ingredient_id");
+  if (error) throw error;
+  return (data || []).length;
 }
 
 export async function removePantryItem(ingredientId) {

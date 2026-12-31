@@ -1,18 +1,25 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { analyseDay, targetsFor, GOALS } from "./lib/macroEngine.js";
-import { generateFirstShop } from "./lib/firstShop.js";
-import { generateWeek, templates, EAT_OUT, interpretRules, excludeDisliked, excludeIngredients, mergeBlocked, trimToBudget, weekCost, rebalanceAfterSwap, setMealOnDay, appliedRules, fitsDay, parseOut, refitPlan, weeklyOverCap } from "./lib/mealPlanner.js";
+import { generateFirstShop, FIRST_SHOP_TILL_MAX } from "./lib/firstShop.js";
+import { kitchenSections, kitchenEmpty, kitchenBlank, shopMode } from "./lib/kitchen.js";
+import { generateWeek, proteinCounts, templates, EAT_OUT, interpretRules, excludeDisliked, excludeIngredients, mergeBlocked, trimToBudget, weekCost, rebalanceAfterSwap, setMealOnDay, appliedRules, fitsDay, parseOut, refitPlan, weeklyOverCap, setPlannerSettings, rareUsedIn } from "./lib/mealPlanner.js";
+import { normaliseSettings, plannerSettings, withHomePerWeek, nextWeekday, SPICE_LABELS, REPEAT_CHOICES } from "./lib/settings.js";
 import { buildGroceryList } from "./lib/groceryListGenerator.js";
 import { allIngredients, kitchenAmount, macrosFor, products } from "./lib/foodDatabase.js";
 import { catalogue } from "./lib/catalogue.js";
 import { recipes, HOB } from "./lib/recipes.js";
 import HomeStock, { HomeFoodSheet, Stepper } from "./components/HomeStock.jsx";
-import { packetMacros, homeLabel, packetsToNote, packetsFromNote, summarise as summariseHome, DEFAULT_WINDOW as HOME_WINDOW } from "./lib/homeStock.js";
+import { packetMacros, homeLabel, packetsToNote, packetsFromNote, summarise as summariseHome, homePlanOptions, DEFAULT_WINDOW as HOME_WINDOW } from "./lib/homeStock.js";
 import { askAssistant } from "./lib/assistant.js";
 import * as store from "./lib/store.js";
 import { DAY_NAMES, DAY_NAMES_LONG, iso, weekStartFor, dateForDay, weekLabel,
          todayIndex, dayOffsetToday, daysFrom, resolveAnchor } from "./lib/weeks.js";
 import { shopView } from "./lib/shopView.js";
+import { shopRecord, shopKind, shopLines, shopSpend, hasActual, byMonth, monthTotal, SHOP_KINDS } from "./lib/shopLog.js";
+import * as ops from "./lib/weekOps.js";
+import { engineState, toPlan } from "./lib/flexApp.js";
+import { PORTIONS, SCOOPED, CHECK_LEVELS, fullOf, addDays as addDaysIso } from "./lib/quantities.js";
+import { MealSheet, WarnSheet, PortionSheet, ShopCheckSheet } from "./components/FlexWeek.jsx";
 import { Icon, Illus, mealKind, DayDial } from "./components/Kit.jsx";
 import { motion, AnimatePresence, Roll, Bar, Bump, SwipeDay, Flights, RecipeShell, Parallax } from "./components/Motion.jsx";
 
@@ -121,7 +128,7 @@ function RecipePage({ meal, from, onBack, hob = {}, onHob = () => {} }) {
         <Parallax scrollRef={sc} style={{ height: "100%", filter: "drop-shadow(0 12px 18px rgba(0,0,0,.3))" }}><Illus kind={mealKind(meal)} id="recipe" /></Parallax>
       </div>
 
-      <div style={{ padding: "18px 16px 0", paddingBottom: "calc(env(safe-area-inset-bottom) + 60px)", maxWidth: 560, margin: "0 auto" }}>
+      <div style={{ padding: "18px 16px 0", paddingBottom: "calc(env(safe-area-inset-bottom) + 60px + var(--toast-h, 0px))", maxWidth: 560, margin: "0 auto" }}>
         <div style={{ fontSize: 14, color: t.soft, marginBottom: 4 }}>{meal.slot}{meal.time ? `, ${meal.time} minutes` : ""}</div>
         <h1 style={{ fontSize: 27, fontWeight: 600, letterSpacing: "-.025em", margin: "0 0 14px", lineHeight: 1.15, textWrap: "balance" }}>{meal.name}</h1>
         {r?.blurb && <p style={{ fontSize: 16, lineHeight: 1.55, margin: "0 0 18px", color: t.soft }}>{r.blurb}</p>}
@@ -178,7 +185,7 @@ function RecipePage({ meal, from, onBack, hob = {}, onHob = () => {} }) {
 const tileStyle = { background: t.card, borderRadius: 24, boxShadow: t.shadow, padding: "14px 16px 14px" };
 const chipBtn = { flex: "0 0 auto", padding: "0 14px", minHeight: 40 };
 
-function MealCard({ meal, log, onOpen, onMark, onReplace, onHome, onPlanOut, onPlanBack, readOnly, missing = [] }) {
+function MealCard({ meal, log, onOpen, onMark, onHome, onChange, mark, readOnly, missing = [] }) {
   if (meal.home) {
     // A packet from the freezer: nothing is bought, and its packets come off the Freezer count when he logs it.
     return (
@@ -186,7 +193,7 @@ function MealCard({ meal, log, onOpen, onMark, onReplace, onHome, onPlanOut, onP
         <div style={{ fontSize: 13, fontWeight: 600, color: t.soft, marginBottom: 3 }}>{meal.slot}</div>
         <div style={{ fontSize: 17, fontWeight: 600, color: t.text }}>{meal.name}</div>
         <div style={{ fontSize: 13, color: t.dim, marginTop: 4, fontVariantNumeric: "tabular-nums" }}>{`About ${meal.kcal} kcal, ${meal.protein} g protein (estimate). Nothing is bought for it.`}</div>
-        {!readOnly && onHome && <div style={{ display: "flex", gap: 8, marginTop: 12 }}><Btn size="sm" kind="solid" style={chipBtn} onClick={() => onHome(meal)}>I ate it</Btn></div>}
+        {!readOnly && <div style={{ display: "flex", gap: 8, marginTop: 12 }}>{onHome && <Btn size="sm" kind="solid" style={chipBtn} onClick={() => onHome(meal)}>I ate it</Btn>}{onChange && <Btn size="sm" kind="ghost" style={chipBtn} onClick={() => onChange(meal)}>Change</Btn>}</div>}
       </div>
     );
   }
@@ -197,9 +204,9 @@ function MealCard({ meal, log, onOpen, onMark, onReplace, onHome, onPlanOut, onP
     return (
       <div style={{ ...tileStyle, boxShadow: "inset 0 0 0 1.5px #D5D2EA", background: "transparent" }}>
         <div style={{ fontSize: 13, fontWeight: 600, color: t.soft, marginBottom: 3 }}>{meal.slot}</div>
-        <div style={{ fontSize: 17, fontWeight: 600, color: logged ? t.text : t.soft }}>{logged && log?.meal_name ? log.meal_name : "Eating out"}</div>
+        <div style={{ fontSize: 17, fontWeight: 600, color: logged ? t.text : t.soft }}>{logged && log?.meal_name ? log.meal_name : meal.skipped ? "Skipped" : mark === "event" ? "Event" : mark === "late" ? "Late" : mark === "out" ? `${meal.slot} out` : "Eating out"}</div>
         <div style={{ fontSize: 13, color: t.dim, marginTop: 4, fontVariantNumeric: "tabular-nums" }}>
-          {logged ? `${Math.round(log?.kcal || 0)} kcal, ${Math.round(log?.protein || 0)} g protein` : "Nothing is bought for this one. Its ingredients stay off the list."}
+          {logged ? `${Math.round(log?.kcal || 0)} kcal, ${Math.round(log?.protein || 0)} g protein` : "Nothing is bought for this one. Its food stays in the kitchen."}
         </div>
         {!readOnly && (
           <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
@@ -207,10 +214,9 @@ function MealCard({ meal, log, onOpen, onMark, onReplace, onHome, onPlanOut, onP
             {onHome && <Btn size="sm" kind="solid" style={chipBtn} onClick={() => onHome(meal)}>Home food</Btn>}
           </div>
         )}
-        {(onPlanBack || onReplace) && (
-          <div style={{ display: "flex", gap: 8, marginTop: readOnly ? 12 : 8, flexWrap: "wrap" }}>
-            {onPlanBack && !logged && <Btn size="sm" kind="ghost" style={chipBtn} onClick={() => onPlanBack(meal)}>Put it back on the plan</Btn>}
-            {onReplace && !readOnly && <Btn size="sm" kind="ghost" style={chipBtn} onClick={() => onReplace(meal)}>Cook instead</Btn>}
+        {onChange && !readOnly && !logged && (
+          <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+            <Btn size="sm" kind="ghost" style={chipBtn} onClick={() => onChange(meal)}>Change</Btn>
           </div>
         )}
       </div>
@@ -241,15 +247,14 @@ function MealCard({ meal, log, onOpen, onMark, onReplace, onHome, onPlanOut, onP
         </div>
       </div>
 
-      {(!readOnly || onPlanOut) && (
+      {(!readOnly) && (
         <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
           {!out && <Btn size="sm" kind="solid" style={chipBtn} onClick={(e) => onOpen(meal, e.currentTarget)}>Recipe</Btn>}
-          {!out && onReplace && !readOnly && <Btn size="sm" kind="solid" style={chipBtn} onClick={() => onReplace(meal)}>Replace</Btn>}
+          {!out && onChange && !readOnly && !done && <Btn size="sm" kind="solid" style={chipBtn} onClick={() => onChange(meal)}>Change</Btn>}
           {!readOnly && <Btn size="sm" kind="solid" style={{ ...chipBtn, color: out ? t.amber : "#3B22C4" }}
             onClick={() => onMark(meal, ateOutNow && !hasEstimate(log) ? null : "ate_out")}>{ateOutNow ? "Edit" : "Ate out"}</Btn>}
           {!readOnly && onHome && !ateOutNow && <Btn size="sm" kind="solid" style={chipBtn} onClick={() => onHome(meal)}>{home ? "Change" : "Home food"}</Btn>}
-          {onPlanOut && !out && !done && <Btn size="sm" kind="ghost" style={chipBtn} onClick={() => onPlanOut(meal)}>Eating out</Btn>}
-          {!readOnly && !ateOutNow && !home && !done && <Btn size="sm" kind="ghost" style={chipBtn} onClick={() => onMark(meal, log?.status === "skipped" ? null : "skipped")}>{log?.status === "skipped" ? "Unskip" : "Skip"}</Btn>}
+          {!readOnly && log?.status === "skipped" && <Btn size="sm" kind="ghost" style={chipBtn} onClick={() => onMark(meal, null)}>Unskip</Btn>}
           {!readOnly && (ateOutNow || home) && <Btn size="sm" kind="ghost" style={chipBtn} onClick={() => onMark(meal, null)}>Clear</Btn>}
         </div>
       )}
@@ -307,6 +312,7 @@ function App({ session }) {
   const [logSheet, setLogSheet] = useState(false);       // the centre + button
   const [ateOutNum, setAteOutNum] = useState({ kcal: "", protein: "" });
   const [undoStack, setUndoStack] = useState([]);   // most recent undoable action first
+  const toastTimer = useRef(null), toastEl = useRef(null);
   const undoRef = useRef([]);                      // same list, readable synchronously
   const [undoIdx, setUndoIdx] = useState(0);       // which change the arrows are parked on
   const [pantryCheck, setPantryCheck] = useState(null);
@@ -315,6 +321,27 @@ function App({ session }) {
   const [bootError, setBootError] = useState(null);
   const [shopCheckOff, setShopCheckOff] = useState(false);
   const [confirmToday, setConfirmToday] = useState(false);
+  const [restartShop, setRestartShop] = useState(false);   // "Big restart shop": plan as if the kitchen were empty
+  // The flexible week: the meal sheet, the heads-up after a change, the portion question, the quick check before a shop.
+  const readMap = (k) => { try { return JSON.parse(localStorage.getItem(k) || "{}"); } catch { return {}; } };
+  const [flexSheet, setFlexSheet] = useState(null);     // { di, slot, offset }
+  const [flexWarn, setFlexWarn] = useState(null);       // { warnings, state, key, offset }
+  const [portionAsk, setPortionAsk] = useState(null);   // the meal being logged
+  const [shopCheck, setShopCheck] = useState(null);     // scooped rows to ask about
+  const [frozen, setFrozen] = useState(() => readMap("hv-frozen"));   // { ingredientId: date it went in the freezer }
+  const [fullMap, setFullMap] = useState(() => readMap("hv-full"));   // { ingredientId: amount at Delivered }
+  const saveMap = (k, setter) => (m) => { setter(m); try { localStorage.setItem(k, JSON.stringify(m)); } catch {} };
+  const putFrozen = saveMap("hv-frozen", setFrozen), putFull = saveMap("hv-full", setFullMap);
+  // Weeks planned as a first shop (stock-up, up to £90): the first one, any Big restart shop, any shop with an empty kitchen.
+  const [firstKeys, setFirstKeys] = useState(() => { try { return JSON.parse(localStorage.getItem("hv-first-shops") || "[]"); } catch { return []; } });
+  const markFirst = (key, on) => setFirstKeys((ks) => {
+    const next = on ? (ks.includes(key) ? ks : [...ks, key]) : ks.filter((k) => k !== key);
+    try { localStorage.setItem("hv-first-shops", JSON.stringify(next)); } catch {}
+    return next;
+  });
+  // Weeks started as a "Big restart shop", so the shop record says so.
+  const markRestart = (key, on) => { try { const ks = JSON.parse(localStorage.getItem("hv-restart-shops") || "[]").filter((k) => k !== key); localStorage.setItem("hv-restart-shops", JSON.stringify(on ? [...ks, key] : ks)); } catch {} };
+  const isRestart = (key) => { try { return JSON.parse(localStorage.getItem("hv-restart-shops") || "[]").includes(key); } catch { return false; } };
   // The date the groceries ARRIVE. The plan, the shelf-life order and "use by" all count from it.
   const [deliveryDate, setDeliveryDate] = useState(() => iso(new Date(Date.now() + 86400000)));
   // Order marks ("substituted") per shop, kept on this device like Skip. "Not available" is Skip.
@@ -339,9 +366,14 @@ function App({ session }) {
   // The week starts on the day he last shopped. Before the first shop that's the
   // date he expects to shop; failing that, today, so there is always a week to
   // show. One value, resolved here, and every week calculation takes it.
+  const savedPlanSettings = store.prefFrom(profile, "plan_settings", {});
+  const planSettings = normaliseSettings(savedPlanSettings, profile.budget_cap);
   const anchor = resolveAnchor({
     lastShopDate: shopped[0]?.week_start,
+    // Before the first shop the week starts on the delivery day he chose in Settings, if he chose one.
+    firstShopDate: savedPlanSettings.deliveryDay ? nextWeekday(planSettings.deliveryDay, iso(new Date())) : undefined,
   });
+  setPlannerSettings(planSettings);            // cook time, spice and repeat limits for every pick, swaps too
   const DAYS = daysFrom(anchor);              // e.g. a Tuesday shop -> Tue…Mon
   const pins = store.prefFrom(profile, "target_override", {});
   const autoTargets = targetsFor(profile, {});
@@ -510,7 +542,14 @@ function App({ session }) {
       setHome((h) => ({ ...h, loaded: true, needsSetup: setup }));
     }
   };
-  const loadPantry = async () => { try { setPantry(await store.getPantry()); } catch {} };
+  const purged = useRef(false);
+  const loadPantry = async () => {
+    try {
+      // Rows at 0 that were never bought are not "Ran out": delete them (once per session).
+      if (!purged.current) { purged.current = true; try { await store.purgeEmptyPantry(); } catch {} }
+      setPantry(await store.getPantry());
+    } catch {}
+  };
   const loadShopped = async () => { try { setShopped(await store.getShoppedWeeks()); } catch {} };
   const loadRules = async () => { try { setRules(await store.getRules()); } catch {} };
   const loadExtras = async () => {
@@ -537,8 +576,17 @@ function App({ session }) {
       setUndoIdx(0);   // a new change always lands as the newest
 
     }
-    setTimeout(() => setToast((cur) => (cur?.msg === msg ? null : cur)), undo ? 9000 : 2600);
+    // One toast at a time: a new action replaces the old one and restarts the 5 s clock.
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 5000);
   }, []);
+
+  // While a toast shows, --toast-h is its height, so pages and sheets leave that much room above the tab bar
+  // and nothing they hold ends up hidden behind the pill. 0 when there is no toast.
+  useEffect(() => {
+    const h = toast && toastEl.current ? Math.ceil(toastEl.current.getBoundingClientRect().height) + 16 : 0;
+    document.documentElement.style.setProperty("--toast-h", `${h}px`);
+  }, [toast]);
 
   /** Rewind to the selected change: undo everything from the newest back to and
    *  including it, newest first. Deliberately not a cherry-pick — each undo
@@ -546,6 +594,7 @@ function App({ session }) {
    *  would write stale data over them, which is the exact clobbering this app
    *  has been cleared of. Stepping back picks how far to rewind, not what to skip. */
   const rewind = useCallback(async (upto) => {
+    clearTimeout(toastTimer.current);
     setToast(null);
     const entries = undoRef.current.slice(0, upto + 1);
     undoRef.current = undoRef.current.slice(upto + 1);
@@ -572,7 +621,7 @@ function App({ session }) {
     refitDone.current.add(shopKey);
     (async () => {
       const cap = profile.budget_cap || 65;
-      const first = shopped.length === 0 || (shopped.length === 1 && shopKey === shopped[0].week_start);
+      const first = shopped.length === 0 || (shopped.length === 1 && shopKey === shopped[0].week_start) || firstKeys.includes(shopKey);
       let left = {};
       try { left = await store.getLeftovers(); } catch {}
       const o = { steady: !first, leftovers: left, blocked: blockedFor(profile, shopKey) };
@@ -673,21 +722,80 @@ function App({ session }) {
     try { await store.saveWeek(key, fixed, targets, profile.budget_cap || 65); } catch {}
   }
 
+  /** Today's place in a week: past weeks are all gone (7), future weeks start at 0. */
+  function todayIn(offset) { return offset < 0 ? 7 : offset > 0 ? 0 : Math.min(7, Math.max(0, dayOffsetToday(anchor))); }
+  /** The week as the engine sees it: plan, kitchen, freezer packets, what has already been logged. */
+  function flexStateFor(offset = weekOffset) {
+    const key = weekStartFor(offset, anchor), pl = weeks[key];
+    if (!pl) return null;
+    const dates = pl.map((_, i) => iso(dateForDay(offset, i, anchor)));
+    return engineState({ plan: pl, start: dates[0], dates, today: todayIn(offset), pantry, logs, frozen, full: fullMap, home: { varieties: home.varieties, counts: homeCounts }, targets });
+  }
+  const WARN_TYPES = ["late", "short", "noPackets", "nothingSimple", "borrow", "swapped", "reflow"];
+  /** Run one change on the week, save it, and keep it undoable. Anything it would push past its date comes back as a heads-up. */
+  async function runFlex(fn, offset = weekOffset) {
+    const s0 = flexStateFor(offset); if (!s0) return;
+    const key = weekStartFor(offset, anchor), before = weeks[key], beforeFrozen = frozen;
+    const r = fn(s0, ops); if (!r?.state) return;
+    await applyPlanFor(key, toPlan(r.state));
+    flash(r.note || "Changed", async () => { await applyPlanFor(key, before); putFrozen(beforeFrozen); });
+    const hot = (r.warnings || []).filter((w) => WARN_TYPES.includes(w.type));
+    setFlexWarn(hot.length ? { warnings: hot, state: r.state, key, offset, before, beforeFrozen } : null);
+  }
+  /** Take one of the options a heads-up offered. It always does the closest thing that works. */
+  async function chooseWarn(w, kind) {
+    const { state, key, offset } = flexWarn; setFlexWarn(null);
+    if (kind === "undo" && w.type === "reflow") { await applyPlanFor(key, flexWarn.before); putFrozen(flexWarn.beforeFrozen); flash("Change undone"); return; }
+    const before = weeks[key], beforeFrozen = frozen;
+    let r;
+    if (w.type === "short") r = ops.fixShort(state, w);
+    else if (kind === "out") r = ops.eatOut(state, w.at);
+    else r = ops.chooseOption(state, w, kind);
+    if (!r?.state) return;
+    if (kind === "freeze" && w.id && r.state.kitchen[w.id]?.frozenOn) putFrozen({ ...frozen, [w.id]: r.state.kitchen[w.id].frozenOn });
+    await applyPlanFor(key, toPlan(r.state));
+    flash(r.note || "Changed", async () => { await applyPlanFor(key, before); putFrozen(beforeFrozen); });
+    const hot = (r.warnings || []).filter((x) => WARN_TYPES.includes(x.type));
+    setFlexWarn(hot.length ? { warnings: hot, state: r.state, key, offset } : null);
+  }
+
   // The £65 cap is what he pays at the checkout. Every shop after the first is planned against that
   // till total, with what is already in the pantry taken off; the first shop keeps the stock-up allowance.
-  async function tillOpts() {
-    if (!shopped.length) return {};
+  async function tillOpts(restart = false) {
+    let rows = [];
+    try { rows = await store.getPantry(); } catch {}
+    // An empty kitchen (or a Big restart shop) is planned as a first shop: it assumes nothing in stock.
+    if (shopMode({ shopped, pantry: rows, restart }).first) return {};
     let left = {};
     try { left = await store.getLeftovers(); } catch {}
     return { leftovers: left, steady: true };
   }
 
   // Freezer packets the planner may use: only inside the home-meal window, only what is in stock.
+  /** Salmon and prawns take turns: the fish in the latest earlier plan, so this week picks the other. */
+  function lastFishFor(key) {
+    const prev = Object.keys(weeks).filter((k) => k < key && Array.isArray(weeks[k])).sort().pop();
+    if (!prev) return null;
+    const pc = proteinCounts(weeks[prev]);
+    return pc.salmon ? "salmon" : pc.prawns ? "prawns" : null;
+  }
+
   function homeForPlan() {
-    if (!home.loaded || home.needsSetup || !home.varieties.length) return undefined;
-    const s = summariseHome({ varieties: home.varieties, ledger: home.ledger, today: iso(new Date()), window: store.prefFrom(profile, "home_window", HOME_WINDOW) });
-    if (s.phase === "after" || s.packetsLeft <= 0) return undefined;
-    return { varieties: home.varieties, counts: s.counts, perWeek: Math.min(4, Math.max(3, Math.round(s.perWeekToSpread))) };
+    return withHomePerWeek(homePlanOptions(home, { today: iso(new Date()), window: store.prefFrom(profile, "home_window", HOME_WINDOW) }), planSettings);
+  }
+
+  /** Settings as the planner takes them for the week starting `weekStart`, with whether a rare meal is due. */
+  function settingsFor(weekStart) {
+    let last = {};
+    try { last = JSON.parse(localStorage.getItem("hv-rare") || "{}"); } catch {}
+    return plannerSettings(planSettings, { lastPlanned: last, weekStart });
+  }
+  function noteRare(weekStart, plan) {
+    try {
+      const last = JSON.parse(localStorage.getItem("hv-rare") || "{}");
+      rareUsedIn(plan, planSettings.onceInAWhile).forEach((id) => { last[id] = weekStart; });
+      localStorage.setItem("hv-rare", JSON.stringify(last));
+    } catch {}
   }
 
   async function makePlan(offset = weekOffset, prof = profile, { quiet = false, rules: rulesArg } = {}) {
@@ -697,8 +805,10 @@ function App({ session }) {
     // render, and generating without it would silently drop what he just asked for.
     const rs = rulesArg || rules;
     const opts = { ...interpretRules(rs), blocked: blockedFor(prof, weekStartFor(offset, anchor)), days: daysFrom(weekStartFor(offset, anchor)),
-      out: plannedOutFor(weekStartFor(offset, anchor)), home: homeForPlan(), ...(await tillOpts()) };
+      out: plannedOutFor(weekStartFor(offset, anchor)), home: homeForPlan(), lastFish: lastFishFor(weekStartFor(offset, anchor)), settings: settingsFor(weekStartFor(offset, anchor)), ...(await tillOpts(firstKeys.includes(weekStartFor(offset, anchor)))) };
+    markFirst(weekStartFor(offset, anchor), !opts.steady);
     const p = opts.steady ? generateWeek(tg, prof.budget_cap || 65, 60, opts) : generateFirstShop(tg, prof.budget_cap || 65, 60, opts);
+    noteRare(weekStartFor(offset, anchor), p);
     if (p.pushed?.length) flash(`First shop kept under £90: ${p.pushed.map((id) => (allIngredients.find((x) => x.id === id)?.name || id).toLowerCase()).join(", ")} wait for the second shop`);
     const key = weekStartFor(offset, anchor);
     setWeeks((w) => ({ ...w, [key]: p }));
@@ -719,7 +829,7 @@ function App({ session }) {
   /** "I'm shopping today". One action: the week starts today, a fresh plan is
    *  built from today, the pantry is brought up to date, and the full list is
    *  on screen. No dates to enter; the week is whatever day he says it is. */
-  async function shopToday() {
+  async function shopToday(restart = false) {
     if (startingShop.current) return;
     startingShop.current = true; setConfirmToday(false); setBusy(true);
     const todayKey = deliveryDate;   // the delivery date, not the order date
@@ -731,13 +841,7 @@ function App({ session }) {
     try {
       const tg = calculateTargets(profile);
       const cap = profile.budget_cap || 65;
-      const opts = { ...interpretRules(rules), blocked: blockedFor(profile, todayKey), days: daysFrom(todayKey), out: plannedOutFor(todayKey), home: homeForPlan(), ...(await tillOpts()) };
-      const p = opts.steady ? generateWeek(tg, cap, 60, opts) : generateFirstShop(tg, cap, 60, opts);
-      if (p.pushed?.length) flash(`First shop kept under £90: ${p.pushed.map((id) => (allIngredients.find((x) => x.id === id)?.name || id).toLowerCase()).join(", ")} wait for the second shop`);
-      await store.startWeek(todayKey, p, tg, cap);
-      const spent = appliedRules(p, opts.matched).filter((m) => m.kind === "craving" && m.id);
-      if (spent.length) { try { await store.removeRules(spent.map((m) => m.id)); await loadRules(); } catch {} }
-
+      // The week that just ended is settled first, so the new plan is built from what is really left.
       let settled = null;
       if (endingSince !== null) {
         try {
@@ -745,6 +849,16 @@ function App({ session }) {
           settled = await store.settlePantry({ plan: endingPlan, daysSince: endingSince, logs: logsThen, allIngredients, products, dayIso });
         } catch (e) { console.error(e); flash("Couldn't update the pantry, so the list may be short. Check Pantry."); }
       }
+      const opts = { ...interpretRules(rules), blocked: blockedFor(profile, todayKey), days: daysFrom(todayKey), out: plannedOutFor(todayKey), home: homeForPlan(), lastFish: lastFishFor(todayKey), settings: settingsFor(todayKey), ...(await tillOpts(restart)) };
+      markFirst(todayKey, !opts.steady);
+      markRestart(todayKey, restart);
+      const p = opts.steady ? generateWeek(tg, cap, 60, opts) : generateFirstShop(tg, cap, 60, opts);
+      noteRare(todayKey, p);
+      if (p.pushed?.length) flash(`First shop kept under £90: ${p.pushed.map((id) => (allIngredients.find((x) => x.id === id)?.name || id).toLowerCase()).join(", ")} wait for the second shop`);
+      await store.startWeek(todayKey, p, tg, cap);
+      const spent = appliedRules(p, opts.matched).filter((m) => m.kind === "craving" && m.id);
+      if (spent.length) { try { await store.removeRules(spent.map((m) => m.id)); await loadRules(); } catch {} }
+
       await Promise.all([loadShopped(), loadPantry()]);
       setWeeks((w) => ({ ...w, [todayKey]: p }));
       setWeekOffset(0); setShopOffset(0); setDayIdx(0); setChecked({}); setTab("groceries");
@@ -767,13 +881,17 @@ function App({ session }) {
    *  every change of state has to settle up in BOTH directions. Consumption
    *  used to be one-way: un-ticking left the stock spent, so tick/untick/tick
    *  charged the pantry twice for one meal. */
-  async function settlePantry(meal, wasEaten, isEaten) {
+  async function settlePantry(meal, wasEaten, isEaten, fWas = 1, fNow = 1) {
     if (!meal?.items || wasEaten === isEaten) return;
-    const items = meal.items.filter(([id]) => id !== "whey");
-    if (isEaten) await store.consumeIngredients(items);
-    else await store.restoreIngredients(items);
+    // A small or big portion of a scooped item takes off (or puts back) that share, not the planned amount.
+    const scale = (f) => meal.items.filter(([id]) => id !== "whey").map(([id, q]) => [id, SCOOPED.has(id) ? Math.round(q * f * 10) / 10 : q]);
+    if (isEaten) await store.consumeIngredients(scale(fNow));
+    else await store.restoreIngredients(scale(fWas));
     await loadPantry();
   }
+  /** The portion a log row was saved with ("portion:small"), as a multiplier. */
+  const portionOf = (note) => PORTIONS[String(note || "").match(/^portion:(small|normal|big)/)?.[1]] ?? 1;
+  const scaledMeal = (meal, f) => ({ ...meal, items: (meal.items || []).map(([id, q]) => [id, SCOOPED.has(id) ? Math.round(q * f * 10) / 10 : q]) });
 
   /** Put a log row back exactly as it was — in the database as well as on
    *  screen, and in the pantry too. `applied` is the status the action being
@@ -784,7 +902,7 @@ function App({ session }) {
     try {
       if (prev) await store.logMeal({ date, slot, status: prev.status, mealName: prev.meal_name, kcal: prev.kcal, protein: prev.protein, carbs: prev.carbs, fat: prev.fat, note: prev.note });
       else await store.clearMeal(date, slot);
-      await settlePantry(meal, applied === "eaten", prev?.status === "eaten");
+      await settlePantry(meal, applied === "eaten", prev?.status === "eaten", 1, portionOf(prev?.note));
       // A home meal that was logged here comes back with its packets.
       const pk = packetsFromNote(prev?.note);
       if (pk) { await store.recordHomeMeal({ date, slot, packets: pk }); await loadHome(); }
@@ -800,7 +918,7 @@ function App({ session }) {
     return pk;
   }
 
-  async function mark(meal, status) {
+  async function mark(meal, status, size) {
     const date = iso(dateForDay(weekOffset, dayIdx, anchor));
     const prev = logs[`${date}|${meal.slot}`];
 
@@ -816,27 +934,32 @@ function App({ session }) {
     // overwrite that made the burger revert to the planned wrap.
     if (status === "eaten" && hasEstimate(prev)) { setOverwrite({ meal, date, existing: prev }); return; }
 
+    // A meal with scooped items (yoghurt, granola, milk) asks how big the portion was first.
+    if (status === "eaten" && size === undefined && (meal.items || []).some(([id]) => SCOOPED.has(id))) { setPortionAsk({ meal }); return; }
+    const factor = status === "eaten" ? (PORTIONS[size] ?? 1) : 1;
+    const eaten = factor === 1 ? meal : scaledMeal(meal, factor);
+    const note = status === "eaten" && size ? `portion:${size}` : undefined;
     await freeHome(date, meal.slot, prev);
-    const mac = analyseDay([meal], allIngredients);
+    const mac = analyseDay([eaten], allIngredients);
     setLogs((p) => {
       const n = { ...p };
-      if (status) n[`${date}|${meal.slot}`] = { log_date: date, slot: meal.slot, status, meal_name: meal.name, ...mac };
+      if (status) n[`${date}|${meal.slot}`] = { log_date: date, slot: meal.slot, status, meal_name: meal.name, ...mac, ...(note ? { note } : {}) };
       else delete n[`${date}|${meal.slot}`];
       return n;
     });
     try {
       if (status) {
-        await store.logMeal({ date, slot: meal.slot, status, mealName: meal.name, kcal: mac.kcal, protein: mac.protein, carbs: mac.carbs, fat: mac.fat });
+        await store.logMeal({ date, slot: meal.slot, status, mealName: meal.name, kcal: mac.kcal, protein: mac.protein, carbs: mac.carbs, fat: mac.fat, note });
       } else {
         await store.clearMeal(date, meal.slot);
       }
-      await settlePantry(meal, prev?.status === "eaten", status === "eaten");
+      await settlePantry(eaten, prev?.status === "eaten", status === "eaten", portionOf(prev?.note), 1);
     } catch {}
     // Clearing a log used to happen with no toast and no undo at all.
     flash(status
       ? `Logged ${dayName(weekOffset, dayIdx)} ${slotOf(meal)}: ${meal.name}, ${Math.round(mac.kcal)} kcal`
       : `Cleared ${dayName(weekOffset, dayIdx)} ${slotOf(meal)} log`,
-      () => restoreLog(meal, date, prev, status));
+      () => restoreLog(eaten, date, prev, status));
   }
 
   /** Go ahead and log the planned meal over an estimate, after confirming. */
@@ -969,13 +1092,41 @@ function App({ session }) {
   }
 
   /* ------- pantry ------- */
+  /** Before each shop: scooped items (yoghurt, granola, milk, oats) get a none / a bit / half / most check. */
+  function startPlanShop() {
+    const rows = pantry.filter((p) => SCOOPED.has(p.ingredient_id) && Number(p.quantity) > 0).map((p) => ({ id: p.ingredient_id, name: p.name, qty: Number(p.quantity), row: { qty: Number(p.quantity), full: fullMap[p.ingredient_id] } }));
+    if (rows.length) setShopCheck(rows); else setConfirmToday(true);
+  }
+  async function applyShopCheckAnswers(ans) {
+    const prior = pantry.map((p) => ({ ...p }));
+    setShopCheck(null);
+    try {
+      for (const [id, level] of Object.entries(ans)) {
+        const row = pantry.find((p) => p.ingredient_id === id); if (!row || !(level in CHECK_LEVELS)) continue;
+        const qty = Math.round(fullOf(id, { qty: Number(row.quantity), full: fullMap[id] }) * CHECK_LEVELS[level]);
+        await store.setPantryItem(id, row.name, qty, row.unit, { category: row.category, low: false, purchased_on: row.purchased_on || iso(new Date()) });
+      }
+      await loadPantry();
+      flash("Amounts corrected. The list will use them.", async () => { for (const p of prior) if (SCOOPED.has(p.ingredient_id)) await store.setPantryItem(p.ingredient_id, p.name, p.quantity, p.unit, { category: p.category, low: p.low, purchased_on: p.purchased_on }); await loadPantry(); });
+    } catch { flash("Couldn't save those. Try again."); }
+    setConfirmToday(true);
+  }
+
   async function pantryAction(id, state) {
     const before = pantry.find((x) => x.ingredient_id === id);
-    try { await store.markPantry(id, state); await loadPantry(); } catch {}
+    try {
+      if (state === "some") {
+        // "Still have some": a small amount, so it counts as in the kitchen again (15% of what was bought, a quarter for cupboard items).
+        const share = before?.category === "cupboard" ? 0.25 : 0.15;
+        const qty = Math.max(1, Math.round(fullOf(id, { qty: 0, full: fullMap[id] }) * share));
+        await store.setPantryItem(id, before?.name || id, Math.max(qty, Number(before?.quantity) || 0), before?.unit || "g", { category: before?.category, low: false, purchased_on: before?.purchased_on || iso(new Date()) });
+      } else await store.markPantry(id, state);
+      await loadPantry();
+    } catch {}
     // Name the item: the Changes control shows this text, and "Marked as run out"
     // on its own tells you nothing about what you'd be undoing.
     const what = before?.name || "item";
-    const label = state === "out" ? `${what} marked run out` : state === "low" ? `${what} running low` : `${what} marked plenty`;
+    const label = state === "out" ? `${what} marked run out` : state === "low" ? `${what} running low` : state === "some" ? `${what}: still have some` : `${what} marked plenty`;
     flash(label, before ? async () => {
       await store.setPantryItem(id, before.name, before.quantity, before.unit, { category: before.category, low: before.low });
       loadPantry();
@@ -1001,16 +1152,25 @@ function App({ session }) {
     });
   }
 
-  async function toggleEnough(id, on) {
+  async function toggleEnough(id, on, item = null) {
     const next = on ? [...haveEnough, id] : haveEnough.filter((x) => x !== id);
     setHaveEnough(next);
     try { await store.setHaveEnough(id, on); } catch {}
+    // "Have it" means it is in the kitchen: add it there (quantity = what this week needs of it).
+    let addedRow = false;
+    if (on && item) {
+      const qty = Number(item.neededThisWeek) || Number(item.buyGrams) || 0;
+      if (qty > 0 && !pantry.some((p) => p.ingredient_id === id && Number(p.quantity) > 0)) {
+        try { await store.stockPantryFromShop([{ ...item, buyGrams: qty }], iso(new Date())); await loadPantry(); addedRow = true; } catch {}
+      }
+    }
     const itemName = allIngredients.find((x) => x.id === id)?.name || id;
     flash(on ? `Took ${itemName.toLowerCase()} off the list` : `Put ${itemName.toLowerCase()} back on the list`, () => {
       // Functional update — closing over `haveEnough` meant undoing after two
       // toggles restored a stale list and silently dropped the other change.
       setHaveEnough((prev) => (on ? prev.filter((x) => x !== id) : [...prev, id]));
       store.setHaveEnough(id, !on).catch(() => {});
+      if (addedRow) store.removePantryItem(id).then(loadPantry).catch(() => {});
     });
   }
 
@@ -1027,9 +1187,15 @@ function App({ session }) {
   async function doGroceriesDone(picked) {
     // Snapshot before stocking so undo can restore quantities, not wipe rows.
     const priorStock = pantry.map((p) => ({ ...p }));
+    let savedShop = null;
     try {
       await store.stockPantryFromShop(picked, iso(new Date()));
-      try { await store.saveShop(iso(new Date()), picked, picked.reduce((a, i) => a + i.estCost, 0)); } catch {}
+      // The amount at Delivered is what "most / half / a bit" is measured against before the next shop.
+      try { const rows = await store.getPantry(); const m = { ...fullMap }; for (const it of picked) { const r = rows.find((x) => x.ingredient_id === it.id); if (r && SCOOPED.has(it.id)) m[it.id] = Number(r.quantity); } putFull(m); } catch {}
+      try {
+        const kind = isRestart(shopKey) ? "restart" : (shopped.length === 0 || (shopped.length === 1 && shopKey === shopped[0].week_start) || firstKeys.includes(shopKey)) ? "first" : "normal";
+        savedShop = await store.saveShop(iso(new Date()), shopRecord(kind, picked), picked.reduce((a, i) => a + i.estCost, 0));
+      } catch (e) { console.error("shop record failed:", e); }
       await loadPantry();
     } catch (e) {
       // Don't fail silently — an invisible error here looks like "nothing happened".
@@ -1052,6 +1218,7 @@ function App({ session }) {
       // The shop is undone in full: the week stops counting as bought, and the
       // Shop tab goes back to it rather than stranding you on next week.
       try { await store.unmarkWeekShopped(shopDate, shopKey); await loadShopped(); } catch {}
+      if (savedShop?.id) { try { await store.deleteShop(savedShop.id); } catch {} }   // the shop never happened, so its record goes too
       setShopOffset(shopOffset);
       // Undo used to delete the pantry rows outright, so 300g of chicken you
       // already had before the shop vanished with it. Put back what was there.
@@ -1254,12 +1421,7 @@ function App({ session }) {
   })();
   const planned = day ? analyseDay(day.meals, allIngredients) : null;
 
-  const pantrySections = [
-    { key: "out", label: "Ran out", items: pantry.filter((p) => Number(p.quantity) <= 0) },
-    { key: "low", label: "Running low", items: pantry.filter((p) => p.low && Number(p.quantity) > 0) },
-    { key: "fresh", label: "Fresh this week", items: pantry.filter((p) => !p.low && Number(p.quantity) > 0 && p.category !== "cupboard") },
-    { key: "cupboard", label: "Cupboard", items: pantry.filter((p) => !p.low && Number(p.quantity) > 0 && p.category === "cupboard") },
-  ];
+  const pantrySections = kitchenSections(pantry);
 
   const allTicked = grocery?.items.length > 0 && grocery.items.every((i) => checked[i.id]);
 
@@ -1305,7 +1467,7 @@ function App({ session }) {
            home screen, and that was what pushed the bottom off the screen. */
         .app{position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden;background:${t.bg}}
         .scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
-          padding-top:calc(env(safe-area-inset-top) + 8px);padding-bottom:24px}
+          padding-top:calc(env(safe-area-inset-top) + 8px);padding-bottom:calc(24px + var(--toast-h,0px))}
         /* iOS draws white clock text over the page when installed (black-translucent),
            so the strip under the status bar is navy. It only exists on a notched phone. */
         .cap{position:absolute;top:0;left:0;right:0;height:env(safe-area-inset-top);background:${t.ink};z-index:140;pointer-events:none}
@@ -1328,17 +1490,24 @@ function App({ session }) {
       <div className="cap" aria-hidden="true" />
 
       {toast && (
-        <div style={{ position: "fixed", bottom: "calc(var(--bar-h) + 12px)", left: 12, right: 12, zIndex: 300, display: "flex", justifyContent: "center" }}>
-          <div style={{ background: t.cardHi, border: `1px solid ${t.line}`, color: t.text, padding: "11px 16px", borderRadius: 20, fontSize: 14, fontWeight: 600, display: "flex", alignItems: "center", gap: 14, boxShadow: "0 12px 32px rgba(23,26,74,.22)" }}>
-            {toast.msg}
+        <div style={{ position: "fixed", bottom: "calc(var(--bar-h) + 8px)", left: 0, right: 0, zIndex: 300, display: "flex", justifyContent: "center", pointerEvents: "none" }}>
+          <div ref={toastEl} role="status" style={{ pointerEvents: "auto", maxWidth: "calc(100% - 24px)", background: t.cardHi, border: `1px solid ${t.line}`, color: t.text, padding: "7px 8px 7px 16px", borderRadius: 100, fontSize: 13.5, lineHeight: 1.35, fontWeight: 600, display: "flex", alignItems: "center", gap: 8, boxShadow: "0 8px 24px rgba(23,26,74,.22)" }}>
+            <span>{toast.msg}</span>
             {toast.undo && <button onClick={runUndo}
-              style={{ background: "none", border: "none", color: t.peri, fontWeight: 700, fontSize: 14 }}>Undo</button>}
+              style={{ background: "none", border: "none", color: t.peri, fontWeight: 700, fontSize: 14, padding: "8px 10px", minHeight: 36, flex: "none" }}>Undo</button>}
           </div>
         </div>
       )}
 
       {confirmToday && (
         <Modal onClose={() => setConfirmToday(false)} title="When does it arrive?"
+          extra={shopped.length > 0 && (
+            <button onClick={() => setRestartShop((v) => !v)} className="press" aria-pressed={restartShop}
+              style={{ display: "block", width: "100%", textAlign: "left", marginTop: 4, padding: "12px 14px", borderRadius: 16, border: `1.5px solid ${restartShop ? t.peri : t.line}`, background: restartShop ? t.cardHi : "#fff", color: t.text, font: "inherit" }}>
+              <span style={{ fontWeight: 700, fontSize: 14.5 }}>{restartShop ? "\u2713 " : ""}Big restart shop</span>
+              <span style={{ display: "block", fontSize: 13, color: t.soft, marginTop: 3, lineHeight: 1.45 }}>Treats the kitchen as empty and rebuilds the stock-up. Up to £{FIRST_SHOP_TILL_MAX}.</span>
+            </button>
+          )}
           body={<>
             The week starts on delivery day and runs seven days. Meals, shelf life and the use-by order all count from that date. I'll bring your pantry up to date (meals from the last plan that you didn't log count as eaten, and fresh food past its date is cleared) and give you the full list.
             <span style={{ display: "block", marginTop: 12 }}>
@@ -1347,7 +1516,7 @@ function App({ session }) {
                 style={{ font: "inherit", fontSize: 16, padding: "10px 12px", borderRadius: 14, border: `1.5px solid ${t.line}`, background: "#fff", color: t.text, width: "100%", boxSizing: "border-box" }} />
             </span>
           </>}>
-          <Btn kind="primary" size="lg" style={{ flex: 1 }} onClick={shopToday}>Plan from {new Date(deliveryDate + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</Btn>
+          <Btn kind="primary" size="lg" style={{ flex: 1 }} onClick={() => shopToday(restartShop)}>Plan from {new Date(deliveryDate + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</Btn>
           <Btn size="lg" onClick={() => setConfirmToday(false)}>Cancel</Btn>
         </Modal>
       )}
@@ -1387,6 +1556,10 @@ function App({ session }) {
         </Modal>
       )}
 
+      {flexSheet && (() => { const st = flexStateFor(flexSheet.offset); return st ? <MealSheet ui={{ t, Btn, Modal }} state={st} at={{ di: flexSheet.di, slot: flexSheet.slot }} onDo={(fn) => runFlex(fn, flexSheet.offset)} onClose={() => setFlexSheet(null)} /> : null; })()}
+      {flexWarn && <WarnSheet ui={{ t, Btn, Modal }} warnings={flexWarn.warnings} onChoose={chooseWarn} onKeep={() => setFlexWarn(null)} />}
+      {portionAsk && <PortionSheet ui={{ t, Btn, Modal }} meal={portionAsk.meal} onClose={() => setPortionAsk(null)} onPick={(size) => { const m = portionAsk.meal; setPortionAsk(null); mark(m, "eaten", size); }} />}
+      {shopCheck && <ShopCheckSheet ui={{ t, Btn, Modal }} rows={shopCheck} onSkip={() => { setShopCheck(null); setConfirmToday(true); }} onDone={(ans) => { applyShopCheckAnswers(ans); }} />}
       {homeSheet && (
         <HomeFoodSheet ui={{ t, Btn, Modal }} varieties={home.varieties} counts={homeCounts}
           title={homeSheet.mode === "instead" ? "Had home food instead" : "Had a home packet too"}
@@ -1561,9 +1734,8 @@ function App({ session }) {
 
                 <div className="stack" style={{ marginBottom: 18 }}>
                   {day.meals.map((m, i) => (
-                    <MealCard key={i} meal={m} log={dayLog(m.slot)} onOpen={openRecipe} onMark={mark} onReplace={AI_ON ? replaceMeal : null} readOnly={weekOffset !== 0} missing={missingFor(m, weekOffset, dayIdx)}
-                      onPlanOut={!m.eatOut && ["Breakfast", "Lunch", "Dinner"].includes(m.slot) && !dayLog(m.slot) && iso(dateForDay(weekOffset, dayIdx, anchor)) >= iso(new Date()) ? (mm) => planOut(mm) : null}
-                      onPlanBack={m.eatOut && !m.home && !dayLog(m.slot) && iso(dateForDay(weekOffset, dayIdx, anchor)) >= iso(new Date()) ? (mm) => planBack(mm) : null}
+                    <MealCard key={i} meal={m} log={dayLog(m.slot)} onOpen={openRecipe} onMark={weekOffset > 0 ? () => flash("That week has not started yet. Plan it here, log it when it comes.") : mark} readOnly={weekOffset < 0} missing={missingFor(m, weekOffset, dayIdx)} mark={day.blocks?.[m.slot]}
+                      onChange={["Breakfast", "Lunch", "Dinner"].includes(m.slot) && !dayLog(m.slot) && (weekOffset > 0 || iso(dateForDay(weekOffset, dayIdx, anchor)) >= iso(new Date())) ? (mm) => setFlexSheet({ di: dayIdx, slot: mm.slot, offset: weekOffset }) : null}
                       onHome={Object.values(homeCounts).some((n) => n > 0) ? (mm) => setHomeSheet({ meal: mm, date: iso(dateForDay(weekOffset, dayIdx, anchor)), mode: "instead" }) : null} />
                   ))}
                 </div>
@@ -1613,7 +1785,7 @@ function App({ session }) {
               Nothing was bought for since, so these days have no meals rather than being quietly rolled into a new week.
             </div>
             <div style={{ display: "flex", gap: 8 }}>
-              <Btn kind="good" size="sm" style={{ flex: 1 }} onClick={() => { setDeliveryDate(iso(new Date(Date.now() + (preFirstShop ? 86400000 : 0)))); setConfirmToday(true); }}>Plan a shop</Btn>
+              <Btn kind="good" size="sm" style={{ flex: 1 }} onClick={() => { setDeliveryDate(iso(new Date(Date.now() + (preFirstShop ? 86400000 : 0)))); setRestartShop(false); startPlanShop(); }}>Plan a shop</Btn>
               <Btn size="sm" onClick={() => makePlan(0)}>Extend this one</Btn>
             </div>
           </div>
@@ -1621,7 +1793,10 @@ function App({ session }) {
 
         {(tab === "groceries" || tab === "pantry") && (
           <>
-            <h1 style={{ fontSize: 32, fontWeight: 600, letterSpacing: "-.03em", margin: "6px 0 14px" }}>Shop</h1>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", margin: "6px 0 14px" }}>
+              <h1 style={{ fontSize: 32, fontWeight: 600, letterSpacing: "-.03em", margin: 0 }}>Shop</h1>
+              <Btn size="sm" kind="solid" onClick={() => setTab("shops")}>Past shops</Btn>
+            </div>
             <div className="seg" role="group" aria-label="Shop view">
               <button aria-pressed={tab === "groceries"} onClick={() => setTab("groceries")}>To buy</button>
               <button aria-pressed={tab === "pantry"} onClick={() => setTab("pantry")}>In the kitchen</button>
@@ -1654,7 +1829,7 @@ function App({ session }) {
                 date is — that comes from weekStartFor(0, anchor) inside shopView. */}
             {tab === "groceries" && (
               <div style={{ marginBottom: 12 }}>
-                <Btn kind="good" size="lg" style={{ width: "100%" }} disabled={busy} onClick={() => { setDeliveryDate(iso(new Date(Date.now() + (preFirstShop ? 86400000 : 0)))); setConfirmToday(true); }}>
+                <Btn kind="good" size="lg" style={{ width: "100%" }} disabled={busy} onClick={() => { setDeliveryDate(iso(new Date(Date.now() + (preFirstShop ? 86400000 : 0)))); setRestartShop(false); startPlanShop(); }}>
                   {busy ? "Working…" : shopped.length && sinceShop === 0 ? "Rebuild the plan from today" : preFirstShop ? "Set the delivery date" : "Plan a shop"}
                 </Btn>
                 <div style={{ fontSize: 12.5, color: t.dim, marginTop: 7, textAlign: "center", lineHeight: 1.45 }}>
@@ -1701,54 +1876,30 @@ function App({ session }) {
         {tab === "groceries" && view.showList && grocery && (
           <>
             <h2 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-.02em", margin: "0 0 12px" }}>{view.readOnly ? "What you bought" : "Shopping list"}</h2>
-            {/* Two numbers, because they answer different questions. The till
-                is what this order costs today. Per week spreads things that
-                last several weeks (oil, rigatoni, sauces) over those weeks, and
-                it's what the budget is measured on. Showing only one left a
-                £13 surprise at checkout. */}
+            {/* One number: what this shop costs at the till. The first shop (stock-up) may reach £90; every
+                later shop is held to the weekly budget. */}
             {(() => {
               const cap = profile.budget_cap || 65;
-              const longer = grocery.items.filter((i) => i.estCost - i.weeklyCost > 0.05);
-              const diff = grocery.estimatedTotal - grocery.weeklyCost;
-              // First shop: the till carries the cupboard stock-up, so only the per-week figure is held to the cap.
-              // Every later shop is measured at the till.
-              const first = shopped.length === 0 || (shopped.length === 1 && shopKey === shopped[0].week_start);
-              const measured = first ? grocery.weeklyCost : grocery.estimatedTotal;
-              const ok = measured <= cap + 0.0001;
+              const first = shopped.length === 0 || (shopped.length === 1 && shopKey === shopped[0].week_start) || firstKeys.includes(shopKey);
+              const limit = first ? FIRST_SHOP_TILL_MAX : cap;
+              const shop = grocery.estimatedTotal;
+              const ok = shop <= limit + 0.0001;
               const freezerEmpty = home.loaded && (home.needsSetup || home.varieties.length === 0);
               const dropped = (shopPlan || []).flatMap((d) => d.meals).filter((m) => m.dropped).length;
               return (
                 <div style={{ background: t.ink, color: "#fff", borderRadius: 28, padding: "20px 20px 18px", marginBottom: 14, boxShadow: t.shadow }}>
-                  {first && !view.readOnly && <div style={{ fontSize: 12.5, fontWeight: 700, color: t.mint, marginBottom: 10 }}>First shop — includes stock-up</div>}
-                  <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: 12, fontWeight: 600, color: t.inkText }}>At the till</div>
-                      <div style={{ fontVariantNumeric: "tabular-nums", fontSize: 38, fontWeight: 600, letterSpacing: "-.03em", lineHeight: 1.1, color: first || ok ? "#fff" : "#FF8A80" }}>£{grocery.estimatedTotal.toFixed(2)}</div>
-                    </div>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: 12, fontWeight: 600, color: t.inkText }}>Per week</div>
-                      <div style={{ fontVariantNumeric: "tabular-nums", fontSize: 38, fontWeight: 600, letterSpacing: "-.03em", lineHeight: 1.1, color: grocery.weeklyCost <= cap + 0.0001 ? t.mint : "#FF8A80" }}>£{grocery.weeklyCost.toFixed(2)}</div>
-                    </div>
-                  </div>
+                  {first && !view.readOnly && <div style={{ fontSize: 12.5, fontWeight: 700, color: t.mint, marginBottom: 10 }}>First shop (stock-up)</div>}
+                  <div style={{ fontSize: 12, fontWeight: 600, color: t.inkText }}>This shop: about</div>
+                  <div style={{ fontVariantNumeric: "tabular-nums", fontSize: 40, fontWeight: 600, letterSpacing: "-.03em", lineHeight: 1.1, color: ok ? "#fff" : "#FF8A80" }}>£{shop.toFixed(2)}</div>
                   <div style={{ height: 6, borderRadius: 3, background: "rgba(255,255,255,.14)", margin: "14px 0 6px", overflow: "hidden" }} aria-hidden="true">
-                    <div style={{ height: "100%", width: `${Math.min(100, measured / cap * 100)}%`, borderRadius: 3, background: ok ? t.mint : "#FF8A80" }} />
+                    <div style={{ height: "100%", width: `${Math.min(100, shop / limit * 100)}%`, borderRadius: 3, background: ok ? t.mint : "#FF8A80" }} />
                   </div>
                   <div style={{ fontSize: 12.5, color: t.inkText, fontVariantNumeric: "tabular-nums" }}>
-                    {first ? `per week £${grocery.weeklyCost.toFixed(2)} of your £${cap} budget` : `till £${grocery.estimatedTotal.toFixed(2)} of your £${cap} budget`}
+                    {first ? `up to £${limit} for the first shop` : `of your £${limit} budget`}
                   </div>
-                  {first && diff > 0.5 && longer.length > 0 && (
-                    <div style={{ fontSize: 13, color: t.inkText, marginTop: 12, lineHeight: 1.5 }}>
-                      The till is £{diff.toFixed(2)} more because {longer.length > 3 ? `${longer.length} items (${longer.slice(0, 3).map((i) => i.name.toLowerCase()).join(", ")} and more)` : longer.map((i) => i.name.toLowerCase()).join(", ")} {longer.length === 1 ? "lasts" : "last"} more than a week. That is stock-up, bought once.
-                    </div>
-                  )}
-                  {!first && diff < -0.5 && (
-                    <div style={{ fontSize: 13, color: t.inkText, marginTop: 12, lineHeight: 1.5 }}>
-                      The till is £{(-diff).toFixed(2)} less because some of this week's food is already in your kitchen.
-                    </div>
-                  )}
                   {dropped > 0 && (
                     <div style={{ fontSize: 13, color: t.inkText, marginTop: 12, lineHeight: 1.5 }}>
-                      {dropped} meal{dropped === 1 ? " was" : "s were"} dropped to stay in £{cap}. {freezerEmpty ? "Home meals bring this back up." : ""}
+                      {dropped} meal{dropped === 1 ? " was" : "s were"} left open to stay in the budget. {freezerEmpty ? "Home meals bring this back up." : ""}
                     </div>
                   )}
                   {freezerEmpty && (
@@ -1805,7 +1956,7 @@ function App({ session }) {
                         {view.canEditItems && (
                           <div style={{ flexBasis: "100%", display: "flex", gap: 6, flexWrap: "wrap", paddingLeft: 42 }}>
                             <Btn size="sm" kind="ghost" aria-label={`I have enough ${it.name}`} style={{ color: t.soft }}
-                              onClick={(e) => { e.stopPropagation(); toggleEnough(it.id, true); }}>Have it</Btn>
+                              onClick={(e) => { e.stopPropagation(); toggleEnough(it.id, true, it); }}>Have it</Btn>
                             <Btn size="sm" kind="ghost" aria-pressed={markedSub(shopKey, it.id)} aria-label={`${it.name} was substituted`}
                               style={{ color: markedSub(shopKey, it.id) ? t.amber : t.soft, fontWeight: markedSub(shopKey, it.id) ? 700 : undefined }}
                               onClick={(e) => { e.stopPropagation(); toggleSub(shopKey, it.id); }}>{markedSub(shopKey, it.id) ? "Substituted ✓" : "Substituted"}</Btn>
@@ -1876,6 +2027,12 @@ function App({ session }) {
               </div>
             )}
 
+            <div style={{ margin: "14px 0 6px", fontSize: 11.5, fontWeight: 700, color: t.soft }}>Snacks, optional</div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginBottom: 12 }}>
+              {[["Fresh edamame", "1 bag"], ["Carrots and hummus", "1 bag, 1 tub"], ["Granola or cereal", "1 box"], ["Pepperoni", "1 pack"]].map(([n, q]) => (
+                <Btn key={n} size="sm" disabled={custom.some((c) => c.name === n)} onClick={async () => { try { await store.addCustomItem(n, q); setCustom(await store.getCustomItems()); flash(`${n} added to the list`); } catch {} }} style={{ borderRadius: 100 }}>{custom.some((c) => c.name === n) ? `${n}, on the list` : `+ ${n}`}</Btn>
+              ))}
+            </div>
             <AddItem onAdd={async (n, q) => { try { await store.addCustomItem(n, q); setCustom(await store.getCustomItems()); flash("Added"); } catch {} }} />
             {custom.length > 0 && (
               <div className="stack" style={{ marginTop: 14 }}>
@@ -1895,9 +2052,12 @@ function App({ session }) {
         {tab === "pantry" && (
           <>
             <h2 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-.02em", margin: "0 0 4px" }}>Your kitchen</h2>
-            <p style={{ fontSize: 13.5, color: t.soft, margin: "0 0 18px" }}>
-              {pantry.length ? "The shopping list checks this first, so you don't buy things twice." : "Empty for now — tick things off in Shop and hit \u201cDelivered\u201d to fill it."}
-            </p>
+            {kitchenBlank(pantry)
+              ? <div style={{ background: t.card, border: `1px solid ${t.line}`, borderRadius: 24, padding: "28px 22px", textAlign: "center", boxShadow: t.shadow }}>
+                  <div style={{ fontSize: 16, fontWeight: 600, marginBottom: 14 }}>Nothing in the kitchen yet. Do your first shop.</div>
+                  <Btn kind="primary" size="lg" onClick={() => setTab("groceries")}>Go to Shop</Btn>
+                </div>
+              : <p style={{ fontSize: 13.5, color: t.soft, margin: "0 0 18px" }}>The shopping list checks this first, so you don't buy things twice.</p>}
             {pantrySections.map((sec) => sec.items.length > 0 && (
               <div key={sec.key} style={{ marginBottom: 24 }}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: sec.key === "out" ? t.coral : sec.key === "low" ? t.amber : t.soft, marginBottom: 9, display: "flex", alignItems: "center", gap: 8 }}>
@@ -1910,17 +2070,19 @@ function App({ session }) {
                       ? { background: "rgba(194,65,59,.09)", border: `1.5px solid ${t.coral}`, borderRadius: 20, padding: "13px 14px" }
                       : { background: t.card, border: `1px solid ${sec.key === "low" ? "rgba(168,88,15,.4)" : t.line}`, borderRadius: 20, padding: "13px 14px" }}>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 10 }}>
-                        <span style={{ fontSize: 15.5, fontWeight: 600, textDecoration: sec.key === "out" ? "line-through" : "none", textDecorationColor: t.coral }}>{it.name}</span>
+                        <span style={{ flex: "1 1 45%", minWidth: 0, fontSize: 15.5, fontWeight: 600, textDecoration: sec.key === "out" ? "line-through" : "none", textDecorationColor: t.coral }}>{it.name}</span>
                         {sec.key === "out"
                           ? <span style={{ fontSize: 12, fontWeight: 700, color: "#fff", background: t.coral, borderRadius: 100, padding: "3px 10px" }}>Ran out</span>
-                          : <span style={{ fontSize: 13.5, color: sec.key === "low" ? t.amber : t.soft, fontWeight: sec.key === "low" ? 700 : 400, fontVariantNumeric: "tabular-nums" }}>
-                              {sec.key === "low" ? "Low: " : ""}{kitchenAmount(it.ingredient_id, Math.round(Number(it.quantity)))}{it.purchased_on ? ` · in ${new Date(it.purchased_on + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""}
+                          : <span style={{ flex: "1 1 50%", minWidth: 0, textAlign: "right", fontSize: 13.5, color: sec.key === "low" ? t.amber : t.soft, fontWeight: sec.key === "low" ? 700 : 400, fontVariantNumeric: "tabular-nums" }}>
+                              {sec.key === "low" ? "Low: " : ""}{it.category === "cupboard" ? "Have it" : `${kitchenAmount(it.ingredient_id, Math.round(Number(it.quantity)))}${SCOOPED.has(it.ingredient_id) ? " (estimate)" : ""}`}{it.purchased_on ? ` · in ${new Date(it.purchased_on + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""}{frozen[it.ingredient_id] ? " · frozen" : ""}
                             </span>}
                       </div>
                       <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
-                        <Btn size="sm" onClick={() => pantryAction(it.ingredient_id, "out")}>Ran out</Btn>
-                        <Btn size="sm" onClick={() => pantryAction(it.ingredient_id, "low")}>Running low</Btn>
-                        <Btn size="sm" onClick={() => pantryAction(it.ingredient_id, "plenty")}>Got plenty</Btn>
+                        {sec.key === "out"
+                          ? <Btn size="sm" kind="solid" onClick={() => pantryAction(it.ingredient_id, "some")}>Still have some</Btn>
+                          : <Btn size="sm" onClick={() => pantryAction(it.ingredient_id, "out")}>Ran out</Btn>}
+                        {sec.key !== "out" && it.category !== "cupboard" && <Btn size="sm" onClick={() => pantryAction(it.ingredient_id, "low")}>Running low</Btn>}
+                        {sec.key !== "out" && it.category !== "cupboard" && <Btn size="sm" onClick={() => pantryAction(it.ingredient_id, "plenty")}>Got plenty</Btn>}
                       </div>
                     </div>
                   ))}
@@ -1931,6 +2093,8 @@ function App({ session }) {
         )}
 
         {/* ---------- AI ---------- */}
+        {tab === "shops" && <PastShops store={store} flash={flash} onBack={() => setTab("groceries")} />}
+
         {tab === "ai" && (
           <div style={{ display: "flex", flexDirection: "column", minHeight: "calc(100dvh - env(safe-area-inset-top) - var(--nav-h) - 140px)" }}>
             <Btn size="sm" kind="ghost" onClick={() => setTab("plan")} style={{ marginBottom: 10 }}>Back</Btn>
@@ -2021,9 +2185,57 @@ function App({ session }) {
               </div>
             </Section>
 
-            <Section title="Budget and cooking">
+            <Section title="Budget">
               <Field label="Weekly budget (£)" type="number" value={profile.budget_cap} onSave={(v) => saveField("budget_cap", +v)} />
-              <Field label="Max cook time (min)" type="number" value={profile.max_cook_minutes} onSave={(v) => saveField("max_cook_minutes", +v)} />
+            </Section>
+
+            <Section title="Cook time" note="The longest a meal may take. The planner picks nothing slower on those days.">
+              <Field label="Weeknights (min)" type="number" value={planSettings.cookWeeknight} onSave={(v) => savePlanSetting({ cookWeeknight: +v })} />
+              <Field label="Weekends (min)" type="number" value={planSettings.cookWeekend} onSave={(v) => savePlanSetting({ cookWeekend: +v })} />
+            </Section>
+
+            <Section title="Meals I plan" note="A meal switched off is left open every day, like eating out. Snacks and the shake stay.">
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {["Breakfast", "Lunch", "Dinner"].map((sl) => (
+                  <Btn key={sl} size="sm" kind={planSettings.slots[sl] ? "solid" : "ghost"} style={chipBtn} onClick={() => savePlanSetting({ slots: { ...planSettings.slots, [sl]: !planSettings.slots[sl] } })}>{sl}</Btn>
+                ))}
+              </div>
+            </Section>
+
+            <Section title="Spice" note="The hottest a meal may be. Mild skips peri-peri, harissa, gochujang, chipotle and curry pastes.">
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {SPICE_LABELS.map(([v, label]) => <Btn key={v} size="sm" kind={planSettings.spice === v ? "solid" : "ghost"} style={chipBtn} onClick={() => savePlanSetting({ spice: v })}>{label}</Btn>)}
+              </div>
+            </Section>
+
+            <Section title="Repeats" note="The same lunch or dinner is not planned twice within this gap.">
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {REPEAT_CHOICES.map(([v, label]) => <Btn key={v} size="sm" kind={planSettings.repeatDays === v ? "solid" : "ghost"} style={chipBtn} onClick={() => savePlanSetting({ repeatDays: v })}>{label}</Btn>)}
+              </div>
+            </Section>
+
+            <Section title="Home meals a week" note="Freezer packets in the plan. Auto uses what the freezer holds, never more.">
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {[[null, "Auto"], [0, "0"], [1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"]].map(([v, label]) => <Btn key={label} size="sm" kind={planSettings.homePerWeek === v ? "solid" : "ghost"} style={chipBtn} onClick={() => savePlanSetting({ homePerWeek: v })}>{label}</Btn>)}
+              </div>
+            </Section>
+
+            <Section title="Delivery day" note="Where your first week starts. After that it follows the day you shop.">
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {DAY_NAMES.map((d) => <Btn key={d} size="sm" kind={planSettings.deliveryDay === d && savedPlanSettings.deliveryDay ? "solid" : "ghost"} style={chipBtn} onClick={() => savePlanSetting({ deliveryDay: d })}>{d}</Btn>)}
+              </div>
+            </Section>
+
+            <Section title="Once in a while" note="Planned at most once every 2 to 3 weeks, never more than one a week.">
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginBottom: planSettings.onceInAWhile.length ? 10 : 0 }}>
+                {planSettings.onceInAWhile.map((d) => (
+                  <span key={d} style={{ background: t.card, boxShadow: t.shadow, borderRadius: 100, padding: "8px 8px 8px 14px", fontSize: 13.5, display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    {d.replace(/_/g, " ")}
+                    <button onClick={() => savePlanSetting({ onceInAWhile: planSettings.onceInAWhile.filter((x) => x !== d) })} style={{ background: "none", border: "none", color: t.dim, fontSize: 17, padding: "0 4px", lineHeight: 1 }}>×</button>
+                  </span>
+                ))}
+              </div>
+              <QuickAdd placeholder="add an ingredient, e.g. gnocchi…" onAdd={(v) => savePlanSetting({ onceInAWhile: [...new Set([...planSettings.onceInAWhile, v.toLowerCase().replace(/\s+/g, "_")])] })} />
             </Section>
 
             {AI_ON && <>
@@ -2119,7 +2331,7 @@ function App({ session }) {
       <nav className="bar" aria-label="Main">
         {[...TABS_L, null, ...TABS_R].map((x, i) => x ? (
           <button key={x.id} className="tab" onClick={() => setTab(x.id)}
-            aria-current={(tab === x.id || (x.id === "groceries" && tab === "pantry")) ? "page" : undefined}>
+            aria-current={(tab === x.id || (x.id === "groceries" && (tab === "pantry" || tab === "shops"))) ? "page" : undefined}>
             <Icon name={x.icon} size={24} /><span>{x.label}</span>
           </button>
         ) : (
@@ -2141,6 +2353,14 @@ function App({ session }) {
     setProfile((p) => ({ ...p, hob_overrides: next }));
     await store.savePref("hob_overrides", next);
     flash(level === null ? `${HOB[k].label}: back to ${HOB[k].level}/9` : `${HOB[k].label}: ${level}/9 from now on`);
+  }
+
+  /** One Settings value. Kept on this device, and in the profile row once it has the column. */
+  async function savePlanSetting(patch) {
+    const next = { ...savedPlanSettings, ...patch };
+    setProfile((p) => ({ ...p, plan_settings: next }));
+    await store.savePref("plan_settings", next);
+    flash("Saved. The next plan you build follows it.");
   }
 
   async function saveField(field, value) {
@@ -2175,13 +2395,19 @@ function App({ session }) {
 }
 
 /* ---------------- small components ---------------- */
-function Modal({ title, body, children, onClose }) {
+function Modal({ title, body, children, onClose, extra }) {
+  // Never taller than 85% of the screen, and always inside the safe areas: the text scrolls inside the sheet
+  // and the buttons stay in view.
   return (
-    <div onClick={onClose} style={{ position: "fixed", inset: "0 0 var(--bar-h) 0", background: "rgba(23,26,74,.45)", zIndex: 250, display: "flex", alignItems: "flex-end", justifyContent: "center", padding: "0 10px 10px" }}>
-      <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} style={{ background: t.panel, borderRadius: 32, padding: "22px 22px 22px", width: "100%", maxWidth: 440, maxHeight: "88%", overflowY: "auto", boxShadow: "0 24px 60px rgba(23,26,74,.3)" }}>
-        <h3 style={{ margin: "0 0 8px", fontSize: 21, fontWeight: 600, letterSpacing: "-.015em" }}>{title}</h3>
-        {body && <p style={{ fontSize: 15, color: t.soft, margin: "0 0 18px", lineHeight: 1.5 }}>{body}</p>}
-        <div style={{ display: "flex", gap: 8 }}>{children}</div>
+    <div onClick={onClose} style={{ position: "fixed", inset: "env(safe-area-inset-top) 0 var(--bar-h) 0", background: "rgba(23,26,74,.45)", zIndex: 250, display: "flex", alignItems: "flex-end", justifyContent: "center", padding: "0 10px calc(10px + var(--toast-h, 0px))" }}>
+      <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}
+        style={{ background: t.panel, borderRadius: 32, width: "100%", maxWidth: 440, maxHeight: "min(85dvh, 100%)", display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 -8px 40px rgba(23,26,74,.25)" }}>
+        <div style={{ overflowY: "auto", overscrollBehavior: "contain", padding: "22px 22px 6px", flex: "1 1 auto", minHeight: 0 }}>
+          <h3 style={{ margin: "0 0 8px", fontSize: 21, fontWeight: 600, letterSpacing: "-.015em" }}>{title}</h3>
+          {body && <div style={{ fontSize: 15, color: t.soft, margin: "0 0 14px", lineHeight: 1.5 }}>{body}</div>}
+          {extra}
+        </div>
+        <div style={{ display: "flex", gap: 8, padding: "10px 22px 22px", flex: "0 0 auto" }}>{children}</div>
       </div>
     </div>
   );
@@ -2214,6 +2440,91 @@ function ManualSheet({ date, snack, onClose, onSave }) {
         </div>
       </div>
     </Modal>
+  );
+}
+
+
+/* ---------------- past shops ---------------- */
+const gbp = (n) => `£${(Number(n) || 0).toFixed(2)}`;
+function PastShops({ store, flash, onBack }) {
+  const [rows, setRows] = useState(null);
+  const [open, setOpen] = useState(null);
+  const [draft, setDraft] = useState("");
+  const load = useCallback(async () => { try { setRows(await store.getShopHistory(500)); } catch { setRows([]); flash("Couldn't load past shops"); } }, [store, flash]);
+  useEffect(() => { load(); }, [load]);
+
+  const thisMonth = iso(new Date()).slice(0, 7);
+  const months = rows ? byMonth(rows) : [];
+  const monthName = (m) => new Date(`${m}-15T12:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  const monthShops = rows ? rows.filter((r) => String(r.shop_date).slice(0, 7) === thisMonth).length : 0;
+
+  async function saveActual(row, clear) {
+    try { await store.setShopActual(row.id, clear ? null : draft.trim() === "" ? null : draft.replace(/[£,\s]/g, "")); await load(); flash(clear || draft.trim() === "" ? "Back to the estimate" : "Receipt total saved"); }
+    catch (e) { flash((e && e.message) || "Couldn't save that. Try again."); }
+  }
+
+  return (
+    <>
+      <Btn size="sm" kind="ghost" onClick={onBack} style={{ marginBottom: 10 }}>Back to Shop</Btn>
+      <h1 style={{ fontSize: 32, fontWeight: 600, letterSpacing: "-.03em", margin: "0 0 14px" }}>Past shops</h1>
+      <div className="tile ink" style={{ marginBottom: 18 }}>
+        <div style={{ fontSize: 13, color: "rgba(196,198,238,.85)" }}>{monthName(thisMonth)}</div>
+        <div style={{ fontSize: 36, fontWeight: 600, letterSpacing: "-.03em", fontVariantNumeric: "tabular-nums", margin: "2px 0" }}>{gbp(rows ? monthTotal(rows, thisMonth) : 0)}</div>
+        <div style={{ fontSize: 13, color: "rgba(196,198,238,.85)" }}>{monthShops} shop{monthShops === 1 ? "" : "s"} this month. The receipt total counts where you've typed one, the estimate where you haven't.</div>
+      </div>
+      {rows === null && <Empty>Loading…</Empty>}
+      {rows && !rows.length && <Empty>No shops yet. Each time you tap Delivered, the shop is saved here.</Empty>}
+      {months.map((g) => (
+        <div key={g.month} style={{ marginBottom: 18 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", margin: "0 4px 8px" }}>
+            <span style={{ fontSize: 17, fontWeight: 600, letterSpacing: "-.01em" }}>{monthName(g.month)}</span>
+            <span style={{ fontSize: 14, color: t.soft, fontVariantNumeric: "tabular-nums" }}>{gbp(g.total)}</span>
+          </div>
+          <div className="stack">
+            {g.shops.map((r) => {
+              const isOpen = open === r.id, lines = shopLines(r);
+              return (
+                <div key={r.id} className="tile" style={{ padding: 0 }}>
+                  <button onClick={() => { setOpen(isOpen ? null : r.id); setDraft(hasActual(r) ? String(r.actual_total) : ""); }} aria-expanded={isOpen}
+                    style={{ display: "flex", width: "100%", alignItems: "center", gap: 10, padding: "14px 16px", background: "none", border: "none", font: "inherit", color: t.text, textAlign: "left", minHeight: 56 }}>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ display: "block", fontSize: 15.5, fontWeight: 600 }}>{new Date(String(r.shop_date).slice(0, 10) + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</span>
+                      <span style={{ display: "block", fontSize: 12.5, color: t.soft, marginTop: 2 }}>{SHOP_KINDS[shopKind(r)]} · {lines.length} item{lines.length === 1 ? "" : "s"}</span>
+                    </span>
+                    <span style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
+                      <span style={{ display: "block", fontSize: 16, fontWeight: 700 }}>{gbp(shopSpend(r))}</span>
+                      <span style={{ display: "block", fontSize: 12, color: hasActual(r) ? t.teal : t.dim }}>{hasActual(r) ? "receipt" : "estimate"}</span>
+                    </span>
+                  </button>
+                  {isOpen && (
+                    <div style={{ padding: "0 16px 16px", borderTop: `1px solid ${t.line}` }}>
+                      <div style={{ padding: "10px 0 4px" }}>
+                        {lines.map((l, i) => (
+                          <div key={i} style={{ display: "flex", gap: 10, padding: "6px 0", fontSize: 14, alignItems: "baseline" }}>
+                            <span style={{ flex: 1, minWidth: 0 }}>{l.name}{l.qty && <span style={{ color: t.soft }}>, {l.qty}</span>}</span>
+                            <span style={{ fontVariantNumeric: "tabular-nums", color: t.soft }}>{gbp(l.price)}</span>
+                          </div>
+                        ))}
+                        <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 0 0", fontSize: 14, fontWeight: 700, borderTop: `1px solid ${t.line}`, marginTop: 6 }}>
+                          <span>Estimated total</span><span style={{ fontVariantNumeric: "tabular-nums" }}>{gbp(r.estimated_total)}</span>
+                        </div>
+                      </div>
+                      <label htmlFor={`act-${r.id}`} style={{ fontSize: 12, fontWeight: 700, color: t.peri, display: "block", margin: "10px 0 4px" }}>Actual total from the Ocado receipt (optional)</label>
+                      <div style={{ display: "flex", gap: 8 }}>
+                        <input id={`act-${r.id}`} inputMode="decimal" placeholder="e.g. 61.40" value={draft} onChange={(e) => setDraft(e.target.value)}
+                          style={{ flex: 1, minWidth: 0, font: "inherit", fontSize: 16, padding: "10px 12px", borderRadius: 14, border: `1.5px solid ${t.line}`, background: "#fff", color: t.text, boxSizing: "border-box" }} />
+                        <Btn kind="primary" size="md" onClick={() => saveActual(r, false)}>Save</Btn>
+                      </div>
+                      {hasActual(r) && <Btn size="sm" kind="ghost" style={{ marginTop: 8 }} onClick={() => { setDraft(""); saveActual(r, true); }}>Use the estimate instead</Btn>}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </>
   );
 }
 

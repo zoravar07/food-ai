@@ -84,7 +84,7 @@ export const recipes = {
     blurb: "Crispy-edged fried eggs with proper smashed avocado.",
     steps: [
       "Toast the sourdough.",
-      "Halve the avocado, scoop into a bowl, mash roughly with a fork. Add lemon, salt and chilli flakes.",
+      "Halve the avocado, scoop into a bowl, mash roughly with a fork. Add lime, salt and chilli flakes.",
       "Oil in a pan on medium-high, about 7 out of 10. Give it a minute, then crack the eggs in — they should sizzle immediately. No sizzle means the pan is too cold and they'll go rubbery.",
       "Fry 2-3 minutes. Tilt the pan and spoon the hot oil over the whites repeatedly — that sets the tops without flipping, so the yolks stay runny. Done when the whites are opaque and the edges are lacy and brown.",
       "Spread the avocado on the toast, slide the eggs on top, more chilli and salt.",
@@ -106,12 +106,12 @@ export const recipes = {
   shawarma_bowl: {
     blurb: "The spice mix does all the work. Charred edges are the point.",
     steps: [
-      "Toss the thighs with cumin, paprika, garlic powder, salt and a good squeeze of lemon. 10 minutes sitting is enough to make a difference; longer is better if you have it.",
+      "Toss the thighs with cumin, paprika, garlic powder, salt and a good squeeze of lime. 10 minutes sitting is enough to make a difference; longer is better if you have it.",
       "Get the rice on.",
       "Get the pan properly hot — 8 out of 10, a drop of water should skitter. Lay the thighs in and LEAVE them 5-6 minutes. Every time you move them you reset the browning.",
       "Flip once, another 5 minutes. Done when the thickest part is white all the way through with no pink, and the edges have gone properly dark.",
       "Rest 2 minutes, slice.",
-      "Build: rice, chicken, tomatoes, a big spoon of yoghurt, more lemon.",
+      "Build: rice, chicken, tomatoes, a big spoon of yoghurt, more lime.",
     ],
     tip: "Thighs are forgiving — an extra minute won't dry them out like breast would.",
   },
@@ -151,6 +151,40 @@ export const recipes = {
     ],
     tip: "Break the rice up in the bag before it goes in, and it fries instead of clumping.",
   },
+  simple_egg_rice: {
+    blurb: "The cheap fallback: eggs and a rice pouch, five minutes.",
+    steps: [
+      "Pan on {stirfry}, spray of oil. Eggs in and scramble for a minute.",
+      "Rice pouch in, loosened by hand, then the soy sauce. Toss for 2 minutes until it steams.",
+    ],
+    tip: "Break the rice up in the bag first and it fries instead of clumping.",
+  },
+  simple_eggs_toast: {
+    blurb: "Eggs on toast. Nothing to buy that is not already in the kitchen.",
+    steps: [
+      "Sourdough in the toaster.",
+      "Pan on {eggs_soft}, a spray of oil. Eggs in, stir slowly for 2 minutes until just set.",
+      "Pile onto the toast.",
+    ],
+    tip: "Take the pan off the heat while the eggs still look slightly wet. They finish cooking on the plate.",
+  },
+  simple_pasta: {
+    blurb: "Pasta and sauce, made from what is left in the cupboard.",
+    steps: [
+      "Pan of water on {boil}. Pasta in once it is bubbling, then turn to {pasta}. 10 to 11 minutes.",
+      "Sauce and the spinach into a pan on {simmer} for 3 minutes. Drain the pasta, toss it through.",
+    ],
+    tip: "Keep a cup of the pasta water. A splash loosens a thick sauce.",
+  },
+  simple_noodles: {
+    blurb: "Wok noodles with soy and sesame. Two minutes of work.",
+    steps: [
+      "Edamame and broccoli in a covered bowl with a splash of water, 4 minutes in the microwave.",
+      "Pan on {noodles}, spray of oil. Noodle pouch in, loosened by hand, then the greens.",
+      "Soy sauce and the sesame oil. Toss for 2 minutes.",
+    ],
+    tip: "Soy goes in last so the noodles stay glossy rather than soggy.",
+  },
   egg_noodles: {
     blurb: "Eggs and a wok noodle pouch. Cheap, quick, and 20g of protein from the eggs alone.",
     steps: [
@@ -174,7 +208,7 @@ export const recipes = {
     blurb: "Fast, portable, big.",
     steps: [
       "Season the thighs with paprika, garlic powder, salt. Fry 5-6 minutes each side.",
-      "Mix yoghurt with grated garlic, lemon and salt.",
+      "Mix yoghurt with grated garlic, lime and salt.",
       "Warm the tortillas 30 seconds a side in a dry pan — makes them fold without cracking.",
       "Slice chicken, load with avocado, cucumber and the sauce.",
       "Fold the bottom up first, then the sides, so it doesn't fall apart.",
@@ -250,7 +284,7 @@ export const recipes = {
   tikka_curry: {
     blurb: "Restaurant flavour without a long list of spices.",
     steps: [
-      "Cut the chicken into chunks, mix with yoghurt, curry paste and lemon. Leave 10 minutes.",
+      "Cut the chicken into chunks, mix with yoghurt, curry paste and lime. Leave 10 minutes.",
       "Rice on.",
       "Fry the chicken in a hot pan until charred at the edges, 6-7 minutes.",
       "Add tinned tomatoes, simmer 10 minutes until thick.",
@@ -310,7 +344,7 @@ export const recipes = {
       "Wilt spinach with garlic in the same pan.",
       "Drain pasta, keeping a mug of the water.",
       "Off the heat, stir yoghurt and pasta water into the pan to make a sauce.",
-      "Fold pasta and salmon through gently — you want chunks, not mush. Lemon and pepper.",
+      "Fold pasta and salmon through gently — you want chunks, not mush. Lime and pepper.",
     ],
     tip: "Fold, don't stir, or the salmon disintegrates.",
   },
@@ -322,7 +356,7 @@ export const recipes = {
       "Toss everything with oil, paprika, cumin, garlic and salt in the tray.",
       "Nestle the chicken thighs in, skin up, and rub a bit more oil and salt on the skin.",
       "25-30 minutes. Don't crowd the tray — use two if you need to.",
-      "Squeeze lemon over the lot before serving.",
+      "Squeeze lime over the lot before serving.",
     ],
     tip: "Crowding is what stops things browning. Spread out = crisp, piled up = steamed.",
   },
@@ -342,6 +376,24 @@ export const recipes = {
       "Splash of milk round the edge if you like it looser.",
     ],
     tip: "Granola goes on last, right before eating, or it goes soft.",
+  },
+  yoghurt_blueberries: {
+    blurb: "Yoghurt and blueberries. Two minutes, no cooking.",
+    steps: [
+      "Blueberries in a bowl, 30 seconds in the microwave so they soften and bleed a little juice.",
+      "Yoghurt on top, then the granola.",
+    ],
+    tip: "Granola goes on last, right before eating, or it goes soft.",
+  },
+  edamame_snack: {
+    blurb: "A handful of fresh edamame. Nothing to cook.",
+    steps: ["Tip a handful into a bowl.", "A pinch of salt if you like."],
+    tip: "Chilled edamame keeps a few days, so eat the bag early in the week.",
+  },
+  carrot_hummus_snack: {
+    blurb: "Carrot sticks and hummus.",
+    steps: ["Cut the carrot into sticks.", "Dip."],
+    tip: "",
   },
   eggs_sourdough: {
     blurb: "Eight minutes. Eggs, greens and proper toast.",
@@ -408,7 +460,7 @@ export const recipes = {
   },
   granola_snack: { blurb: "Dry, crunchy and ready.", steps: ["A handful of granola, straight from the box."], tip: "30g is about a small handful." },
   pepperoni_snack: { blurb: "Salty, high-protein, no cooking.", steps: ["Half the pack onto a plate."], tip: "Reseal the rest. It keeps for weeks unopened but only a few days once it's open." },
-  cucumber_chilli: { blurb: "Barely any calories, high potassium, weirdly addictive.", steps: ["Slice the cucumber thickly.", "Squeeze over lemon or lime.", "Sprinkle chilli powder and salt."], tip: "Tajín if you can find it — it's exactly this in a bottle." },
+  cucumber_chilli: { blurb: "Barely any calories, high potassium, weirdly addictive.", steps: ["Slice the cucumber thickly.", "Squeeze over lime or lime.", "Sprinkle chilli powder and salt."], tip: "Tajín if you can find it — it's exactly this in a bottle." },
   coconut_banana: { blurb: "Potassium hit, good after training.", steps: ["Pour the coconut water.", "Eat the banana."], tip: "Coconut water has more potassium than a sports drink, without the sugar." },
   yoghurt_snack: { blurb: "20g protein for about 200 calories.", steps: ["Yoghurt in a bowl.", "A spoon of granola on top if you have it."], tip: "Buy the big tub — much cheaper than the small pots." },
   banana_pb: { blurb: "Two ingredients, actually filling.", steps: ["Slice the banana.", "Spoon peanut butter over, or dip."], tip: "Cinnamon on top makes it taste like dessert." },

@@ -92,14 +92,14 @@ export const FLAVOURS = {
     sauceFirst: ["fry"],
     veg: ["spinach", "peppers", "onions", "broccoli"],
     sauce: {
-      fry: [["tikka_paste", 35, "tikka paste"], ["greek_yoghurt", 50, "Greek yoghurt"], ["garam_masala", 2, "garam masala"], ["lemon_juice", 8, "lemon juice"]],
+      fry: [["tikka_paste", 35, "tikka paste"], ["greek_yoghurt", 50, "Greek yoghurt"], ["garam_masala", 2, "garam masala"], ["lime_juice", 8, "lime juice"]],
       pot: [["tikka_paste", 35, "tikka paste"], ["passata", 150, "passata"], ["greek_yoghurt", 40, "Greek yoghurt"], ["garam_masala", 2, "garam masala"], ["garlic_frozen", 5, "garlic"]],
-      tray: [["tikka_paste", 35, "tikka paste"], ["greek_yoghurt", 60, "Greek yoghurt"], ["lemon_juice", 8, "lemon juice"], ["cumin", 2, "cumin"]],
+      tray: [["tikka_paste", 35, "tikka paste"], ["greek_yoghurt", 60, "Greek yoghurt"], ["lime_juice", 8, "lime juice"], ["cumin", 2, "cumin"]],
     },
     sauceStep: {
-      fry: "Stir the tikka paste, yoghurt, garam masala and lemon juice together. Coat the protein in half of it and leave it while the pan heats, or 10 minutes if you have it. Keep the rest as a sauce for the end.",
+      fry: "Stir the tikka paste, yoghurt, garam masala and lime juice together. Coat the protein in half of it and leave it while the pan heats, or 10 minutes if you have it. Keep the rest as a sauce for the end.",
       pot: "Fry the tikka paste and garlic on {simmer} for a minute, then add the passata with a splash of water and simmer for 8 minutes.",
-      tray: "Stir the tikka paste, yoghurt, lemon juice and cumin together and coat everything on the tray.",
+      tray: "Stir the tikka paste, yoghurt, lime juice and cumin together and coat everything on the tray.",
     },
     finishStep: { pot: "Take the pan off the heat and stir in the yoghurt and garam masala, so the yoghurt doesn't split." },
     names: { "simmer.chicken": "chicken tikka masala", "simmer.mince": "keema curry", "simmer.egg": "egg curry", "assembly.mince": "keema", "assembly.chicken": "chicken tikka", "assembly.egg": "masala egg", "traybake.chicken": "tandoori-style chicken" },
@@ -115,7 +115,7 @@ export const FLAVOURS = {
     name: "Italian", label: "Tomato & garlic", cuisine: "italian", rice: null,
     veg: ["spinach", "peppers", "broccoli", "onions"],
     sauce: {
-      fry: [["pesto", 30, "pesto"], ["mozzarella", 40, "mozzarella"], ["lemon_juice", 6, "lemon juice"]],
+      fry: [["pesto", 30, "pesto"], ["mozzarella", 40, "mozzarella"], ["lime_juice", 6, "lime juice"]],
       pot: [["passata", 250, "passata"], ["garlic_frozen", 6, "garlic"], ["oregano", 1, "oregano"], ["black_pepper", 1, "black pepper"]],
       tray: [["passata", 200, "passata"], ["garlic_frozen", 6, "garlic"], ["oregano", 1, "oregano"], ["mozzarella", 50, "mozzarella"]],
     },
@@ -181,14 +181,14 @@ export const FLAVOURS = {
     sauceFirst: ["fry"],
     veg: ["peppers", "spinach", "onions", "broccoli"],
     sauce: {
-      fry: [["harissa", 15, "harissa"], ["tahini", 15, "tahini"], ["greek_yoghurt", 50, "Greek yoghurt"], ["lemon_juice", 10, "lemon juice"], ["cumin", 2, "cumin"]],
+      fry: [["harissa", 15, "harissa"], ["tahini", 15, "tahini"], ["greek_yoghurt", 50, "Greek yoghurt"], ["lime_juice", 10, "lime juice"], ["cumin", 2, "cumin"]],
       pot: [["harissa", 20, "harissa"], ["passata", 250, "passata"], ["cumin", 2, "cumin"], ["garlic_frozen", 5, "garlic"]],
-      tray: [["harissa", 20, "harissa"], ["greek_yoghurt", 60, "Greek yoghurt"], ["lemon_juice", 10, "lemon juice"], ["cumin", 2, "cumin"]],
+      tray: [["harissa", 20, "harissa"], ["greek_yoghurt", 60, "Greek yoghurt"], ["lime_juice", 10, "lime juice"], ["cumin", 2, "cumin"]],
     },
     sauceStep: {
-      fry: "Rub the harissa and cumin into the protein. Stir the tahini, yoghurt and lemon juice into a drizzle with a splash of water, and keep it for the end.",
+      fry: "Rub the harissa and cumin into the protein. Stir the tahini, yoghurt and lime juice into a drizzle with a splash of water, and keep it for the end.",
       pot: "Fry the harissa, cumin and garlic for 30 seconds on {simmer}, pour in the passata, and simmer for 10 minutes until it reduces.",
-      tray: "Mix the harissa, yoghurt, lemon juice and cumin, and coat everything on the tray.",
+      tray: "Mix the harissa, yoghurt, lime juice and cumin, and coat everything on the tray.",
     },
     names: { "simmer.egg": "harissa shakshuka", "simmer.chicken": "harissa chicken stew", "simmer.mince": "harissa beef stew", "traybake.mince": "harissa kofta", "assembly.mince": "harissa kofta", "panfry.egg": "harissa egg hash", "assembly.egg": "harissa eggs with tahini yoghurt" },
     allow: {
@@ -201,20 +201,20 @@ export const FLAVOURS = {
 
   greek: {
     patty: true,
-    name: "Greek", label: "Lemon & oregano", cuisine: "greek", rice: "jasmine",
+    name: "Greek", label: "Lime & oregano", cuisine: "greek", rice: "jasmine",
     sauceFirst: ["fry"],
     veg: ["peppers", "onions", "spinach", "broccoli"],
     sauce: {
-      fry: [["greek_yoghurt", 70, "Greek yoghurt"], ["lemon_juice", 12, "lemon juice"], ["oregano", 1, "oregano"], ["garlic_frozen", 5, "garlic"]],
-      pot: [["passata", 250, "passata"], ["oregano", 2, "oregano"], ["garlic_frozen", 6, "garlic"], ["lemon_juice", 10, "lemon juice"]],
-      tray: [["lemon_juice", 15, "lemon juice"], ["oregano", 2, "oregano"], ["garlic_frozen", 6, "garlic"], ["greek_yoghurt", 60, "Greek yoghurt"]],
+      fry: [["greek_yoghurt", 70, "Greek yoghurt"], ["lime_juice", 12, "lime juice"], ["oregano", 1, "oregano"], ["garlic_frozen", 5, "garlic"]],
+      pot: [["passata", 250, "passata"], ["oregano", 2, "oregano"], ["garlic_frozen", 6, "garlic"], ["lime_juice", 10, "lime juice"]],
+      tray: [["lime_juice", 15, "lime juice"], ["oregano", 2, "oregano"], ["garlic_frozen", 6, "garlic"], ["greek_yoghurt", 60, "Greek yoghurt"]],
     },
     sauceStep: {
-      pot: "Soften the garlic and oregano on {simmer}, add the passata and lemon juice, and simmer for 12 minutes until rich, then add the protein back to warm through.",
-      fry: "Stir the garlic and a pinch of oregano into the yoghurt with the lemon juice. Coat the protein in half of it, 10 minutes if you have it, and keep the rest as a cool sauce.",
-      tray: "Coat everything on the tray in the lemon juice, oregano and garlic, and serve with the yoghurt spooned alongside.",
+      pot: "Soften the garlic and oregano on {simmer}, add the passata and lime juice, and simmer for 12 minutes until rich, then add the protein back to warm through.",
+      fry: "Stir the garlic and a pinch of oregano into the yoghurt with the lime juice. Coat the protein in half of it, 10 minutes if you have it, and keep the rest as a cool sauce.",
+      tray: "Coat everything on the tray in the lime juice, oregano and garlic, and serve with the yoghurt spooned alongside.",
     },
-    names: { "panfry.mince": "Greek meatballs", "assembly.chicken": "chicken souvlaki", "assembly.mince": "gyros-style beef", "assembly.egg": "garlic yoghurt eggs", "traybake.mince": "Greek beef", "traybake.chicken": "lemon & oregano chicken", "simmer.mince": "Greek beef & tomato stew", "simmer.chicken": "Greek lemon chicken stew" },
+    names: { "panfry.mince": "Greek meatballs", "assembly.chicken": "chicken souvlaki", "assembly.mince": "gyros-style beef", "assembly.egg": "garlic yoghurt eggs", "traybake.mince": "Greek beef", "traybake.chicken": "lime & oregano chicken", "simmer.mince": "Greek beef & tomato stew", "simmer.chicken": "Greek lemon chicken stew" },
     allow: {
       traybake: X(["chicken", "mince"], ["sweetpot", "wedges"]),
       panfry:   X(["chicken", "mince"], ["rice"]),
@@ -237,11 +237,12 @@ export const FLAVOURS = {
       pot: "Stir the passata, smoked paprika and onion granules into the pan and simmer on {simmer} for 10 minutes. Take off the heat and stir the cheddar through until melted.",
       tray: "Dust everything with the smoked paprika and onion granules, and scatter the cheddar over for the last 5 minutes.",
     },
-    names: { "panfry.burger": "burger", "panfry.chicken": "chicken melt", "panfry.mince": "cheeseburger", "assembly.chicken": "chicken melt", "assembly.egg": "egg & cheese", "traybake.mince": "loaded cheeseburger", "simmer.mince.pasta": "cheeseburger pasta!", "simmer.chicken.pasta": "cheesy chicken pasta!" },
-    // burger+bun and burger+sweet potato are the hand-written classics (burger_greens, burgers_wedges).
+    names: { "panfry.chicken": "chicken melt", "panfry.mince": "cheesy mince", "assembly.chicken": "chicken melt", "assembly.egg": "egg & cheese", "traybake.mince": "loaded cheesy mince", "simmer.mince.pasta": "cheesy mince pasta!", "simmer.chicken.pasta": "cheesy chicken pasta!" },
+    // Burgers are two meals a week from one pack of 4 patties: the hand-written burger_greens and burgers_wedges.
+    // The engine makes no burger-style meal (no patty protein, no mince patty in a bun).
     allow: {
-      panfry:   [...X(["burger"], ["wedges", "wrap"]), ...X(["chicken"], ["bun", "wedges"]), ...X(["mince"], ["bun", "wrap"])],
-      assembly: [...X(["chicken"], ["sourdough", "wrap"]), ...X(["egg"], ["bun", "sourdough"])],
+      panfry:   [...X(["chicken"], ["bun", "wedges"]), ...X(["mince"], ["wrap"])],
+      assembly: [...X(["chicken"], ["sourdough", "wrap"]), ...X(["egg"], ["bun", "sourdough", "wrap"])],
       traybake: ["mince.wedges"],
       simmer:   ["mince.pasta", "chicken.pasta"],
     },
@@ -251,18 +252,18 @@ export const FLAVOURS = {
     name: "Peri-peri", label: "Peri-peri", cuisine: "portuguese", rice: "jasmine",
     veg: ["broccoli", "peppers", "spinach", "onions"],
     sauce: {
-      fry: [["peri_peri", 30, "peri-peri sauce"], ["lemon_juice", 8, "lemon juice"], ["garlic_frozen", 5, "garlic"]],
+      fry: [["peri_peri", 30, "peri-peri sauce"], ["lime_juice", 8, "lime juice"], ["garlic_frozen", 5, "garlic"]],
       pot: [["peri_peri", 60, "peri-peri sauce"], ["passata", 150, "passata"], ["garlic_frozen", 5, "garlic"]],
-      tray: [["peri_peri", 35, "peri-peri sauce"], ["lemon_juice", 8, "lemon juice"], ["garlic_frozen", 5, "garlic"]],
+      tray: [["peri_peri", 35, "peri-peri sauce"], ["lime_juice", 8, "lime juice"], ["garlic_frozen", 5, "garlic"]],
     },
     sauceStep: {
-      fry: "Mix the peri-peri sauce with the lemon juice and garlic. Baste the protein for the last 2 minutes so it caramelises, and keep some to spoon over.",
+      fry: "Mix the peri-peri sauce with the lime juice and garlic. Baste the protein for the last 2 minutes so it caramelises, and keep some to spoon over.",
       pot: "Stir the peri-peri, passata and garlic together and simmer on {simmer} for 8-10 minutes until thick.",
-      tray: "Mix the peri-peri sauce, lemon juice and garlic and coat everything on the tray before it goes in.",
+      tray: "Mix the peri-peri sauce, lime juice and garlic and coat everything on the tray before it goes in.",
     },
-    names: { "simmer.chicken.pasta": "peri-peri chicken pasta!", "simmer.chicken.rice": "peri-peri chicken stew", "panfry.burger": "peri-peri burger" },
+    names: { "simmer.chicken.pasta": "peri-peri chicken pasta!", "simmer.chicken.rice": "peri-peri chicken stew", },
     allow: {
-      panfry:   [...X(["chicken"], ["rice", "bun"]), "burger.bun"],
+      panfry:   X(["chicken"], ["rice", "bun", "wedges"]),
       traybake: X(["chicken"], ["sweetpot", "wedges"]),
       assembly: X(["chicken"], ["wrap", "sourdough", "naan"]),
       simmer:   ["chicken.pasta", "chicken.rice"],

@@ -80,7 +80,7 @@ The library is currently 13 hand-written meals. Don't write thousands of recipes
 3. **Shelf-life sequencing.** Plan perishables inside their window: sourdough within ~5 days, opened coconut milk within 3 days (so curry nights go back to back), pesto within ~5 days, guacamole within 2. Chicken for meals after day 3 gets a "freeze on delivery" note.
 4. **Flavour bases per week.** Pick 2–3 bases a week so per-plan items stay few and get used up. Rotate across weeks for variety. No base twice in a row unless I pin it.
 5. **Budget: £60–65 cap, prefer the lower end.** Show two numbers on the Shop tab: what I pay at the till this week, and the true weekly cost including the used share of cupboard/freezer. The sample week: £40.88 at the till, £57.75 true cost.
-6. **Targets.** Recomp: 2,554 kcal, 174g protein (check the goal setting actually says Recomp — I asked for this in November). Whey is kept out of food: count 1 scoop/day toward protein but never put it in a recipe. The sample week landed at 156g protein from food, so whey closes the gap.
+6. **Targets.** Recomp: 2,554 kcal, 170g protein (a fixed target since Dec 2026; the goal setting is Recomp). Whey is kept out of food: count 1.5 scoops a day toward protein, gym day or not, but never put it in a recipe and never on the shop list. The sample week landed at 156g protein from food, so whey closes the gap.
 7. **Eating out.** 1–2 meals a week are eaten out and not planned. Don't push the planned days to compensate.
 
 **Smoothies.** I have a portable electric blender bottle (USB-charged, blades in the base). Smoothie breakfasts: milk, Greek yoghurt (1kg tub now), frozen fruit, banana, oats, peanut butter, honey. Rotate the fruit week to week — berries, mango, banana-heavy.
@@ -192,6 +192,6 @@ Ship to `main` after each step that passes the gate. Tell me what to test on my 
 
 ## Open questions for me
 
-- Goal: confirm Recomp (2,554 kcal / 174g) is what's set.
+- Goal: confirm Recomp (2,554 kcal / 170g) is what's set.
 - Stay on Estate Dairy 10% yoghurt, or move to Odysea 2% for ~40g more protein a week? (Default: stay.)
 - First shop needs a one-off stock-up: about £63 for every cupboard item and £33 for the freezer. Spread it over 2–3 shops — tell me if you'd rather the app sequence that automatically.

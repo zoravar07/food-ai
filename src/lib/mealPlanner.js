@@ -14,7 +14,9 @@ const allDb = allIngredients;
 const dbById = new Map(allDb.map((x) => [x.id, x]));
 const lookup = (id) => dbById.get(id);
 
-const WEEKLY_CAP = { salmon: 1, steak: 1, prawns: 2 };
+const WEEKLY_CAP = { salmon: 1, steak: 1, prawns: 1 };
+/** One whey shake a day, 1.5 scoops, gym day or not. Owned stock: never on the shop list, never costed. */
+export const WHEY_SCOOPS = 1.5;
 
 // Sanity ceilings: no single meal should ever exceed these, regardless of how
 // short the day is on calories. Prevents absurd outputs like a 770-kcal bowl of oats.
@@ -25,10 +27,11 @@ const SLOT_KCAL_CEILING = { Breakfast: 750, Lunch: 1150, Dinner: 1100, Snack: 30
 // Fixed portions, never scaled to chase calories: one rice pouch (250g) a meal,
 // chicken ~300g (1.5-2 breasts; a 650g pack is two meals), mince 250g (half a 500g pack).
 // The calorie gap is made up from breakfast, snacks, sides, oil, PB and yoghurt.
-const INGREDIENT_MIN_G = { chicken_breast: 300, beef_mince_5: 250, salmon: 240, prawns: 200 };
+const INGREDIENT_MIN_G = { chicken_breast: 300, beef_mince_5: 250, salmon: 240, prawns: 200, qp_burger: 2 };
 // Last resort only (a swap the user asked for that cannot otherwise fit the cap).
-const HARD_MIN_G = { chicken_breast: 200, beef_mince_5: 200, salmon: 240, prawns: 200 };
+const HARD_MIN_G = { chicken_breast: 200, beef_mince_5: 200, salmon: 240, prawns: 200, qp_burger: 2 };
 const INGREDIENT_MAX_G = {
+  eggs: 3,   // 3 eggs a meal x 4 egg meals = one box of 12, never two
   chicken_breast: 300, beef_mince_5: 250, salmon: 240, prawns: 200, wok_noodles: 1, teriyaki_sachet: 1, hoisin_sachet: 1, mirin_sachet: 1,
   // Rice is up to two pouches and pasta 200g dry: one pouch was the binding
   // limit on lunch in a third of planned days.
@@ -37,7 +40,7 @@ const INGREDIENT_MAX_G = {
   sourdough: 4, pita: 130, tortilla: 3, breadcrumbs: 60, greek_yoghurt: 300,
   naan: 2, burger_bun: 2, qp_burger: 2, granola: 42, milk: 300,
   peanut_butter_g: 30,
-  berries: 200, banana: 150, mango: 200, cheese: 60, avocado: 100,
+  berries: 200, blueberries: 150, banana: 150, mango: 200, cheese: 60, avocado: 100,
 };
 
 // The library is built from what his Ocado orders show he actually buys, plus
@@ -52,6 +55,8 @@ export const templates = {
   breakfast: [
     { id: "granola_bowl", name: "Protein granola & yoghurt", cuisine: "simple", items: [["greek_yoghurt", 130], ["granola", 42], ["milk", 150]], proteinAnchor: null, carbAnchor: "granola", time: 2, max: 7 },
     { id: "granola_berry_bowl", name: "Protein granola, yoghurt & strawberries", cuisine: "simple", items: [["greek_yoghurt", 130], ["granola", 42], ["berries", 80], ["milk", 100]], proteinAnchor: null, carbAnchor: "granola", time: 2 },
+    // The third breakfast in the rotation: granola and milk, eggs on sourdough, yoghurt and blueberries.
+    { id: "yoghurt_blueberries", name: "Greek yoghurt & blueberries", cuisine: "simple", items: [["greek_yoghurt", 200], ["blueberries", 100], ["granola", 20]], proteinAnchor: null, carbAnchor: "granola", time: 2, max: 3 },
     { id: "mango_granola_bowl", name: "Protein granola, yoghurt & mango", cuisine: "simple", items: [["greek_yoghurt", 130], ["granola", 42], ["mango", 80], ["milk", 100]], proteinAnchor: null, carbAnchor: "granola", time: 2 },
     { id: "eggs_sourdough", name: "Scrambled eggs & spinach on sourdough", cuisine: "simple", items: [["eggs", 3], ["sourdough", 2], ["spinach", 100], ["milk", 30]], proteinAnchor: "eggs", carbAnchor: "sourdough", time: 8, max: 3 },
     { id: "pb_toast_breakfast", name: "Peanut butter sourdough & yoghurt", cuisine: "simple", items: [["sourdough", 2], ["peanut_butter_g", 20], ["greek_yoghurt", 150]], proteinAnchor: null, carbAnchor: "sourdough", time: 4, max: 3 },
@@ -73,6 +78,9 @@ export const templates = {
     // The only snack. A small handful a day rather than half a pack, so a 130g pack lasts most of a week.
     { id: "pepperoni_snack", name: "Pepperoni slices", items: [["pepperoni", 18]], proteinAnchor: null, carbAnchor: null, time: 1, max: 7 },
     // Straight from the cupboard or fridge, nothing to thaw or cook. Swap pool only (`optional`): a second box of granola or tub of yoghurt costs more than the snack is worth.
+    // Optional snacks, picked from the Shop tab: fresh edamame, carrots and hummus, granola or cereal, pepperoni.
+    { id: "edamame_snack", name: "Fresh edamame", items: [["edamame", 80]], proteinAnchor: null, carbAnchor: null, time: 1, max: 2, optional: true },
+    { id: "carrot_hummus_snack", name: "Carrots & hummus", items: [["carrots", 100], ["hummus", 50]], proteinAnchor: null, carbAnchor: null, time: 2, max: 2, optional: true },
     { id: "granola_snack", name: "Protein granola handful", items: [["granola", 30]], proteinAnchor: null, carbAnchor: null, time: 1, max: 3, optional: true },
     { id: "yoghurt_snack", name: "Greek yoghurt pot", items: [["greek_yoghurt", 150]], proteinAnchor: null, carbAnchor: null, time: 1, max: 3, optional: true },
   ],
@@ -89,8 +97,8 @@ export const templates = {
     // show for burger night. The broccoli version comes first so "burger on
     // Fridays" pins it: the diced sweet potato for wedges is only good for
     // 4 days, and the burgers and buns freeze.
-    { id: "burger_greens", name: "Beef burger in a seeded bun with broccoli", cuisine: "american", items: [["qp_burger", 1], ["burger_bun", 1], ["broccoli", 150]], proteinAnchor: "qp_burger", carbAnchor: null, time: 12, max: 3 },
-    { id: "burgers_wedges", name: "Beef burger in a seeded bun & sweet potato wedges", cuisine: "american", items: [["qp_burger", 1], ["burger_bun", 1], ["sweet_potato", 175]], proteinAnchor: "qp_burger", carbAnchor: "sweet_potato", time: 20, max: 4 },
+    { id: "burger_greens", name: "Beef burger in a seeded bun with broccoli", cuisine: "american", items: [["qp_burger", 2], ["burger_bun", 2], ["broccoli", 150]], proteinAnchor: "qp_burger", carbAnchor: null, time: 12, max: 1 },
+    { id: "burgers_wedges", name: "Beef burger in a seeded bun & sweet potato wedges", cuisine: "american", items: [["qp_burger", 2], ["burger_bun", 2], ["sweet_potato", 175]], proteinAnchor: "qp_burger", carbAnchor: "sweet_potato", time: 20, max: 1 },
     { id: "peri_chicken_wedges", name: "Peri-peri chicken, sweet potato & broccoli", cuisine: "simple", items: [["chicken_breast", 300], ["sweet_potato", 175], ["broccoli", 120], ["peri_sauce", 25], ["peri_rub", 4]], proteinAnchor: "chicken_breast", carbAnchor: "sweet_potato", time: 22 },
     { id: "tikka_naan", name: "Chicken tikka masala with naan", cuisine: "indian", items: [["chicken_breast", 300], ["tikka_sauce", 150], ["naan", 1], ["spinach", 100]], proteinAnchor: "chicken_breast", carbAnchor: "naan", time: 22 },
     { id: "mince_pasta", name: "Beef mince & spinach rigatoni", cuisine: "italian", items: [["beef_mince_5", 250], ["pasta", 110], ["pasta_sauce", 150], ["spinach", 100]], proteinAnchor: "beef_mince_5", carbAnchor: "pasta", time: 20 },
@@ -133,7 +141,7 @@ const flavoursInWeek = (week, skipDi, skipSlot) => new Set(week.flatMap((d, di) 
 // He has fruit once or twice a week, not daily. Every template with fruit in
 // it, in any slot, counts towards this.
 export const FRUIT_PER_WEEK = 2;
-const FRUIT = new Set(["berries", "mango", "banana", "pineapple", "grapes", "watermelon"]);
+const FRUIT = new Set(["berries", "blueberries", "mango", "banana", "pineapple", "grapes", "watermelon"]);
 export const hasFruit = (tpl) => (tpl?.items || []).some(([id]) => FRUIT.has(id));
 export const fruitCount = (week) => week.reduce((n, d) => n + d.meals.filter(hasFruit).length, 0);
 
@@ -141,10 +149,110 @@ export const fruitCount = (week) => week.reduce((n, d) => n + d.meals.filter(has
  *  the week (0 = delivery day). Diced sweet potato on day 6, say. */
 export const lateOn = (tpl, dayIdx) => (tpl?.items || []).some(([id]) => tooLate(id, dayIdx));
 
+// ---- agreed rules (BUILD_BRIEF, MEAL_ENGINE, notes) -------------------------------------------
+/** Exactly two burger meals a week, from one pack of 4 patties (2 patties and 2 buns a meal), never on
+ *  consecutive days. The two hand-written burger meals are the only burger-style meals. */
+export const BURGERS_MAX = 2;
+export const BURGER_PATTIES = 2;
+/** Eggs in at most 4 meals a week, and never more than one box of 12. */
+export const EGG_MEALS_MAX = 4;
+export const EGGS_MAX = 12;
+/** The same meal never twice within 3 days (so never twice in a row). */
+export const REPEAT_DAYS = 2;
+// ---- Settings the planner respects (src/lib/settings.js holds the screen's defaults) ----------------
+/** Spice, 0 none to 3 hot, by ingredient and by flavour base. A meal is as hot as its hottest part. */
+const SPICE_ITEM = { gochujang: 3, harissa: 3, chipotle_paste: 3, red_curry_paste: 3, green_curry_paste: 3, peri_sauce: 2, peri_peri: 2, peri_rub: 1, tikka_sauce: 1, tikka_paste: 1, xo_sauce: 1, fajita_seasoning: 1 };
+const SPICE_FLAVOUR = { korean: 2, thai: 2, mexican: 1, indian: 1, chinese: 1, middle_eastern: 2, peri: 2 };
+export const spiceOf = (tpl) => Math.max(SPICE_FLAVOUR[flavourById[tpl?.id]] || 0, ...(tpl?.items || []).map(([id]) => SPICE_ITEM[id] || 0), 0);
+/** Defaults let everything through, so a week built without Settings is the week built before Settings existed. */
+export const PLANNER_DEFAULTS = { cookWeeknight: 30, cookWeekend: 60, spice: 3, repeatDays: 3 };
+const cfg = { ...PLANNER_DEFAULTS };
+let activeDays = DAY_NAMES;
+/** Sets the limits for everything that follows (swap sheets included). Returns the previous ones. */
+export function setPlannerSettings(s = {}) {
+  const prev = { ...cfg };
+  cfg.cookWeeknight = Number(s.cookWeeknight) > 0 ? Number(s.cookWeeknight) : PLANNER_DEFAULTS.cookWeeknight;
+  cfg.cookWeekend = Number(s.cookWeekend) > 0 ? Number(s.cookWeekend) : PLANNER_DEFAULTS.cookWeekend;
+  cfg.spice = [1, 2, 3].includes(Number(s.spice)) ? Number(s.spice) : PLANNER_DEFAULTS.spice;
+  cfg.repeatDays = Math.min(14, Math.max(1, Math.round(Number(s.repeatDays)) || PLANNER_DEFAULTS.repeatDays));
+  return prev;
+}
+/** "Not twice within N days" for lunch and dinner. Breakfast keeps the fixed 3 days: its pool is small
+ *  and he eats the same granola bowl most mornings. */
+const repeatSpan = (slot) => (slot === "Breakfast" ? REPEAT_DAYS : cfg.repeatDays - 1);
+const isWeekend = (day) => day === "Sat" || day === "Sun";
+/** Is `tpl` quick enough for that day and mild enough? Meals without a cook time (eating out) always are. */
+export const suits = (tpl, day) => !tpl || tpl.eatOut || ((tpl.time || 0) <= (isWeekend(day) ? cfg.cookWeekend : cfg.cookWeeknight) && spiceOf(tpl) <= cfg.spice);
+const REPEAT_SLOTS = ["Breakfast", "Lunch", "Dinner"];
+const eggsIn = (m) => (m?.items || []).filter(([id]) => id === "eggs").reduce((a, [, q]) => a + q, 0);
+const hasBurger = (m) => (m?.items || []).some(([id]) => id === "qp_burger");
+/** The main proteins that count towards "at least 3 a week": chicken, 5% mince, salmon or prawns
+ *  (one of them a week, alternating) and a burger (once). Eggs do not count: they are the cheap filler. */
+export const MEAT_KINDS = { chicken_breast: "chicken", beef_mince_5: "mince", salmon: "fish", prawns: "fish", qp_burger: "burger" };
+export const meatKinds = (week) => new Set(Object.keys(proteinCounts(week)).map((p) => MEAT_KINDS[p]).filter(Boolean));
+
+/** Counts of each agreed rule broken in `week` (0 everywhere = clean). `pinned` meals are exempt:
+ *  he asked for those. */
+export function ruleBreaks(week, pins = []) {
+  const pinned = (d, m) => pins.some((p) => p.day === d.day && p.slot === m.slot);
+  const b = { burgers: 0, burgerDays: 0, eggMeals: 0, eggs: 0, repeats: 0, meats: 0, overUsed: 0, fish: 0 };
+  const all = week.flatMap((d, di) => d.meals.map((m) => ({ d, di, m })));
+  const bd = [...new Set(all.filter((x) => hasBurger(x.m)).map((x) => x.di))].sort((a, c) => a - c);
+  b.burgers = Math.abs(all.filter((x) => hasBurger(x.m)).length - BURGERS_MAX);
+  b.burgerDays = bd.filter((v, i) => i && v - bd[i - 1] === 1).length;
+  const eggMeals = all.filter((x) => eggsIn(x.m) > 0);
+  b.eggMeals = Math.max(0, eggMeals.length - EGG_MEALS_MAX);
+  b.eggs = Math.max(0, eggMeals.reduce((a, x) => a + eggsIn(x.m), 0) - EGGS_MAX);
+  const reps = all.filter((x) => REPEAT_SLOTS.includes(x.m.slot) && !x.m.eatOut && !x.m.dropped);
+  for (let i = 0; i < reps.length; i++) for (let j = i + 1; j < reps.length; j++) {
+    if (reps[i].m.id === reps[j].m.id && Math.abs(reps[i].di - reps[j].di) <= repeatSpan(reps[i].m.slot) && !pinned(reps[i].d, reps[i].m) && !pinned(reps[j].d, reps[j].m)) b.repeats++;
+  }
+  b.meats = Math.max(0, 3 - meatKinds(week).size);
+  // No protein past its meal limit (3 lunches/dinners; chicken 4; burgers 2).
+  Object.entries(proteinCounts(week)).forEach(([p, n]) => { if (n > proteinMax(p, cookedSlots(week))) b.overUsed += n - proteinMax(p, cookedSlots(week)); });
+  // One fish a week: salmon or prawns, not both.
+  b.fish = PREMIUM.filter((p) => proteinCounts(week)[p]).length > 1 ? 1 : 0;
+  return b;
+}
+export const ruleBreakTotal = (week, pins) => Object.values(ruleBreaks(week, pins)).reduce((a, n) => a + n, 0);
+
+/** Would `tpl` in `slot` on day `di` break burgers, eggs or repeats? (Meat kinds are a whole-week
+ *  property and are scored, not gated, so a swap can still trade one meat for another.) */
+function breaksAgreed(week, di, slot, tpl) {
+  const cur = week[di]?.meals.find((m) => m.slot === slot);
+  const others = week.flatMap((d, i) => d.meals.map((m) => ({ i, m, self: i === di && m.slot === slot }))).filter((x) => !x.self);
+  if (hasBurger(tpl) && others.filter((x) => hasBurger(x.m)).length + 1 > BURGERS_MAX) return true;
+  if (hasBurger(tpl) && others.some((x) => hasBurger(x.m) && Math.abs(x.i - di) <= 1)) return true;
+  const e = eggsIn(tpl);
+  if (e > 0) {
+    const eo = others.filter((x) => eggsIn(x.m) > 0);
+    if (eo.length + 1 > EGG_MEALS_MAX || eo.reduce((a, x) => a + eggsIn(x.m), 0) + e > EGGS_MAX) return true;
+  }
+  if (REPEAT_SLOTS.includes(slot) && !tpl.eatOut && !tpl.dropped
+    && others.some((x) => REPEAT_SLOTS.includes(x.m.slot) && Math.abs(x.i - di) <= repeatSpan(slot) && x.m.id === tpl.id)) return true;
+  void cur;
+  return false;
+}
+
+function agreedBlocked(placed, di, slot, tpl, skipRepeat = false) {
+  if (!suits(tpl, activeDays[di])) return true;
+  const others = placed.filter((x) => !(x.di === di && x.slot === slot));
+  if (hasBurger(tpl) && others.filter((x) => hasBurger(x.m)).length + 1 > BURGERS_MAX) return true;
+  if (hasBurger(tpl) && others.some((x) => hasBurger(x.m) && Math.abs(x.di - di) <= 1)) return true;
+  const e = eggsIn(tpl);
+  if (e > 0) {
+    const eo = others.filter((x) => eggsIn(x.m) > 0);
+    if (eo.length + 1 > EGG_MEALS_MAX || eo.reduce((a, x) => a + eggsIn(x.m), 0) + e > EGGS_MAX) return true;
+  }
+  return !skipRepeat && REPEAT_SLOTS.includes(slot) && others.some((x) => REPEAT_SLOTS.includes(x.slot) && Math.abs(x.di - di) <= repeatSpan(slot) && x.m.id === tpl.id);
+}
+
 /** Can `tpl` go in `slot` on day `di` of `week` without food going off or
  *  the week going over its fruit? Every pass that moves meals asks this. */
 export function fitsDay(week, di, slot, tpl) {
   if (lateOn(tpl, di)) return false;
+  if (!suits(tpl, week[di]?.day)) return false;
+  if (breaksAgreed(week, di, slot, tpl)) return false;
   if ((slot === "Lunch" || slot === "Dinner") && tpl.flavour) {
     const have = flavoursInWeek(week, di, slot);
     if (!have.has(tpl.flavour) && have.size >= MAX_FLAVOURS) return false;
@@ -167,6 +275,9 @@ export function fitsDay(week, di, slot, tpl) {
  *  honestly, but it has no ingredients, costs nothing, and no pass that
  *  moves meals around will touch it. */
 export const EAT_OUT = { id: "eating_out", name: "Eating out", items: [], eatOut: true, time: 0, proteinAnchor: null, carbAnchor: null };
+
+/** A slot he has switched off in Settings. Open like a meal out: nothing bought, no pass fills it. */
+export const NOT_PLANNED = { ...EAT_OUT, id: "not_planned", name: "Not planned", notPlanned: true };
 
 /** What share of a day's calories and protein each meal carries, measured
  *  over 210 generated days at £68. A day with dinner out aims for the rest of
@@ -203,6 +314,8 @@ export function dayTargets(targets, meals = []) {
  *  (one packet = 2 parathas); a daal packet rides along when there is one. Only stock actually in the
  *  freezer is planned, and `taken` lets a caller pass what earlier weeks already used.
  *  home: { varieties, counts, perWeek }  ->  [{ day, slot, meal }] */
+/** Most home packets a week can hold: one a day on five of the seven days. */
+export const HOME_MAX = 5;
 export function planHomeMeals(home, days = DAY_NAMES, busy = [], taken = {}) {
   if (!home?.varieties?.length) return [];
   const left = { ...home.counts };
@@ -211,7 +324,7 @@ export function planHomeMeals(home, days = DAY_NAMES, busy = [], taken = {}) {
   const mains = live.filter((v) => v.kind === "main");
   const daals = live.filter((v) => v.kind === "daal");
   const carbs = live.filter((v) => v.kind === "carb");
-  const want = Math.max(0, Math.min(4, Math.round(home.perWeek ?? 3.5)));
+  const want = Math.max(0, Math.min(HOME_MAX, Math.round(home.perWeek ?? 3.5)));
   const out = [];
   // Alternate the days so they are spread (0, 2, 4, 6 of 7), dinner first.
   const order = [1, 3, 5, 0, 2, 4, 6].filter((i) => i < days.length);
@@ -247,10 +360,24 @@ export const mainProtein = (tpl) => {
 export const PROTEIN_MAX_MEALS = 3;
 /** Eggs get a fourth: with salmon and prawns taking turns there are only five proteins for 14 meals,
  *  so three each cannot fill a week. Eggs are the cheapest and the only one that is not a pack. */
-export const proteinMax = (p) => (p === "eggs" ? 4 : PROTEIN_MAX_MEALS);
+/** Chicken and mince may reach 4 meals: 4 x 300g is 1.2kg of two 650g packs, and 4 x 250g is exactly two 500g packs.
+ *  Without that, five proteins cannot fill 14 lunches and dinners once eggs are capped at 4 meals and burgers at 1. */
+/** The fixed week: 14 lunch and dinner slots, 5 home packets and 9 cooked, and the 9 are chicken 2, mince 2,
+ *  burgers 2, salmon 1, prawns 1, one simple (egg) meal. With fewer home packets the extra cooked slots go to
+ *  chicken, mince and the simple meal, so a week never needs more than the same five proteins. */
+export const structureCaps = (cooked = 14) => {
+  const extra = Math.max(0, cooked - 9);
+  return { chicken: 2 + Math.min(2, Math.ceil(extra * 0.4)), mince: 2 + Math.min(2, Math.ceil(extra * 0.4)), simple: Math.min(EGG_MEALS_MAX, 1 + Math.ceil(extra * 0.4)), burger: BURGERS_MAX, salmon: 1, prawns: 1 };
+};
+let activeCooked = 14;
+export const proteinMax = (p, cooked = activeCooked) => {
+  const c = structureCaps(cooked);
+  return p === "eggs" ? c.simple : p === "qp_burger" ? c.burger : p === "chicken_breast" ? c.chicken : p === "beef_mince_5" ? c.mince : p === "salmon" ? c.salmon : p === "prawns" ? c.prawns : PROTEIN_MAX_MEALS;
+};
+export const cookedSlots = (week) => week.reduce((n, d) => n + d.meals.filter((m) => (m.slot === "Lunch" || m.slot === "Dinner") && !m.eatOut).length, 0);
 /** Salmon (£4.55 a meal) and prawns (£3 a meal) are the treats. At £65 a week there is room for one
  *  pack of one of them, so a week has salmon or prawns, not both. */
-export const PREMIUM = ["salmon", "prawns"];
+export const PREMIUM = [];   // salmon and prawns now each get one meal a week (see structureCaps)
 /** Chicken beyond this many meals means a second pack; prefer to stay at 2 (one 650g pack). */
 export const CHICKEN_PREFER = 2;
 export function proteinCounts(week) {
@@ -315,12 +442,15 @@ const needsFreezing = (tpl, dayIdx) => tpl.items.some(([id]) => {
   return p?.freezable && p.life !== undefined && dayIdx > p.life;
 });
 
-function pickNonRepeating(list, useCount, expensiveCount, basket = {}, blockedIds = [], ok = () => true, dayIdx = 0) {
+function pickNonRepeating(list, useCount, expensiveCount, basket = {}, blockedIds = [], ok = () => true, dayIdx = 0, hard = () => true, mid = () => true, safe = () => true) {
   // Dislikes are absolute. Freshness and the fruit limit only give way if
   // literally nothing else is left in the slot.
   const unblocked = list.filter((t) => !blockedIds.includes(t.id));
   const fits = unblocked.filter(ok);
-  const allowed = fits.length ? fits : unblocked;
+  // If nothing satisfies everything, drop the soft limits (flavours, fruit, freshness) before the agreed rules.
+  // Order of giving way: flavour limit first, then freshness and fruit, and the agreed rules last.
+  const tier = [fits, unblocked.filter(mid), unblocked.filter(safe), unblocked.filter(hard)].find((l) => l.length);
+  const allowed = tier || unblocked;
   const capped = (t) => t.items.some(([id]) => WEEKLY_CAP[id] && (expensiveCount[id] || 0) >= WEEKLY_CAP[id]);
   const options = allowed.filter((t) => (useCount[t.id] || 0) < maxUses(t) && !capped(t));
   // Never fall back to the full list — a disliked meal must never be planned.
@@ -387,7 +517,7 @@ function buildDayMeals(b, l, s, d, fullTargets, dessert) {
     { slot: "Breakfast", ...b, items: [...b.items] },
     { slot: "Lunch", ...l, items: [...l.items] },
     { slot: "Snack", ...s, items: [...s.items] },
-    { slot: "Shake", name: "Whey shake", items: [["whey", 1]], proteinAnchor: null, carbAnchor: null, standalone: true },
+    { slot: "Shake", name: "Whey shake", items: [["whey", WHEY_SCOOPS]], proteinAnchor: null, carbAnchor: null, standalone: true },
     { slot: "Dinner", ...d, items: [...d.items] },
     ...(dessert ? [{ slot: "Dessert", ...dessert, items: [...dessert.items] }] : []),
   ];
@@ -813,6 +943,7 @@ export function generateCandidateWeek(targets, budgetCap = 65, options = {}) {
   const proteinUsed = {};
   const flavoursUsed = new Set();
   const days = dayOrder;
+  activeDays = days;
 
   // Fruit is once or twice a week. One fruit dessert on a random night for
   // the sweet craving; anything else with fruit shares what's left of the
@@ -838,17 +969,71 @@ export function generateCandidateWeek(targets, budgetCap = 65, options = {}) {
   }));
   days.forEach((day) => ["Lunch", "Dinner"].forEach((slot) => { const tpl = pinnedTpl(day, slot); if (tpl && mainProtein(tpl)) proteinUsed[mainProtein(tpl)] = (proteinUsed[mainProtein(tpl)] || 0) + 1; }));
 
+  // Breakfast has few meals, and fruit, freshness, eggs and "not twice in 3 days" all squeeze it, so a
+  // greedy pick paints itself into a corner by day 5. Search the whole week of breakfasts at once.
+  const bfPlan = (() => {
+    const pool = templates.breakfast.filter((t) => !t.optional && !(blocked.breakfast || []).includes(t.id));
+    const fixed = days.map((day) => (isOut(day, "Breakfast") ? "out" : pinnedTpl(day, "Breakfast")));
+    let fruitLeft = FRUIT_PER_WEEK - fruitUsed, eggsLeft = 2;
+    const seq = [];
+    const gapOk = (di, id) => [...Array(REPEAT_DAYS * 2 + 1).keys()].every((k) => {
+      const j = di - REPEAT_DAYS + k;
+      if (j === di || j < 0 || j >= days.length) return true;
+      const other = j < di ? seq[j] : fixed[j];
+      return !(other && other !== "out" && other.id === id);
+    });
+    const go = (di) => {
+      if (di === days.length) return true;
+      if (fixed[di]) { seq[di] = fixed[di]; return go(di + 1); }
+      const order = pool.map((t) => ({ t, r: Math.random() })).sort((a, b) => a.r - b.r).map((x) => x.t);
+      for (const t of order) {
+        if (lateOn(t, di) || !suits(t, days[di]) || !gapOk(di, t.id)) continue;
+        const fr = hasFruit(t) ? 1 : 0, eg = eggsIn(t) > 0 ? 1 : 0;
+        if (fr > fruitLeft || eg > eggsLeft) continue;
+        fruitLeft -= fr; eggsLeft -= eg; seq[di] = t;
+        if (go(di + 1)) return true;
+        fruitLeft += fr; eggsLeft += eg; seq[di] = null;
+      }
+      return false;
+    };
+    return go(0) ? seq : null;
+  })();
+  const placed = [];   // every meal chosen so far: {di, slot, m}
+  // The whole week of breakfasts is known up front, so lunches and dinners see every egg breakfast.
+  // Pinned meals (a standing burger night) already take their flavour base.
+  pins.forEach((p) => { const t = pinnedTpl(p.day, p.slot); if (t?.flavour && (p.slot === "Lunch" || p.slot === "Dinner")) flavoursUsed.add(t.flavour); });
+  if (bfPlan) bfPlan.forEach((t, di) => { if (t && t !== "out") placed.push({ di, slot: "Breakfast", m: t }); });
+  pins.forEach((p) => { const t = pinnedTpl(p.day, p.slot); if (t) placed.push({ di: days.indexOf(p.day), slot: p.slot, m: t }); });
   const rawWeek = days.map((day, dayIndex) => {
     const choose = (slot) => {
       const k = slot.toLowerCase();
       if (isOut(day, slot)) return outMeal(day, slot);
       if (pinnedTpl(day, slot)) return pinnedTpl(day, slot); // already counted above
+      if (slot === "Breakfast" && bfPlan && bfPlan[dayIndex] && bfPlan[dayIndex] !== "out") {
+        const tpl = bfPlan[dayIndex];
+        used[k][tpl.id] = (used[k][tpl.id] || 0) + 1;
+        if (hasFruit(tpl)) fruitUsed++;
+        addToBasket(basket, tpl);
+        tpl.items.forEach(([id]) => { if (WEEKLY_CAP[id]) expensiveCount[id] = (expensiveCount[id] || 0) + 1; });
+        return tpl;
+      }
       const lunchDinner = slot === "Lunch" || slot === "Dinner";
       const ok = (t) => !lateOn(t, dayIndex) && (!hasFruit(t) || fruitUsed < FRUIT_PER_WEEK)
+        && !agreedBlocked(placed, dayIndex, slot, t)
         && !(lunchDinner && mainProtein(t) && (proteinUsed[mainProtein(t)] || 0) >= proteinMax(mainProtein(t)))
         && !(lunchDinner && PREMIUM.includes(mainProtein(t)) && PREMIUM.some((x) => x !== mainProtein(t) && proteinUsed[x]))
         && !(lunchDinner && t.flavour && !flavoursUsed.has(t.flavour) && flavoursUsed.size >= MAX_FLAVOURS);
-      const tpl = pickNonRepeating(templates[k].filter((t) => !t.optional), used[k], expensiveCount, basket, blocked[k] || [], ok, dayIndex);
+      const premiumClash = (t) => lunchDinner && PREMIUM.includes(mainProtein(t)) && PREMIUM.some((x) => x !== mainProtein(t) && proteinUsed[x]);
+      const flavourClash = (t) => lunchDinner && t.flavour && !flavoursUsed.has(t.flavour) && flavoursUsed.size >= MAX_FLAVOURS;
+      const hard = (t) => !agreedBlocked(placed, dayIndex, slot, t) && !premiumClash(t) && !flavourClash(t)
+        && !(lunchDinner && mainProtein(t) && (proteinUsed[mainProtein(t)] || 0) >= proteinMax(mainProtein(t)));
+      const fresh = (t) => !lateOn(t, dayIndex) && (!hasFruit(t) || fruitUsed < FRUIT_PER_WEEK);
+      const mid = (t) => hard(t) && fresh(t);
+      // Food going off outranks the repeat rule: with a small breakfast pool a repeat is the lesser evil.
+      const safe = (t) => fresh(t) && !premiumClash(t) && !flavourClash(t) && !agreedBlocked(placed, dayIndex, slot, t, true)
+        && !(lunchDinner && mainProtein(t) && (proteinUsed[mainProtein(t)] || 0) >= proteinMax(mainProtein(t)));
+      const tpl = pickNonRepeating(templates[k].filter((t) => !t.optional), used[k], expensiveCount, basket, blocked[k] || [], ok, dayIndex, hard, mid, safe);
+      placed.push({ di: dayIndex, slot, m: tpl });
       used[k][tpl.id] = (used[k][tpl.id] || 0) + 1;
       if (hasFruit(tpl)) fruitUsed++;
       if (lunchDinner && mainProtein(tpl)) proteinUsed[mainProtein(tpl)] = (proteinUsed[mainProtein(tpl)] || 0) + 1;
@@ -875,7 +1060,7 @@ export function generateCandidateWeek(targets, budgetCap = 65, options = {}) {
   if (weekCost(planned, leftovers) > budgetCap) planned = randomDescent(planned, targets, budgetCap, { held: pins, blocked, leftovers });
 
   // Last resort: shave portions of the priciest *protein* items a little at a time.
-  // Protein target has slack (we typically overshoot ~185g vs 174g), so small trims
+  // Protein target has slack (we typically overshoot ~185g vs 170g), so small trims
   // stay on-target nutritionally while pulling the shop under budget.
   for (let pass = 0; pass < 8; pass++) {
     if (weekCost(planned, leftovers) <= budgetCap) break;
@@ -949,7 +1134,7 @@ export function generateCandidateWeek(targets, budgetCap = 65, options = {}) {
  * Scores a candidate week: budget compliance first, then macro accuracy, then variety.
  * Lower is better.
  */
-function scoreWeek(week, targets, budgetCap, favour = [], leftovers = {}) {
+function scoreWeek(week, targets, budgetCap, favour = [], leftovers = {}, lastFish = null) {
   const cost = weekCost(week, leftovers);
   let score = 0;
 
@@ -990,6 +1175,10 @@ function scoreWeek(week, targets, budgetCap, favour = [], leftovers = {}) {
   const kinds = Object.keys(pc).length;
   if (kinds < 3) score += (3 - kinds) * 200;
   if (kinds === 3) score += 8;
+  score += ruleBreakTotal(week) * 20000;   // an agreed rule outranks any money saved: the cap step drops a meal instead
+  // Salmon and prawns take turns: the one he had last week is the one to skip.
+  const fishNow = pc.salmon ? "salmon" : pc.prawns ? "prawns" : null;
+  if (fishNow && fishNow === lastFish) score += 30;
   Object.entries(pc).forEach(([p, n]) => { if (n > proteinMax(p)) score += (n - proteinMax(p)) * 200; });
   if ((pc.chicken_breast || 0) > CHICKEN_PREFER) score += ((pc.chicken_breast || 0) - CHICKEN_PREFER) * 25;
 
@@ -1033,6 +1222,7 @@ export function excludeIngredients(ids = []) {
   Object.entries(templates).forEach(([slot, list]) => {
     blocked[slot] = list.filter((tpl) => tpl.items.some(([id]) => ids.includes(id))).map((tpl) => tpl.id);
   });
+  blocked.simple = SIMPLE_MEALS.filter((tpl) => tpl.items.some(([id]) => ids.includes(id))).map((tpl) => tpl.id);
   return blocked;
 }
 
@@ -1054,6 +1244,7 @@ export function excludeDisliked(dislikes = []) {
       || bad.some((b) => hits(tpl.name.toLowerCase(), b))
     ).map((tpl) => tpl.id);
   });
+  blocked.simple = SIMPLE_MEALS.filter((tpl) => tpl.items.some(([id]) => bad.some((b) => hits(id, b.replace(/\s+/g, "_")) || b.includes(id))) || bad.some((b) => hits(tpl.name.toLowerCase(), b))).map((tpl) => tpl.id);
   return blocked;
 }
 
@@ -1128,7 +1319,7 @@ function cheapestWeek(targets, budgetCap, options = {}) {
   // week was one dinner six nights running.
   const uses = {};
   const week = dayOrder.map((day, di) => {
-    const fresh = (t) => noFruit(t) && !lateOn(t, di);
+    const fresh = (t) => noFruit(t) && !lateOn(t, di) && suits(t, day);
     const pick = Object.fromEntries(["breakfast", "lunch", "snack", "dinner"].map((sl) => {
       const limit = (t) => (uses[`${sl}:${t.id}`] || 0) < (sl === "lunch" || sl === "dinner" ? Math.min(2, maxUses(t)) : maxUses(t));
       const tpl = cheapestTemplate(sl, blocked, null, (t) => fresh(t) && limit(t)) || cheapestTemplate(sl, blocked, null, fresh);
@@ -1180,26 +1371,27 @@ export function fitToCap(week, targets, budgetCap, { pins = [], blocked = {}, le
   let out = packAwareRebalance(week, targets, budgetCap, { held: pins, blocked, leftovers, rounds: 30 });
   out = trimToBudget(out, targets, budgetCap, { leftovers, floor: 100, passes: 20, hard: true });
 
-  const dropIn = (w, di, slot) => {
-    const day = w[di], pick = (sl) => day.meals.find((m) => m.slot === sl);
-    const part = (sl) => (sl === slot ? DROPPED : pick(sl));
-    const rebuilt = buildDayMeals(part("Breakfast"), part("Lunch"), part("Snack"), part("Dinner"), targets, pick("Dessert"));
-    return w.map((d, i) => (i === di ? { day: d.day, ...rebuilt } : d));
+  // Never drop a meal to hold the cap. Swap a cooked meal for the simple cheap one instead: the cheapest
+  // meal in the slot that is fresh that day (an egg meal at lunch and dinner). Biggest saving first.
+  const simpleFor = (w, di, slot) => {
+    const k = slot.toLowerCase();
+    const pool = (templates[k] || []).filter((t) => !t.optional && !(blocked[k] || []).includes(t.id) && !lateOn(t, di) && suits(t, w[di].day));
+    const eggs = pool.filter((t) => t.proteinAnchor === "eggs");
+    const from = (slot === "Lunch" || slot === "Dinner") && eggs.length ? eggs : pool;
+    return [...from].sort((a, b) => templateCost(a.items) - templateCost(b.items))[0] || null;
   };
   for (let n = 0; n < 24 && weekCost(out, leftovers) > budgetCap; n++) {
     const now = weekCost(out, leftovers);
     let best = null;
-    for (const slots of [["Lunch", "Dinner", "Snack"], ["Breakfast"]]) {
-      out.forEach((day, di) => slots.forEach((slot) => {
-        const cur = day.meals.find((m) => m.slot === slot);
-        if (!cur || cur.eatOut || held(day.day, slot)) return;
-        const next = dropIn(out, di, slot), saving = now - weekCost(next, leftovers);
-        if (saving <= 0.01) return;
-        const score = saving / (cur.protein + 1);
-        if (!best || score > best.score) best = { next, score };
-      }));
-      if (best) break;
-    }
+    out.forEach((day, di) => ["Lunch", "Dinner", "Snack", "Breakfast"].forEach((slot) => {
+      const cur = day.meals.find((m) => m.slot === slot);
+      if (!cur || cur.eatOut || held(day.day, slot)) return;
+      const tpl = simpleFor(out, di, slot);
+      if (!tpl || tpl.id === cur.id) return;
+      const next = out.map((d, i) => (i === di ? setMealOnDay(d, slot, tpl, targets) : d));
+      const saving = now - weekCost(next, leftovers);
+      if (saving > 0.01 && (!best || saving > best.saving)) best = { next, saving };
+    }));
     if (!best) break;
     out = best.next;
   }
@@ -1208,18 +1400,60 @@ export function fitToCap(week, targets, budgetCap, { pins = [], blocked = {}, le
 
 /** Re-check a saved plan against today's prices. Offers end, so a plan saved under an offer can cost more
  *  when it is opened later. `steady` costs it the way the till is measured (every shop after the first). */
-/** A day with home packets is lower in protein than a cooked one. When it still comes out short after the
- *  usual passes, the shake takes a second scoop. Whey is owned stock, never on the shop list, so this costs
- *  nothing against the cap. Home meals carry no macros of their own inside the week (their packets' protein
- *  is passed in as `homeByDay`). */
-function topUpHomeProtein(week, targets, homeByDay) {
-  return week.map((day) => {
-    const hp = homeByDay[day.day] || 0;
-    if (!hp || targets.protein - ((day.totals?.protein || 0) + hp) <= 8) return day;
-    const meals = day.meals.map((m) => (m.slot === "Shake" ? { ...m, items: [["whey", 2]], scoops: 2, ...macrosForItems([["whey", 2]]) } : m));
-    const totals = meals.reduce((a, m) => ({ kcal: a.kcal + m.kcal, protein: a.protein + m.protein }), { kcal: 0, protein: 0 });
-    return { ...day, meals, totals: { kcal: Math.round(totals.kcal), protein: Math.round(totals.protein) } };
-  });
+/** Last safety net: nothing leaves the planner past its date. The budget passes can still leave a meal
+ *  on a day it has gone off (peri-peri eggs on sourdough on day 6, about 1 first shop in 30). Each such
+ *  meal, unless he pinned it, is swapped for the cheapest meal in the slot that is fresh that day and
+ *  breaks no agreed rule; the week is then trimmed back under the cap. */
+function replaceLate(week, targets, budgetCap, { pins = [], blocked = {}, leftovers = {} } = {}) {
+  let out = week;
+  week.forEach((day, di) => day.meals.forEach((m) => {
+    if (m.eatOut || m.dropped || !lateOn(m, di) || pins.some((p) => p.day === day.day && p.slot === m.slot)) return;
+    const k = m.slot.toLowerCase();
+    const cur = out[di].meals.find((x) => x.slot === m.slot);
+    const pool = (templates[k] || []).filter((t) => !t.optional && t.id !== cur.id && !(blocked[k] || []).includes(t.id) && fitsDay(out, di, m.slot, t));
+    const tpl = [...pool].sort((a, b) => templateCost(a.items) - templateCost(b.items))[0];
+    if (tpl) out = out.map((d, i) => (i === di ? setMealOnDay(d, m.slot, tpl, targets) : d));
+  }));
+  return out === week ? week : trimToBudget(out, targets, budgetCap, { leftovers, floor: 100, passes: 30, hard: true });
+}
+
+/** Portion nudges. When a day is still short of the protein target after every other pass (home packet days
+ *  count their packets' protein), the planner may add one egg to an egg meal, or up to 50 g to a chicken or mince
+ *  meal. A nudge is kept only if the shop still buys the same number of packs of that item and the week stays
+ *  under the cap, so it only ever uses food that is already bought. Whey is already in every day at 1.5 scoops. */
+export const NUDGE = { eggs: 1, chicken_breast: 50, beef_mince_5: 50 };
+const NUDGE_MAX = { eggs: 4, chicken_breast: 325, beef_mince_5: 250 };   // the fixed portions the checks hold meat to
+function nudgeProtein(week, targets, budgetCap, leftovers, homeByDay = {}) {
+  const buy = (w, id) => buildGroceryList(w, leftovers).items.find((x) => x.id === id)?.buyGrams ?? 0;
+  const eggsTotal = (w) => w.reduce((n, d) => n + d.meals.reduce((a, m) => a + eggsIn(m), 0), 0);
+  let out = week;
+  for (let di = 0; di < out.length; di++) {
+    for (let round = 0; round < 6; round++) {
+      const day = out[di];
+      const dt = dayTargets(targets, day.meals);
+      const have = (day.totals?.protein || 0) + (homeByDay[day.day] || 0);
+      if (have >= dt.protein || have >= targets.protein) break;
+      let done = false;
+      for (const id of ["eggs", "chicken_breast", "beef_mince_5"]) {
+        for (const m of day.meals) {
+          if (done) break;
+          if (m.eatOut || m.dropped || !["Breakfast", "Lunch", "Dinner"].includes(m.slot)) continue;
+          const row = (m.items || []).find(([x]) => x === id);
+          if (!row || row[1] + NUDGE[id] > NUDGE_MAX[id]) continue;
+          if (id === "eggs" && eggsTotal(out) + 1 > EGGS_MAX) continue;
+          const items = m.items.map(([x, q]) => (x === id ? [x, q + NUDGE[id]] : [x, q]));
+          const meals = day.meals.map((y) => (y === m ? { ...m, items, ...macrosForItems(items) } : y));
+          const totals = meals.reduce((a, y) => ({ kcal: a.kcal + y.kcal, protein: a.protein + y.protein }), { kcal: 0, protein: 0 });
+          const next = out.map((d, i) => (i === di ? { ...d, meals, totals: { kcal: Math.round(totals.kcal), protein: Math.round(totals.protein) } } : d));
+          if (weekCost(next, leftovers) > budgetCap || buy(next, id) !== buy(out, id)) continue;
+          out = next; done = true;
+        }
+        if (done) break;
+      }
+      if (!done) break;
+    }
+  }
+  return out;
 }
 
 export function refitPlan(week, targets, budgetCap, options = {}) {
@@ -1237,14 +1471,300 @@ export function weeklyOverCap(week, budgetCap, options = {}) {
 }
 
 export function generateWeek(targets, budgetCap = 65, attempts = 60, options = {}) {
-  if (!options.steady) return generateWeekInner(targets, budgetCap, attempts, options);
+  if (!options.settings) return generateWeekWith(targets, budgetCap, attempts, options);
+  const prev = setPlannerSettings(options.settings);
+  try { return generateWeekWith(targets, budgetCap, attempts, options); } finally { Object.assign(cfg, prev); }
+}
+
+function generateWeekWith(targets, budgetCap = 65, attempts = 60, options = {}) {
+  try { return generateWeekCore(targets, budgetCap, attempts, options); } finally { activeCooked = 14; }
+}
+
+function generateWeekCore(targets, budgetCap = 65, attempts = 60, options = {}) {
+  // A finished week must obey the agreed rules. If a run still breaks one, run again (up to 3 times)
+  // and keep the cleanest.
+  const pins = usablePins(options.pins, options.blocked);
+  const once = () => generateWeekInner(targets, budgetCap, attempts, options);
+  if (!options.legacy) {   // built in one pass: nothing to retry
+    if (!options.steady) return once();
+    costMode.till = true;   // later shops are priced at the till, whole packs, minus what the pantry holds
+    try { return once(); } finally { costMode.till = false; }
+  }
+  const best = () => {
+    let out = null, breaks = Infinity;
+    for (let r = 0; r < 3; r++) {
+      const w = once();
+      const n = w ? ruleBreakTotal(w, pins) : Infinity;
+      if (n < breaks) { out = w; breaks = n; }
+      if (breaks === 0) break;
+    }
+    return out;
+  };
+  if (!options.steady) return best();
   costMode.till = true;
-  try { return generateWeekInner(targets, budgetCap, attempts, options); } finally { costMode.till = false; }
+  try { return best(); } finally { costMode.till = false; }
+}
+
+/** The week's two burger dinners: two different meals on days at least two apart (three if the
+ *  sweet-potato one cannot be early enough), in dinner slots that are still free. Anything the user
+ *  already pinned counts towards the two. */
+function burgerPins(options) {
+  const days = options.days || DAY_NAMES, blocked = options.blocked || {};
+  const burgerTpl = (id) => templates.dinner.find((t) => t.id === id);
+  const taken = (options.pins || []).filter((p) => hasBurger(templates[p.slot.toLowerCase()]?.find((t) => t.id === p.templateId)));
+  const need = BURGERS_MAX - taken.length;
+  if (need <= 0) return [];
+  const busy = (di, slot) => (options.out || []).some((o) => o.day === days[di] && o.slot === slot) || (options.pins || []).some((p) => p.day === days[di] && p.slot === slot);
+  const burgerDays = taken.map((p) => days.indexOf(p.day));
+  const wedges = burgerTpl("burgers_wedges"), greens = burgerTpl("burger_greens");
+  const usable = (t, di) => t && !(blocked.dinner || []).includes(t.id) && !lateOn(t, di) && suits(t, days[di]);
+  const free = days.map((_, di) => di).filter((di) => !busy(di, "Dinner") && burgerDays.every((b) => Math.abs(b - di) > 1));
+  const pairs = [];
+  if (need === 1) free.forEach((a) => pairs.push([a]));
+  else free.forEach((a) => free.forEach((b) => { if (b - a >= 2) pairs.push([a, b]); }));
+  const shuffled = pairs.map((p) => ({ p, r: Math.random() })).sort((x, y) => x.r - y.r).map((x) => x.p);
+  const span = cfg.repeatDays - 1;
+  for (const pair of shuffled) {
+    const ids = taken.map((p) => p.templateId), chosen = [];
+    // two different burger meals if possible; the same one twice only when the days are far enough apart
+    const ok = pair.every((di, k) => {
+      const opts = [wedges, greens].filter((t) => usable(t, di)
+        && !(k > 0 && chosen[k - 1] === t.id && di - pair[k - 1] <= span)
+        && !taken.some((p) => p.templateId === t.id && Math.abs(days.indexOf(p.day) - di) <= span));
+      if (!opts.length) return false;
+      const pick = opts.find((t) => !ids.includes(t.id)) || opts[0];
+      ids.push(pick.id); chosen.push(pick.id); return true;
+    });
+    if (ok) return pair.map((di, k) => ({ day: days[di], slot: "Dinner", templateId: chosen[k], kind: "burger" }));
+  }
+  return [];
+}
+
+/** One "once in a while" meal (gnocchi, gochujang...) when `options.settings.rareDue` says it is time:
+ *  at most once every 2-3 weeks, so the caller decides when and this plants it in a free dinner. */
+function rarePins(options) {
+  const st = options.settings || {};
+  if (!st.rareDue || !(st.onceInAWhile || []).length) return [];
+  const days = options.days || DAY_NAMES, blocked = options.blocked || {};
+  const rare = (t) => t.items.some(([id]) => st.onceInAWhile.includes(id));
+  const busy = (di) => (options.out || []).some((o) => o.day === days[di] && o.slot === "Dinner") || (options.pins || []).some((p) => p.day === days[di] && p.slot === "Dinner");
+  const pool = templates.dinner.filter((t) => rare(t) && !(blocked.dinner || []).includes(t.id));
+  const shuffled = pool.map((t) => ({ t, r: Math.random() })).sort((a, b) => a.r - b.r).map((x) => x.t);
+  for (const t of shuffled) {
+    const free = days.map((_, di) => di).filter((di) => !busy(di) && !lateOn(t, di) && suits(t, days[di]));
+    if (free.length) return [{ day: days[free[Math.floor(Math.random() * free.length)]], slot: "Dinner", templateId: t.id, kind: "rare" }];
+  }
+  return [];
+}
+/** Which of the "once in a while" ingredients a finished week uses. */
+export const rareUsedIn = (week, list = []) => list.filter((id) => week.some((d) => d.meals.some((m) => (m.items || []).some(([x]) => x === id))));
+
+
+// ---- The constructive planner -------------------------------------------------------------------
+// The week has a fixed shape, so it is built, not searched: burgers (pinned) and home packets first, then a
+// protein for every other lunch and dinner (chicken, mince, salmon, prawns, an egg meal, then more chicken and
+// mince when packets are fewer), perishables onto the earliest days, then a meal for each slot chosen greedily
+// by what it adds to the shop. The shop is priced as the plan grows, so there is nothing to retry. A slot with
+// no valid meal gets the cheapest simple one; nothing is ever dropped.
+/** Quick meals made from what is lying around: what a slot gets when nothing else fits, and what an over-budget
+ *  week swaps a cooked meal for. */
+export const SIMPLE_MEALS = [
+  { id: "simple_egg_rice", name: "Egg fried rice", items: [["eggs", 2], ["rice", 250], ["soy_sauce", 10]], time: 10, simple: true },
+  { id: "simple_eggs_toast", name: "Eggs on toast", items: [["eggs", 3], ["sourdough", 2]], time: 6, simple: true },
+  { id: "simple_pasta", name: "Pasta with what's left", items: [["pasta", 150], ["pasta_sauce", 150], ["spinach", 80]], time: 12, simple: true },
+  { id: "simple_noodles", name: "Plain wok noodles with soy", items: [["wok_noodles", 1], ["edamame", 100], ["broccoli", 100], ["soy_sauce", 15], ["sesame_oil_g", 3]], time: 6, simple: true },
+];
+const PROTEIN_ORDER = ["chicken_breast", "beef_mince_5", "salmon", "prawns", "chicken_breast", "beef_mince_5", "eggs", "chicken_breast", "beef_mince_5", "eggs", "chicken_breast", "beef_mince_5"];
+const PROTEIN_LIMIT = { chicken_breast: 4, beef_mince_5: 4, salmon: 1, prawns: 1, eggs: 2 };
+/** Till ceiling the first shop aims for, and the most it may reach. */
+export const FIRST_SHOP_AIM = 90, FIRST_SHOP_HARD = 95;
+
+function buildWeek(targets, budgetCap, options) {
+  const { blocked = {}, leftovers = {}, days = DAY_NAMES } = options;
+  const pins = usablePins(options.pins, blocked);
+  const outSlots = options.out || [];
+  const isOut = (day, slot) => outSlots.some((o) => o.day === day && o.slot === slot);
+  const outMeal = (day, slot) => outSlots.find((o) => o.day === day && o.slot === slot)?.meal || EAT_OUT;
+  activeDays = days;
+  const rnd = () => Math.random();
+  const pinFor = (day, slot) => { const pin = pins.find((x) => x.day === day && x.slot === slot); return pin ? (templates[slot.toLowerCase()] || []).find((t) => t.id === pin.templateId) || null : null; };
+  const pool = (slot) => templates[slot.toLowerCase()].filter((t) => !t.optional && !(blocked[slot.toLowerCase()] || []).includes(t.id));
+  const simples = SIMPLE_MEALS.filter((t) => !(blocked.simple || []).includes(t.id));
+  const swapPool = (slot) => (slot === "Lunch" || slot === "Dinner" ? pool(slot).concat(simples) : pool(slot));
+  const first = options.firstShopAim ? budgetCap / options.firstShopAim : 0;
+  const costOf = (list) => {
+    const wk = days.map((day, di) => ({ day, meals: list.filter((x) => x.di === di).map((x) => ({ slot: x.slot, items: x.m.items || [] })) }));
+    const weekly = weeklyCostOf(wk, leftovers, [], costMode.till);
+    return first ? Math.max(weekly, weeklyCostOf(wk, leftovers, [], true) * first) : weekly;
+  };
+
+  const placed = [];   // {di, slot, m}
+  let fruitUsed = 0;
+  const flavours = new Set();
+  const proteinUsed = {};
+  const take = (di, slot, m) => {
+    placed.push({ di, slot, m });
+    if (hasFruit(m)) fruitUsed++;
+    if ((slot === "Lunch" || slot === "Dinner")) {
+      if (m.flavour) flavours.add(m.flavour);
+      const p = mainProtein(m); if (p) proteinUsed[p] = (proteinUsed[p] || 0) + 1;
+    }
+  };
+
+  // Dessert: one fruit dessert on one night.
+  const dessertPool = templates.dessert.filter((x) => !(blocked.dessert || []).includes(x.id));
+  const dessertTpl0 = dessertPool.length ? dessertPool[Math.floor(rnd() * dessertPool.length)] : null;
+  const dessertDay = Math.floor(rnd() * days.length);
+  if (dessertTpl0) fruitUsed++;
+
+  // 1. Pins (burgers, the rare meal) and home/out slots are fixed.
+  days.forEach((day, di) => ["Breakfast", "Lunch", "Dinner"].forEach((slot) => { const t = pinFor(day, slot); if (t && !isOut(day, slot)) take(di, slot, t); }));
+
+  // 2. The protein for each open lunch and dinner.
+  const open = [];
+  days.forEach((day, di) => ["Lunch", "Dinner"].forEach((slot) => { if (!isOut(day, slot) && !pinFor(day, slot)) open.push({ di, slot }); }));
+  const have = (p) => pool("Lunch").concat(pool("Dinner")).some((t) => mainProtein(t) === p);
+  const left = { ...PROTEIN_LIMIT };
+  Object.entries(proteinUsed).forEach(([p, n]) => { if (left[p] !== undefined) left[p] = Math.max(0, left[p] - n); });
+  const demand = [];
+  const seq = PROTEIN_ORDER.slice();
+  while (demand.length < open.length && seq.length) {
+    const p = seq.shift();
+    if (!have(p) || !left[p]) continue;
+    left[p]--; demand.push(p);
+  }
+  while (demand.length < open.length) demand.push("eggs");   // the simple meal fills anything left
+
+  // Most perishable first: the latest day a protein can still be cooked, over all its meals.
+  const latest = (p) => { let last = -1; days.forEach((_, di) => { if (["Lunch", "Dinner"].some((sl) => pool(sl).some((t) => mainProtein(t) === p && !lateOn(t, di)))) last = di; }); return last < 0 ? days.length : last; };
+  const order = demand.map((p, i) => ({ p, i })).sort((a, b) => latest(a.p) - latest(b.p) || a.i - b.i);
+  const assigned = new Map();   // "di|slot" -> protein
+  const dayHas = (di, p) => ["Lunch", "Dinner"].some((sl) => assigned.get(di + "|" + sl) === p || placed.some((x) => x.di === di && x.slot === sl && mainProtein(x.m) === p));
+  const nearHas = (di, p) => [di - 1, di + 1].some((j) => ["Lunch", "Dinner"].some((sl) => assigned.get(j + "|" + sl) === p || placed.some((x) => x.di === j && x.slot === sl && mainProtein(x.m) === p)));
+  order.forEach(({ p }) => {
+    const perishable = latest(p) < days.length - 1;
+    let bestSlot = null, bestScore = Infinity;
+    open.forEach((sl) => {
+      if (assigned.has(sl.di + "|" + sl.slot)) return;
+      const cands = pool(sl.slot).filter((t) => mainProtein(t) === p && !lateOn(t, sl.di) && suits(t, days[sl.di]));
+      if (!cands.length) return;
+      const score = (perishable ? sl.di * 3 : 0) + (dayHas(sl.di, p) ? 30 : 0) + (nearHas(sl.di, p) ? 6 : 0) + rnd() * 2 + (p === "eggs" && sl.slot === "Dinner" ? 1 : 0);
+      if (score < bestScore) { bestScore = score; bestSlot = sl; }
+    });
+    if (!bestSlot) bestSlot = open.find((sl) => !assigned.has(sl.di + "|" + sl.slot));
+    if (bestSlot) assigned.set(bestSlot.di + "|" + bestSlot.slot, p);
+  });
+
+  // 3. Breakfasts: a short search over the whole week (small pool, many rules), cheapest first.
+  const eggMealsPlanned = placed.filter((x) => eggsIn(x.m) > 0).length + [...assigned.values()].filter((p) => p === "eggs").length;
+  const bfPool = pool("Breakfast");
+  const bfFixed = days.map((day) => (isOut(day, "Breakfast") ? "out" : pinFor(day, "Breakfast")));
+  let bfFruit = Math.max(0, FRUIT_PER_WEEK - fruitUsed), bfEggs = Math.max(0, Math.min(1, EGG_MEALS_MAX - eggMealsPlanned));   // one egg breakfast at most: the other egg meals are kept for cheap swaps
+  const bfSeq = [];
+  const gapOk = (di, id) => [-2, -1, 1, 2].every((k) => { const o = bfSeq[di + k] ?? bfFixed[di + k]; return !(o && o !== "out" && o.id === id); });
+  const bfGo = (di) => {
+    if (di === days.length) return true;
+    if (bfFixed[di]) { bfSeq[di] = bfFixed[di]; return bfGo(di + 1); }
+    const order2 = bfPool.map((t) => ({ t, r: templateCost(t.items) * (0.6 + rnd() * 0.8) })).sort((a, b) => a.r - b.r).map((x) => x.t);
+    for (const t of order2) {
+      if (lateOn(t, di) || !suits(t, days[di]) || !gapOk(di, t.id)) continue;
+      const fr = hasFruit(t) ? 1 : 0, eg = eggsIn(t) > 0 ? 1 : 0;
+      if (fr > bfFruit || eg > bfEggs) continue;
+      bfFruit -= fr; bfEggs -= eg; bfSeq[di] = t;
+      if (bfGo(di + 1)) return true;
+      bfFruit += fr; bfEggs += eg; bfSeq[di] = null;
+    }
+    return false;
+  };
+  let bfOk = bfGo(0);
+  // Too tight with a fruit dessert in the week: let the breakfasts have its fruit instead.
+  let dessertTpl = dessertTpl0;
+  if (!bfOk && dessertTpl) { dessertTpl = null; fruitUsed--; bfFruit += 1; bfOk = bfGo(0); }
+  if (!bfOk) { bfEggs = Math.max(0, Math.min(2, EGG_MEALS_MAX - eggMealsPlanned)); bfOk = bfGo(0); }
+  days.forEach((_, di) => {
+    const t = bfFixed[di] === "out" ? null : (bfOk ? bfSeq[di] : (bfFixed[di] || bfPool.filter((x) => !lateOn(x, di))[0] || bfPool[0]));
+    if (t && !(bfFixed[di] && bfFixed[di] !== "out")) take(di, "Breakfast", t);
+  });
+
+  // 4. Lunches and dinners, in day order. Each is the valid meal of its protein that adds least to the shop.
+  const lunchDinnerOk = (t, di, slot, ignoreFlavour) => !lateOn(t, di) && suits(t, days[di]) && (!mainProtein(t) || (proteinUsed[mainProtein(t)] || 0) < proteinMax(mainProtein(t))) && (!hasFruit(t) || fruitUsed < FRUIT_PER_WEEK)
+    && !agreedBlocked(placed, di, slot, t) && (ignoreFlavour || !t.flavour || flavours.has(t.flavour) || flavours.size < MAX_FLAVOURS);
+  const costNow = () => costOf(placed);
+  open.forEach(({ di, slot }) => {
+    const p = assigned.get(di + "|" + slot) || "eggs";
+    const base = costNow();
+    const score = (t) => costOf(placed.concat([{ di, slot, m: t }])) - base + rnd() * 0.15 + (flavours.size && t.flavour && flavours.has(t.flavour) ? -0.1 : 0);
+    const pickFrom = (list) => list.length ? list.map((t) => ({ t, s: score(t) })).sort((a, b) => a.s - b.s)[0].t : null;
+    const all = pool(slot);
+    let pick = pickFrom(all.filter((t) => mainProtein(t) === p && lunchDinnerOk(t, di, slot)));
+    // No valid meal of that protein: the simple meal, then anything valid, then the cheapest ignoring the flavour limit.
+    if (!pick) pick = pickFrom(all.filter((t) => t.proteinAnchor === "eggs" && lunchDinnerOk(t, di, slot)));
+    if (!pick) pick = pickFrom(all.filter((t) => lunchDinnerOk(t, di, slot)));
+    if (!pick) pick = pickFrom(simples.filter((t) => lunchDinnerOk(t, di, slot)));
+    if (!pick) pick = pickFrom(simples.filter((t) => lunchDinnerOk(t, di, slot, true)));
+    if (!pick) pick = pickFrom(all.filter((t) => lunchDinnerOk(t, di, slot, true)));
+    if (!pick) pick = all.filter((t) => !lateOn(t, di)).sort((a, b) => templateCost(a.items) - templateCost(b.items))[0] || all[0];
+    take(di, slot, pick);
+  });
+
+  // 5. Snack and dessert, then the days.
+  const snackPool = templates.snack.filter((t) => !t.optional && !(blocked.snack || []).includes(t.id));
+  const snack = snackPool[0] || templates.snack[0];
+  const rawWeek = days.map((day, di) => {
+    const at = (slot) => (isOut(day, slot) ? outMeal(day, slot) : placed.find((x) => x.di === di && x.slot === slot)?.m);
+    const ds = di === dessertDay ? dessertTpl : null;
+    const { meals, totals } = buildDayMeals(at("Breakfast"), at("Lunch"), snack, at("Dinner"), targets, ds);
+    return { day, meals, totals };
+  });
+
+  // 6. Over the cap, or over the first shop's till: swap single meals for the cheapest valid one, biggest saving
+  // first, until it fits. Pinned and eaten-out slots stay.
+  let week = rawWeek;
+  const objective = (w) => costOf(w.flatMap((d, di) => d.meals.filter((m) => (m.items || []).length).map((m) => ({ di, slot: m.slot, m }))));
+  const hardCeiling = options.firstShopAim ? budgetCap * FIRST_SHOP_HARD / options.firstShopAim : budgetCap;
+  const listOf = (w) => w.flatMap((d, di) => d.meals.filter((m) => (m.items || []).length).map((m) => ({ di, slot: m.slot, m })));
+  let topK = 3, droppedDessert = false;
+  for (let n = 0; n < 24 && objective(week) > Math.min(budgetCap, hardCeiling) + 0.0001; n++) {
+    const now = objective(week);
+    const base = listOf(week);
+    const pcount = proteinCounts(week);
+    let best = null;
+    week.forEach((d, di) => ["Breakfast", "Lunch", "Dinner"].forEach((slot) => {
+      const cur = d.meals.find((m) => m.slot === slot);
+      if (!cur || cur.eatOut || pinFor(d.day, slot)) return;
+      const others = base.filter((x) => !(x.di === di && x.slot === slot));
+      // Every valid meal for the slot, priced by what it does to the shop. The three that save most are built properly.
+      const cands = swapPool(slot).filter((t) => t.id !== cur.id && !lateOn(t, di) && suits(t, d.day) && !agreedBlocked(others, di, slot, t, false)
+        && !(slot !== "Breakfast" && mainProtein(t) && mainProtein(t) !== mainProtein(cur) && (pcount[mainProtein(t)] || 0) + 1 > proteinMax(mainProtein(t)))
+        && !(slot !== "Breakfast" && t.flavour && !flavoursInWeek(week, di, slot).has(t.flavour) && flavoursInWeek(week, di, slot).size >= MAX_FLAVOURS)
+        && !(hasFruit(t) && fruitCount(week) - (hasFruit(cur) ? 1 : 0) >= FRUIT_PER_WEEK))
+        .sort((a, b) => templateCost(a.items) - templateCost(b.items)).slice(0, topK * 6)   // the cheapest by price per ingredient first
+        .map((t) => ({ t, v: costOf(others.concat([{ di, slot, m: t }])) }))
+        .sort((a, b) => a.v - b.v).slice(0, topK);
+      for (const { t } of cands) {
+        const next = week.map((x, i) => (i === di ? setMealOnDay(x, slot, t, targets) : x));
+        const saving = now - objective(next);
+        if (saving > 0.01 && (!best || saving > best.saving)) best = { next, saving };
+      }
+    }));
+    if (!best && !droppedDessert && week.some((d) => d.meals.some((m) => m.slot === "Dessert"))) {   // the fruit dessert is not a meal: it goes before anything else gives
+      droppedDessert = true;
+      week = week.map((d) => (d.meals.some((m) => m.slot === "Dessert") ? { day: d.day, ...(() => { const { meals, totals } = buildDayMeals(d.meals.find((m) => m.slot === "Breakfast"), d.meals.find((m) => m.slot === "Lunch"), d.meals.find((m) => m.slot === "Snack"), d.meals.find((m) => m.slot === "Dinner"), targets, null); return { meals, totals: { kcal: Math.round(totals.kcal), protein: Math.round(totals.protein) } }; })() } : d));
+      continue;
+    }
+    if (!best) { if (topK >= 40) break; topK = topK < 12 ? 12 : 40; continue; }   // nothing among the three best builds saved money: look wider before stopping
+    week = best.next;
+  }
+  if (weeklyCostOf(week, leftovers, [], costMode.till) > budgetCap + 0.0001) week = trimToBudget(week, targets, budgetCap, { leftovers, floor: 100, passes: 20, hard: true });
+  return week;
 }
 
 function generateWeekInner(targets, budgetCap = 65, attempts = 60, options = {}) {
   // Eating out beats a standing rule for that slot: he isn't home to cook it.
   // Only slots that exist on the plan's days count.
+  // Slots he does not plan are left open for the whole week, the way a meal out is.
+  const notPlanned = ["Breakfast", "Lunch", "Dinner"].filter((sl) => options.settings?.slots?.[sl] === false);
+  if (notPlanned.length) options = { ...options, out: [...(options.out || []), ...(options.days || DAY_NAMES).flatMap((day) => notPlanned.map((slot) => ({ day, slot, meal: NOT_PLANNED })))] };
   if (options.home) {
     const busy = options.out || [];
     options = { ...options, out: [...busy, ...planHomeMeals(options.home, options.days || DAY_NAMES, busy)] };
@@ -1253,6 +1773,27 @@ function generateWeekInner(targets, budgetCap = 65, attempts = 60, options = {})
     const days = options.days || DAY_NAMES;
     const out = options.out.filter((o) => days.includes(o.day) && ["Breakfast", "Lunch", "Dinner"].includes(o.slot));
     options = { ...options, out, pins: (options.pins || []).filter((p) => !out.some((o) => o.day === p.day && o.slot === p.slot)) };
+  }
+  { const days = options.days || DAY_NAMES; activeCooked = days.length * 2 - (options.out || []).filter((o) => days.includes(o.day) && (o.slot === "Lunch" || o.slot === "Dinner")).length; }
+  // Two burger meals a week, planted as standing pins so no budget pass can drop them. Then, if one is due,
+  // one "once in a while" meal (gnocchi, gochujang...).
+  options = { ...options, pins: [...(options.pins || []), ...burgerPins(options)] };
+  options = { ...options, pins: [...options.pins, ...rarePins(options)] };
+  if (!options.legacy) {
+    const usable = usablePins(options.pins, options.blocked);
+    // One build is the plan. Only if it still lands over its limit (rare, and only when little can be swapped)
+    // is it built again, up to six more times, keeping the cheapest.
+    const lv = options.leftovers || {};
+    const overBy = (w) => Math.max(weeklyCostOf(w, lv, [], costMode.till) - budgetCap, options.firstShopAim ? weeklyCostOf(w, lv, [], true) - FIRST_SHOP_HARD : -Infinity);
+    let built = buildWeek(targets, budgetCap, options);
+    const t0 = performance.now();
+    for (let r = 0; r < 6 && overBy(built) > 0.0001 && performance.now() - t0 < 300; r++) { const again = buildWeek(targets, budgetCap, options); if (overBy(again) < overBy(built)) built = again; }
+    const withC = (options.favour || []).length ? withCravings(built, targets, budgetCap, { ...options, pins: usable, leftovers: options.leftovers || {} }) : built;
+    const homeBy = {};
+    (options.out || []).forEach((o) => { if (o.meal?.home) homeBy[o.day] = (homeBy[o.day] || 0) + (o.meal.protein || 0); });
+    const late = replaceLate(withC, targets, budgetCap, { pins: usable, blocked: options.blocked || {}, leftovers: options.leftovers || {} });
+    const out = nudgeProtein(late, targets, budgetCap, options.leftovers || {}, homeBy);
+    return out;
   }
   // Pins narrow the search space, so allow more tries to find an affordable fit.
   if (options.pins?.length) attempts = Math.max(attempts, 120);
@@ -1263,15 +1804,19 @@ function generateWeekInner(targets, budgetCap = 65, attempts = 60, options = {})
   const varied = (w) => ["Lunch", "Dinner"].every((slot) =>
     new Set(w.map((d) => d.meals.find((m) => m.slot === slot)).filter((m) => m && !m.eatOut).map((m) => m.id)).size >= 3)
     && Object.keys(proteinCounts(w)).length >= 3 && Object.entries(proteinCounts(w)).every(([p, n]) => n <= proteinMax(p))
-    && flavoursInWeek(w).size <= MAX_FLAVOURS;
+    && flavoursInWeek(w).size <= MAX_FLAVOURS
+    && ruleBreakTotal(w, options.pins) === 0;
 
-  for (let i = 0; i < attempts; i++) {
+  let anyClean = false;
+  // If none of the first attempts obeys the agreed rules, keep trying (up to as many again).
+  for (let i = 0; i < attempts * 2; i++) {
+    if (i >= attempts && anyClean) break;
     const candidate = generateCandidateWeek(targets, budgetCap, options);
     // Cost the candidate as it will actually be shopped for — pins already
     // applied inside generateCandidateWeek — so we never accept a week that
     // only looks affordable before the user's rules are honoured.
     const cost = weekCost(candidate, leftovers);
-    const sc = scoreWeek(candidate, targets, budgetCap, options.favour || [], leftovers);
+    const sc = scoreWeek(candidate, targets, budgetCap, options.favour || [], leftovers, options.lastFish || null);
 
     if (sc < bestScore) { bestScore = sc; best = candidate; }
     const better = !bestCompliant || (varied(candidate) && !varied(bestCompliant)) || (varied(candidate) === varied(bestCompliant) && sc < bestCompliantScore);
@@ -1279,8 +1824,11 @@ function generateWeekInner(targets, budgetCap = 65, attempts = 60, options = {})
     const gonePinned = (usablePins(options.pins, options.blocked) || []);
     const stale = candidate.some((d, di) => d.meals.some((m) => !m.eatOut && lateOn(m, di) && !gonePinned.some((p) => p.day === d.day && p.slot === m.slot)));
     if (stale) continue;
-    if (cost <= budgetCap) compliantSeen++;
-    if (cost <= budgetCap && better) {
+    // A week that breaks an agreed rule (10 egg meals, 4 burgers) is never "compliant", however cheap.
+    const clean = ruleBreakTotal(candidate, gonePinned) === 0;
+    if (clean) anyClean = true;
+    if (cost <= budgetCap && clean) compliantSeen++;
+    if (cost <= budgetCap && clean && better) {
       bestCompliantScore = sc;
       bestCompliant = candidate;
     }
@@ -1314,7 +1862,9 @@ function generateWeekInner(targets, budgetCap = 65, attempts = 60, options = {})
     }
     if (weekCost(salvage, leftovers) > budgetCap) {
       const floorWeek = cheapestWeek(targets, budgetCap, options);
-      if (weekCost(floorWeek, leftovers) < weekCost(salvage, leftovers)) salvage = floorWeek;
+      // The floor week is only an option if it obeys the agreed rules; otherwise fitToCap below trims
+      // and, if it has to, leaves a slot open.
+      if (ruleBreakTotal(floorWeek, usablePins(options.pins, options.blocked)) === 0 && weekCost(floorWeek, leftovers) < weekCost(salvage, leftovers)) salvage = floorWeek;
     }
     best = salvage;
   }
@@ -1327,5 +1877,5 @@ function generateWeekInner(targets, budgetCap = 65, attempts = 60, options = {})
   const fitted = fitToCap(finished, targets, budgetCap, { pins: usablePins(options.pins, options.blocked), blocked: options.blocked || {}, leftovers });
   const homeByDay = {};
   (options.out || []).forEach((o) => { if (o.meal?.home) homeByDay[o.day] = (homeByDay[o.day] || 0) + (o.meal.protein || 0); });
-  return Object.keys(homeByDay).length ? topUpHomeProtein(fitted, targets, homeByDay) : fitted;
+  return nudgeProtein(replaceLate(fitted, targets, budgetCap, { pins: usablePins(options.pins, options.blocked), blocked: options.blocked || {}, leftovers }), targets, budgetCap, leftovers, homeByDay);
 }

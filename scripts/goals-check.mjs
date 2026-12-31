@@ -6,11 +6,11 @@ const base = { age: 19, height_cm: 185, weight_kg: 72.5, sex: "male", training_d
 const kcal = (goal) => calculateTargets({ ...base, goal }).targetKcal;
 
 ok(kcal("recomp") === 2554, `recomp must stay 2,554, got ${kcal("recomp")}`);
-ok(calculateTargets({ ...base, goal: "recomp" }).protein === 174, "recomp protein stays 174g");
+ok(calculateTargets({ ...base, goal: "recomp" }).protein === 170, "recomp protein stays 170g");
 const order = ["cut", "mild_cut", "recomp", "maintain", "lean_bulk", "bulk"].map(kcal);
 ok(order.every((v, i) => i === 0 || v > order[i - 1]), `goals must rise from cut to bulk, got ${order}`);
 ok(kcal("bulk") > kcal("maintain") && kcal("lean_bulk") > kcal("maintain"), "bulks are surpluses");
-ok(["bulk", "lean_bulk", "cut"].every((g) => calculateTargets({ ...base, goal: g }).protein === 174), "protein stays 174g on every goal");
+ok(["bulk", "lean_bulk", "cut"].every((g) => calculateTargets({ ...base, goal: g }).protein === 170), "protein stays 170g on every goal");
 ok(GOALS.every(([id]) => Number.isFinite(kcal(id))), "every listed goal works");
 
 const t = calculateTargets({ ...base, goal: "recomp" });

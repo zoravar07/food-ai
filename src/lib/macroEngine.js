@@ -12,6 +12,9 @@
  * @param {number} profile.trainingDaysPerWeek
  * @param {"maintain"|"mild_cut"|"cut"|"recomp"} profile.goal
  */
+/** Daily protein target in grams. Fixed, not per kg. */
+export const PROTEIN_TARGET_G = 170;
+
 export function calculateTargets(profile) {
   // Accept both the stored profile (snake_case) and the legacy shape.
   const age = profile.age;
@@ -35,8 +38,8 @@ export function calculateTargets(profile) {
   const deficitPct = { maintain: 0, recomp: 0.08, mild_cut: 0.12, cut: 0.2, lean_bulk: -0.07, bulk: -0.12 }[goal] ?? 0.1;
   const targetKcal = Math.round(maintenance * (1 - deficitPct));
 
-  // Protein: 2.4g/kg — high end, appropriate for a lean individual in a deficit trying to hold/build muscle
-  const proteinG = Math.round(weightKg * 2.4);
+  // Protein: a fixed 170 g a day, set by the owner (Dec 2026). It was 2.4 g/kg, which came to 174 g at 72.5 kg.
+  const proteinG = PROTEIN_TARGET_G;
   const proteinKcal = proteinG * 4;
 
   // Fat: ~27% of total calories (hormonal health floor)

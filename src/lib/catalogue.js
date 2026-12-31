@@ -452,12 +452,13 @@ export const catalogue = {
    "key": "rice_pouch",
    "tier": "weekly",
    "pick": {
-    "ocado_id": "509071011",
-    "name": "M&S Microwave Basmati Rice",
+    "ocado_id": "474555011",
+    "name": "Tilda Microwave Fragrant Jasmine Rice",
     "pack": "250g",
     "price": 0.7,
-    "unit_price": "£2.8/kg",
+    "unit_price": "£4/kg",
     "price_checked_at": "2026-12-27",
+    "price_in_catalogue": 1,
     "regular_price": 0.7
    },
    "macros_per_100": {
@@ -481,25 +482,8 @@ export const catalogue = {
     "japanese",
     "mexican"
    ],
-   "notes": "70p vs £1 for Tilda. Same thing.",
-   "alternatives": [
-    {
-     "ocado_id": "36384011",
-     "name": "Tilda Microwave Pure Basmati Rice",
-     "pack": "250g",
-     "price": 1,
-     "unit_price": "£4/kg",
-     "why": "If M&S is out"
-    },
-    {
-     "ocado_id": "474555011",
-     "name": "Tilda Microwave Fragrant Jasmine Rice",
-     "pack": "250g",
-     "price": 1,
-     "unit_price": "£4/kg",
-     "why": "Thai weeks"
-    }
-   ],
+   "notes": "Jasmine and sticky rice only. No basmati (decision, 29 Dec 2026).",
+   "alternatives": [],
    "macros_estimate": {
     "kcal": 152,
     "protein": 3.2,
@@ -626,7 +610,7 @@ export const catalogue = {
    "uses": [
     "american"
    ],
-   "notes": "Ocado Large Seeded Burger Buns, 4-pack, £1.00. Not brioche.",
+   "notes": "Ocado Large Seeded Burger Buns, 4-pack, £1.00. No brioche (decision, 29 Dec 2026).",
    "alternatives": [],
    "macros_source": "estimate_unverified"
   },
@@ -1830,48 +1814,6 @@ export const catalogue = {
    "macros_source": "ocado_label",
    "freezable": false,
    "ocado_url": "https://www.ocado.com/products/522441011"
-  },
-  "lemon_juice": {
-   "key": "lemon_juice",
-   "tier": "cupboard",
-   "pick": {
-    "ocado_id": "522439011",
-    "name": "M&S Lemon Juice",
-    "pack": "250ml",
-    "price": 1.1,
-    "unit_price": "£4.4/litre",
-    "price_checked_at": "2026-12-27",
-    "regular_price": 1.1
-   },
-   "macros_per_100": {
-    "kcal": 33,
-    "protein": 1.0,
-    "carbs": 2.1,
-    "fat": 0.5,
-    "fibre": 0.5,
-    "sat": 0.1,
-    "salt": 0.08
-   },
-   "shelf_days": {
-    "unopened": 365,
-    "opened": 60,
-    "ocado_opened": 28
-   },
-   "uses": [
-    "middle_eastern",
-    "italian"
-   ],
-   "notes": "",
-   "alternatives": [],
-   "macros_estimate": {
-    "kcal": 22,
-    "protein": 0.4,
-    "carbs": 1.6,
-    "fat": 0.1
-   },
-   "macros_source": "ocado_label",
-   "freezable": false,
-   "ocado_url": "https://www.ocado.com/products/522439011"
   },
   "cumin": {
    "key": "cumin",

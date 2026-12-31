@@ -1,29 +1,27 @@
-// The first shop carries the cupboard stock-up, so its till is allowed above the weekly cap, but not without
-// limit. Past the ceiling, the stock-up items that add most to the till (over their share of this week) are
-// left out of the plan and wait for the second shop. Leaving one out means no meal this week uses it, so the
-// list still matches the meals exactly.
-import { generateWeek, mergeBlocked, excludeIngredients } from "./mealPlanner.js";
+// The first shop carries the cupboard stock-up, so its till may sit above the weekly cap: aim for about £90,
+// never past £95. The planner prices the shop as it builds the week (see buildWeek), so the till is known
+// when the plan is done. Only if a week still lands over the hard cap, which a build with no valid cheaper
+// swap can do, are stock-up items left for the second shop, as before.
+import { generateWeek, mergeBlocked, excludeIngredients, FIRST_SHOP_AIM, FIRST_SHOP_HARD } from "./mealPlanner.js";
 import { buildGroceryList } from "./groceryListGenerator.js";
 
-export const FIRST_SHOP_TILL_MAX = 90;
+export const FIRST_SHOP_TILL_MAX = FIRST_SHOP_HARD;
 
-export function generateFirstShop(targets, budgetCap, attempts, options = {}, ceiling = FIRST_SHOP_TILL_MAX, rounds = 12) {
+export function generateFirstShop(targets, budgetCap, attempts, options = {}, ceiling = FIRST_SHOP_HARD) {
   const base = options.blocked || {};
   const pushed = [];
-  let best = null;
-  for (let r = 0; r < rounds; r++) {
+  let plan = null, list = null;
+  for (let r = 0; r < 4; r++) {
     const blocked = pushed.length ? mergeBlocked(base, excludeIngredients(pushed)) : base;
-    const plan = generateWeek(targets, budgetCap, attempts, { ...options, blocked });
-    const list = buildGroceryList(plan, options.leftovers || {});
-    if (!best || list.estimatedTotal < best.till) best = { plan, till: list.estimatedTotal, pushed: [...pushed], list };
-    if (list.estimatedTotal <= ceiling) { best = { plan, till: list.estimatedTotal, pushed: [...pushed], list }; break; }
-    const next = list.items
-      .filter((i) => i.longLife && !pushed.includes(i.id))
-      .sort((a, b) => (b.estCost - b.weeklyCost) - (a.estCost - a.weeklyCost))[0];
-    if (!next) break;
-    pushed.push(next.id);
+    plan = generateWeek(targets, budgetCap, attempts, { ...options, blocked, firstShopAim: FIRST_SHOP_AIM });
+    list = buildGroceryList(plan, options.leftovers || {});
+    if (list.estimatedTotal <= ceiling) break;
+    const cands = list.items.filter((i) => i.longLife && !pushed.includes(i.id))
+      .sort((a, b) => (b.estCost - b.weeklyCost) / Math.max(1, (b.usedIn || []).length) - (a.estCost - a.weeklyCost) / Math.max(1, (a.usedIn || []).length));
+    if (!cands.length) break;
+    pushed.push(cands[0].id);
   }
-  best.plan.pushed = best.pushed;   // ingredient ids left for the second shop
-  best.plan.till = best.till;
-  return best.plan;
+  plan.pushed = pushed;   // ingredient ids left for the second shop
+  plan.till = list.estimatedTotal;
+  return plan;
 }
