@@ -1,10 +1,8 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-/* One flat colour at every edge. The old two-colour gradient was painted on an empty html and body, so
-   how it tiled depended on the page height and a grey band could show at the top or bottom. Now html is
-   navy (what the iOS status bar area and any overscroll can reveal) and body is the page colour, both
-   the full height of the screen. The app frame sits on top and paints its own safe-area strips. */
-html { background: #171A4A; }
-html, body, #root { margin: 0; height: 100%; }
-body { background: #EFEEF7; overflow: hidden; overscroll-behavior: none; }
+/* Two flat colours, no fade: the page colour, and the tab bar colour for the last 160px so the strip
+   under the home indicator can never show a different colour. No white anywhere. */
+html { background: linear-gradient(#EFEEF7 calc(100% - 160px), #E7E5F5 calc(100% - 160px)); }
+html, body, #root { margin: 0; height: 100%; height: 100dvh; }
+body { background: transparent; overflow: hidden; overscroll-behavior: none; }

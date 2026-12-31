@@ -9,7 +9,7 @@
 // Offline is the fallback, never the preference: every strategy here tries the
 // network first and only reaches for the cache when that fails.
 
-const VERSION = "zf-2";
+const VERSION = "zf-3";   // bumped so the old saved Supabase reads are deleted on the next launch
 const SHELL = `${VERSION}-shell`;   // index.html
 const ASSETS = `${VERSION}-assets`; // hashed js/css, icons, manifest
 const DATA = `${VERSION}-data`;     // Supabase reads, so the plan opens offline
@@ -88,6 +88,6 @@ self.addEventListener("fetch", (e) => {
   // Supabase reads: network first so he never sees stale data while online,
   // cached only so the plan and pantry still render with no signal.
   if (isSupabaseRead(url)) {
-    e.respondWith(networkFirst(request, DATA).catch(() => new Response("[]", { headers: { "Content-Type": "application/json" } })));
+    e.respondWith(networkFirst(new Request(request, { cache: "no-store" }), DATA).catch(() => new Response("[]", { headers: { "Content-Type": "application/json" } })));
   }
 });
