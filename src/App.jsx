@@ -442,6 +442,18 @@ function App({ session }) {
   const draftOffset = isShopped(0) ? 1 : 0;
 
   useEffect(() => { boot(); }, []);
+  // Coming back to the app after a while re-reads everything from the server, so what is on screen is never
+  // an old copy. A home-screen app resumes rather than reloads, which is how stale data used to survive.
+  const bootRef = useRef(boot); bootRef.current = boot;
+  useEffect(() => {
+    let hiddenAt = 0;
+    const onVis = () => {
+      if (document.visibilityState === "hidden") hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt > 20000) { hiddenAt = 0; bootRef.current(); }
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
   // dayIdx starts at 0 because the anchor isn't known until the profile and shop
   // history load; snap to the real day once it is, and only while viewing now.
   useEffect(() => {
@@ -507,6 +519,13 @@ function App({ session }) {
       const a = resolveAnchor({ lastShopDate: done[0]?.week_start });
       const curKey = weekStartFor(0, a), prevKey = weekStartFor(-1, a);
       const [cur, prev] = await Promise.all([store.getWeek(curKey), store.getWeek(prevKey)]);
+      // The server has no plan and no shops at all (a new account, or the data was wiped): whatever this
+      // phone kept of its own (first-shop marks, order marks, skips, frozen dates) belongs to data that no
+      // longer exists. Drop it and reload once, so it can't colour the fresh start.
+      if (!done.length && !cur?.plan && !prev?.plan) {
+        const stale = ["hv-first-shops", "hv-restart-shops", "hv-rare", "hv-skips", "hv-order", "hv-frozen", "hv-full", "hv_shop_check", "hv_pantry_check"].filter((k) => localStorage.getItem(k) !== null);
+        if (stale.length) { stale.forEach((k) => localStorage.removeItem(k)); location.reload(); return; }
+      }
       setProfile(p); setTargets(calculateTargets(p)); store.setLogZone(store.prefFrom(p, "where_am_i", "Europe/London"));
       setShopped(done);
       setWeeks((w) => ({ ...w, ...(cur?.plan ? { [curKey]: cur.plan } : {}), ...(prev?.plan ? { [prevKey]: prev.plan } : {}) }));
@@ -1447,8 +1466,10 @@ function App({ session }) {
     <div className="app" style={{ color: t.text, fontFamily: FONT }}>
       <style>{`
         *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-        html,body,#root{height:100%}
-        html,body{margin:0;background:linear-gradient(${t.ink} 50%,${t.bg} 50%);overscroll-behavior:none;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+        html,body,#root{height:100%;height:100dvh}
+        html{background:linear-gradient(${t.bg} calc(100% - 160px),var(--bar-bg) calc(100% - 160px))}
+        body{background:transparent}
+        html,body{margin:0;overscroll-behavior:none;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
         button{font-family:inherit;touch-action:manipulation}input,select,textarea{font-family:inherit;font-size:16px}
         input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid ${t.peri};outline-offset:2px}
         input,select,textarea{outline:none}
@@ -1465,16 +1486,12 @@ function App({ session }) {
            INSIDE it, and the tab bar is pinned to that frame. Nothing depends on
            100vh or 100dvh, which iOS reports differently in Safari and on the
            home screen, and that was what pushed the bottom off the screen. */
-        .app{position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden;background:${t.bg}}
+        .app{position:fixed;top:0;left:0;right:0;bottom:0;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:${t.bg}}
         .scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
-          padding-top:calc(env(safe-area-inset-top) + 8px);padding-bottom:calc(24px + var(--toast-h,0px))}
-        /* iOS draws white clock text over the page when installed (black-translucent),
-           so the strip under the status bar is navy. It only exists on a notched phone. */
-        .cap{position:absolute;top:0;left:0;right:0;height:env(safe-area-inset-top);background:${t.ink};z-index:140;pointer-events:none}
-        .cap:before{content:"";position:absolute;left:0;right:0;top:-2px;height:2px;background:${t.ink}}
+          padding-top:calc(env(safe-area-inset-top) + 8px);padding-bottom:calc(24px + var(--bar-h) + var(--toast-h,0px))}
         .tile{background:${t.card};border-radius:24px;box-shadow:${t.shadow};padding:16px;position:relative;overflow:hidden}
         .tile.ink{background:linear-gradient(160deg,${t.ink2},${t.ink});color:#fff}
-        .bar{flex:none;box-sizing:border-box;height:var(--bar-h);padding:0 6px env(safe-area-inset-bottom);background:var(--bar-bg);border-top:1px solid #D5D2EA;display:grid;grid-template-columns:repeat(5,1fr);align-items:start;position:relative;z-index:150}
+        .bar{position:fixed;left:0;right:0;bottom:0;box-sizing:border-box;height:var(--bar-h);padding:0 6px env(safe-area-inset-bottom);background:var(--bar-bg);border-top:1px solid #D5D2EA;display:grid;grid-template-columns:repeat(5,1fr);align-items:start;position:relative;z-index:150}
         .bar button.tab{background:none;border:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:56px;margin-top:1px;font-size:11px;font-weight:600;color:${t.dim};position:relative}
         .bar button.tab[aria-current]{color:${t.peri}}
         .bar button.tab[aria-current]:after{content:"";position:absolute;bottom:2px;width:5px;height:5px;border-radius:3px;background:${t.peri}}
@@ -1487,7 +1504,6 @@ function App({ session }) {
         .seg button[aria-pressed="true"]{background:#fff;color:${t.text};box-shadow:0 1px 3px rgba(23,26,74,.14)}
         .il{display:block;width:100%;height:100%}
         @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}`}</style>
-      <div className="cap" aria-hidden="true" />
 
       {toast && (
         <div style={{ position: "fixed", bottom: "calc(var(--bar-h) + 8px)", left: 0, right: 0, zIndex: 300, display: "flex", justifyContent: "center", pointerEvents: "none" }}>
