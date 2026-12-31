@@ -36,7 +36,7 @@ export default async function handler(req, res) {
       return { days };
     },
     async fetchShops(since) {
-      const { data, error } = await db.from("grocery_shops").select("shop_date,estimated_total,actual_total").eq("user_id", ZOPRO_USER_ID).gte("shop_date", since);
+      const { data, error } = await db.from("grocery_shops").select("shop_date,created_at,estimated_total,actual_total,kind:items->>kind").eq("user_id", ZOPRO_USER_ID).gte("shop_date", since);
       if (error) throw error;
       return data;
     },

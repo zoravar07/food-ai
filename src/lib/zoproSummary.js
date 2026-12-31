@@ -80,15 +80,21 @@ export async function zoproSummary({ method, headers = {} }, deps, now = new Dat
 
   // spend: calendar week (Monday first) and calendar month in the zone he is in
   const weekFrom = weekStartOf(today), monthFrom = monthStartOf(today);
-  const shops = (await deps.fetchShops(monthFrom < weekFrom ? monthFrom : weekFrom)) || [];
+  const lastMonthFrom = monthStartOf(addDays(monthFrom, -1));
+  const shops = (await deps.fetchShops(lastMonthFrom)) || [];
   const spent = (since) => r2(shops.filter((s) => String(s.shop_date).slice(0, 10) >= since && String(s.shop_date).slice(0, 10) <= today)
     .reduce((t, s) => t + (Number(s.actual_total ?? s.estimated_total) || 0), 0));
   const weekSpend = spent(weekFrom), monthSpend = spent(monthFrom);
+  const lastMonthSpend = r2(shops.filter((x) => String(x.shop_date).slice(0, 10) >= lastMonthFrom && String(x.shop_date).slice(0, 10) < monthFrom)
+    .reduce((t, x) => t + (Number(x.actual_total ?? x.estimated_total) || 0), 0));
+  const upToday = shops.filter((x) => String(x.shop_date).slice(0, 10) <= today).sort((a, b) => String(b.shop_date).localeCompare(String(a.shop_date)) || String(b.created_at || "").localeCompare(String(a.created_at || "")));
+  const lastShop = upToday[0] ? { date: String(upToday[0].shop_date).slice(0, 10), kind: ["first", "restart", "normal"].includes(upToday[0].kind) ? upToday[0].kind : "normal",
+    total_gbp: r2(upToday[0].actual_total ?? upToday[0].estimated_total), from_receipt: upToday[0].actual_total != null } : null;
   const weekMeals = meals.filter((x) => x.date >= weekFrom && x.date <= today);
   const homeMeals = weekMeals.filter((x) => !x.category.startsWith("out_")).length;
   const outs = meals.filter((x) => x.date >= weekFrom && x.date <= today && x.category.startsWith("out_"));
   const spend = {
-    this_week_gbp: weekSpend, this_month_gbp: monthSpend, budget_cap_gbp: Number(profile?.budget_cap) || 65,
+    this_week_gbp: weekSpend, this_month_gbp: monthSpend, last_month_gbp: lastMonthSpend, shops_this_month: upToday.filter((x) => String(x.shop_date).slice(0, 10) >= monthFrom).length, last_shop: lastShop, budget_cap_gbp: Number(profile?.budget_cap) || 65,
     cost_per_meal_gbp: homeMeals ? r2(weekSpend / homeMeals) : null,
     eat_outs_this_week: { total: outs.length, healthy: outs.filter((x) => x.category === "out_healthy").length, unhealthy: outs.filter((x) => x.category === "out_unhealthy").length },
   };

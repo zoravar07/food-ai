@@ -15,6 +15,7 @@ import * as store from "./lib/store.js";
 import { DAY_NAMES, DAY_NAMES_LONG, iso, weekStartFor, dateForDay, weekLabel,
          todayIndex, dayOffsetToday, daysFrom, resolveAnchor } from "./lib/weeks.js";
 import { shopView } from "./lib/shopView.js";
+import { shopRecord, shopKind, shopLines, shopSpend, hasActual, byMonth, monthTotal, SHOP_KINDS } from "./lib/shopLog.js";
 import * as ops from "./lib/weekOps.js";
 import { engineState, toPlan } from "./lib/flexApp.js";
 import { PORTIONS, SCOOPED, CHECK_LEVELS, fullOf, addDays as addDaysIso } from "./lib/quantities.js";
@@ -127,7 +128,7 @@ function RecipePage({ meal, from, onBack, hob = {}, onHob = () => {} }) {
         <Parallax scrollRef={sc} style={{ height: "100%", filter: "drop-shadow(0 12px 18px rgba(0,0,0,.3))" }}><Illus kind={mealKind(meal)} id="recipe" /></Parallax>
       </div>
 
-      <div style={{ padding: "18px 16px 0", paddingBottom: "calc(env(safe-area-inset-bottom) + 60px)", maxWidth: 560, margin: "0 auto" }}>
+      <div style={{ padding: "18px 16px 0", paddingBottom: "calc(env(safe-area-inset-bottom) + 60px + var(--toast-h, 0px))", maxWidth: 560, margin: "0 auto" }}>
         <div style={{ fontSize: 14, color: t.soft, marginBottom: 4 }}>{meal.slot}{meal.time ? `, ${meal.time} minutes` : ""}</div>
         <h1 style={{ fontSize: 27, fontWeight: 600, letterSpacing: "-.025em", margin: "0 0 14px", lineHeight: 1.15, textWrap: "balance" }}>{meal.name}</h1>
         {r?.blurb && <p style={{ fontSize: 16, lineHeight: 1.55, margin: "0 0 18px", color: t.soft }}>{r.blurb}</p>}
@@ -311,6 +312,7 @@ function App({ session }) {
   const [logSheet, setLogSheet] = useState(false);       // the centre + button
   const [ateOutNum, setAteOutNum] = useState({ kcal: "", protein: "" });
   const [undoStack, setUndoStack] = useState([]);   // most recent undoable action first
+  const toastTimer = useRef(null), toastEl = useRef(null);
   const undoRef = useRef([]);                      // same list, readable synchronously
   const [undoIdx, setUndoIdx] = useState(0);       // which change the arrows are parked on
   const [pantryCheck, setPantryCheck] = useState(null);
@@ -337,6 +339,9 @@ function App({ session }) {
     try { localStorage.setItem("hv-first-shops", JSON.stringify(next)); } catch {}
     return next;
   });
+  // Weeks started as a "Big restart shop", so the shop record says so.
+  const markRestart = (key, on) => { try { const ks = JSON.parse(localStorage.getItem("hv-restart-shops") || "[]").filter((k) => k !== key); localStorage.setItem("hv-restart-shops", JSON.stringify(on ? [...ks, key] : ks)); } catch {} };
+  const isRestart = (key) => { try { return JSON.parse(localStorage.getItem("hv-restart-shops") || "[]").includes(key); } catch { return false; } };
   // The date the groceries ARRIVE. The plan, the shelf-life order and "use by" all count from it.
   const [deliveryDate, setDeliveryDate] = useState(() => iso(new Date(Date.now() + 86400000)));
   // Order marks ("substituted") per shop, kept on this device like Skip. "Not available" is Skip.
@@ -571,8 +576,17 @@ function App({ session }) {
       setUndoIdx(0);   // a new change always lands as the newest
 
     }
-    setTimeout(() => setToast((cur) => (cur?.msg === msg ? null : cur)), undo ? 9000 : 2600);
+    // One toast at a time: a new action replaces the old one and restarts the 5 s clock.
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 5000);
   }, []);
+
+  // While a toast shows, --toast-h is its height, so pages and sheets leave that much room above the tab bar
+  // and nothing they hold ends up hidden behind the pill. 0 when there is no toast.
+  useEffect(() => {
+    const h = toast && toastEl.current ? Math.ceil(toastEl.current.getBoundingClientRect().height) + 16 : 0;
+    document.documentElement.style.setProperty("--toast-h", `${h}px`);
+  }, [toast]);
 
   /** Rewind to the selected change: undo everything from the newest back to and
    *  including it, newest first. Deliberately not a cherry-pick — each undo
@@ -580,6 +594,7 @@ function App({ session }) {
    *  would write stale data over them, which is the exact clobbering this app
    *  has been cleared of. Stepping back picks how far to rewind, not what to skip. */
   const rewind = useCallback(async (upto) => {
+    clearTimeout(toastTimer.current);
     setToast(null);
     const entries = undoRef.current.slice(0, upto + 1);
     undoRef.current = undoRef.current.slice(upto + 1);
@@ -836,6 +851,7 @@ function App({ session }) {
       }
       const opts = { ...interpretRules(rules), blocked: blockedFor(profile, todayKey), days: daysFrom(todayKey), out: plannedOutFor(todayKey), home: homeForPlan(), lastFish: lastFishFor(todayKey), settings: settingsFor(todayKey), ...(await tillOpts(restart)) };
       markFirst(todayKey, !opts.steady);
+      markRestart(todayKey, restart);
       const p = opts.steady ? generateWeek(tg, cap, 60, opts) : generateFirstShop(tg, cap, 60, opts);
       noteRare(todayKey, p);
       if (p.pushed?.length) flash(`First shop kept under £90: ${p.pushed.map((id) => (allIngredients.find((x) => x.id === id)?.name || id).toLowerCase()).join(", ")} wait for the second shop`);
@@ -1171,11 +1187,15 @@ function App({ session }) {
   async function doGroceriesDone(picked) {
     // Snapshot before stocking so undo can restore quantities, not wipe rows.
     const priorStock = pantry.map((p) => ({ ...p }));
+    let savedShop = null;
     try {
       await store.stockPantryFromShop(picked, iso(new Date()));
       // The amount at Delivered is what "most / half / a bit" is measured against before the next shop.
       try { const rows = await store.getPantry(); const m = { ...fullMap }; for (const it of picked) { const r = rows.find((x) => x.ingredient_id === it.id); if (r && SCOOPED.has(it.id)) m[it.id] = Number(r.quantity); } putFull(m); } catch {}
-      try { await store.saveShop(iso(new Date()), picked, picked.reduce((a, i) => a + i.estCost, 0)); } catch {}
+      try {
+        const kind = isRestart(shopKey) ? "restart" : (shopped.length === 0 || (shopped.length === 1 && shopKey === shopped[0].week_start) || firstKeys.includes(shopKey)) ? "first" : "normal";
+        savedShop = await store.saveShop(iso(new Date()), shopRecord(kind, picked), picked.reduce((a, i) => a + i.estCost, 0));
+      } catch (e) { console.error("shop record failed:", e); }
       await loadPantry();
     } catch (e) {
       // Don't fail silently — an invisible error here looks like "nothing happened".
@@ -1198,6 +1218,7 @@ function App({ session }) {
       // The shop is undone in full: the week stops counting as bought, and the
       // Shop tab goes back to it rather than stranding you on next week.
       try { await store.unmarkWeekShopped(shopDate, shopKey); await loadShopped(); } catch {}
+      if (savedShop?.id) { try { await store.deleteShop(savedShop.id); } catch {} }   // the shop never happened, so its record goes too
       setShopOffset(shopOffset);
       // Undo used to delete the pantry rows outright, so 300g of chicken you
       // already had before the shop vanished with it. Put back what was there.
@@ -1446,7 +1467,7 @@ function App({ session }) {
            home screen, and that was what pushed the bottom off the screen. */
         .app{position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden;background:${t.bg}}
         .scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
-          padding-top:calc(env(safe-area-inset-top) + 8px);padding-bottom:24px}
+          padding-top:calc(env(safe-area-inset-top) + 8px);padding-bottom:calc(24px + var(--toast-h,0px))}
         /* iOS draws white clock text over the page when installed (black-translucent),
            so the strip under the status bar is navy. It only exists on a notched phone. */
         .cap{position:absolute;top:0;left:0;right:0;height:env(safe-area-inset-top);background:${t.ink};z-index:140;pointer-events:none}
@@ -1469,11 +1490,11 @@ function App({ session }) {
       <div className="cap" aria-hidden="true" />
 
       {toast && (
-        <div style={{ position: "fixed", bottom: "calc(var(--bar-h) + 12px)", left: 12, right: 12, zIndex: 300, display: "flex", justifyContent: "center" }}>
-          <div style={{ background: t.cardHi, border: `1px solid ${t.line}`, color: t.text, padding: "11px 16px", borderRadius: 20, fontSize: 14, fontWeight: 600, display: "flex", alignItems: "center", gap: 14, boxShadow: "0 12px 32px rgba(23,26,74,.22)" }}>
-            {toast.msg}
+        <div style={{ position: "fixed", bottom: "calc(var(--bar-h) + 8px)", left: 0, right: 0, zIndex: 300, display: "flex", justifyContent: "center", pointerEvents: "none" }}>
+          <div ref={toastEl} role="status" style={{ pointerEvents: "auto", maxWidth: "calc(100% - 24px)", background: t.cardHi, border: `1px solid ${t.line}`, color: t.text, padding: "7px 8px 7px 16px", borderRadius: 100, fontSize: 13.5, lineHeight: 1.35, fontWeight: 600, display: "flex", alignItems: "center", gap: 8, boxShadow: "0 8px 24px rgba(23,26,74,.22)" }}>
+            <span>{toast.msg}</span>
             {toast.undo && <button onClick={runUndo}
-              style={{ background: "none", border: "none", color: t.peri, fontWeight: 700, fontSize: 14 }}>Undo</button>}
+              style={{ background: "none", border: "none", color: t.peri, fontWeight: 700, fontSize: 14, padding: "8px 10px", minHeight: 36, flex: "none" }}>Undo</button>}
           </div>
         </div>
       )}
@@ -1772,7 +1793,10 @@ function App({ session }) {
 
         {(tab === "groceries" || tab === "pantry") && (
           <>
-            <h1 style={{ fontSize: 32, fontWeight: 600, letterSpacing: "-.03em", margin: "6px 0 14px" }}>Shop</h1>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", margin: "6px 0 14px" }}>
+              <h1 style={{ fontSize: 32, fontWeight: 600, letterSpacing: "-.03em", margin: 0 }}>Shop</h1>
+              <Btn size="sm" kind="solid" onClick={() => setTab("shops")}>Past shops</Btn>
+            </div>
             <div className="seg" role="group" aria-label="Shop view">
               <button aria-pressed={tab === "groceries"} onClick={() => setTab("groceries")}>To buy</button>
               <button aria-pressed={tab === "pantry"} onClick={() => setTab("pantry")}>In the kitchen</button>
@@ -2046,10 +2070,10 @@ function App({ session }) {
                       ? { background: "rgba(194,65,59,.09)", border: `1.5px solid ${t.coral}`, borderRadius: 20, padding: "13px 14px" }
                       : { background: t.card, border: `1px solid ${sec.key === "low" ? "rgba(168,88,15,.4)" : t.line}`, borderRadius: 20, padding: "13px 14px" }}>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 10 }}>
-                        <span style={{ fontSize: 15.5, fontWeight: 600, textDecoration: sec.key === "out" ? "line-through" : "none", textDecorationColor: t.coral }}>{it.name}</span>
+                        <span style={{ flex: "1 1 45%", minWidth: 0, fontSize: 15.5, fontWeight: 600, textDecoration: sec.key === "out" ? "line-through" : "none", textDecorationColor: t.coral }}>{it.name}</span>
                         {sec.key === "out"
                           ? <span style={{ fontSize: 12, fontWeight: 700, color: "#fff", background: t.coral, borderRadius: 100, padding: "3px 10px" }}>Ran out</span>
-                          : <span style={{ fontSize: 13.5, color: sec.key === "low" ? t.amber : t.soft, fontWeight: sec.key === "low" ? 700 : 400, fontVariantNumeric: "tabular-nums" }}>
+                          : <span style={{ flex: "1 1 50%", minWidth: 0, textAlign: "right", fontSize: 13.5, color: sec.key === "low" ? t.amber : t.soft, fontWeight: sec.key === "low" ? 700 : 400, fontVariantNumeric: "tabular-nums" }}>
                               {sec.key === "low" ? "Low: " : ""}{it.category === "cupboard" ? "Have it" : `${kitchenAmount(it.ingredient_id, Math.round(Number(it.quantity)))}${SCOOPED.has(it.ingredient_id) ? " (estimate)" : ""}`}{it.purchased_on ? ` · in ${new Date(it.purchased_on + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""}{frozen[it.ingredient_id] ? " · frozen" : ""}
                             </span>}
                       </div>
@@ -2069,6 +2093,8 @@ function App({ session }) {
         )}
 
         {/* ---------- AI ---------- */}
+        {tab === "shops" && <PastShops store={store} flash={flash} onBack={() => setTab("groceries")} />}
+
         {tab === "ai" && (
           <div style={{ display: "flex", flexDirection: "column", minHeight: "calc(100dvh - env(safe-area-inset-top) - var(--nav-h) - 140px)" }}>
             <Btn size="sm" kind="ghost" onClick={() => setTab("plan")} style={{ marginBottom: 10 }}>Back</Btn>
@@ -2305,7 +2331,7 @@ function App({ session }) {
       <nav className="bar" aria-label="Main">
         {[...TABS_L, null, ...TABS_R].map((x, i) => x ? (
           <button key={x.id} className="tab" onClick={() => setTab(x.id)}
-            aria-current={(tab === x.id || (x.id === "groceries" && tab === "pantry")) ? "page" : undefined}>
+            aria-current={(tab === x.id || (x.id === "groceries" && (tab === "pantry" || tab === "shops"))) ? "page" : undefined}>
             <Icon name={x.icon} size={24} /><span>{x.label}</span>
           </button>
         ) : (
@@ -2373,7 +2399,7 @@ function Modal({ title, body, children, onClose, extra }) {
   // Never taller than 85% of the screen, and always inside the safe areas: the text scrolls inside the sheet
   // and the buttons stay in view.
   return (
-    <div onClick={onClose} style={{ position: "fixed", inset: "env(safe-area-inset-top) 0 var(--bar-h) 0", background: "rgba(23,26,74,.45)", zIndex: 250, display: "flex", alignItems: "flex-end", justifyContent: "center", padding: "0 10px 10px" }}>
+    <div onClick={onClose} style={{ position: "fixed", inset: "env(safe-area-inset-top) 0 var(--bar-h) 0", background: "rgba(23,26,74,.45)", zIndex: 250, display: "flex", alignItems: "flex-end", justifyContent: "center", padding: "0 10px calc(10px + var(--toast-h, 0px))" }}>
       <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}
         style={{ background: t.panel, borderRadius: 32, width: "100%", maxWidth: 440, maxHeight: "min(85dvh, 100%)", display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 -8px 40px rgba(23,26,74,.25)" }}>
         <div style={{ overflowY: "auto", overscrollBehavior: "contain", padding: "22px 22px 6px", flex: "1 1 auto", minHeight: 0 }}>
@@ -2414,6 +2440,91 @@ function ManualSheet({ date, snack, onClose, onSave }) {
         </div>
       </div>
     </Modal>
+  );
+}
+
+
+/* ---------------- past shops ---------------- */
+const gbp = (n) => `£${(Number(n) || 0).toFixed(2)}`;
+function PastShops({ store, flash, onBack }) {
+  const [rows, setRows] = useState(null);
+  const [open, setOpen] = useState(null);
+  const [draft, setDraft] = useState("");
+  const load = useCallback(async () => { try { setRows(await store.getShopHistory(500)); } catch { setRows([]); flash("Couldn't load past shops"); } }, [store, flash]);
+  useEffect(() => { load(); }, [load]);
+
+  const thisMonth = iso(new Date()).slice(0, 7);
+  const months = rows ? byMonth(rows) : [];
+  const monthName = (m) => new Date(`${m}-15T12:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  const monthShops = rows ? rows.filter((r) => String(r.shop_date).slice(0, 7) === thisMonth).length : 0;
+
+  async function saveActual(row, clear) {
+    try { await store.setShopActual(row.id, clear ? null : draft.trim() === "" ? null : draft.replace(/[£,\s]/g, "")); await load(); flash(clear || draft.trim() === "" ? "Back to the estimate" : "Receipt total saved"); }
+    catch (e) { flash((e && e.message) || "Couldn't save that. Try again."); }
+  }
+
+  return (
+    <>
+      <Btn size="sm" kind="ghost" onClick={onBack} style={{ marginBottom: 10 }}>Back to Shop</Btn>
+      <h1 style={{ fontSize: 32, fontWeight: 600, letterSpacing: "-.03em", margin: "0 0 14px" }}>Past shops</h1>
+      <div className="tile ink" style={{ marginBottom: 18 }}>
+        <div style={{ fontSize: 13, color: "rgba(196,198,238,.85)" }}>{monthName(thisMonth)}</div>
+        <div style={{ fontSize: 36, fontWeight: 600, letterSpacing: "-.03em", fontVariantNumeric: "tabular-nums", margin: "2px 0" }}>{gbp(rows ? monthTotal(rows, thisMonth) : 0)}</div>
+        <div style={{ fontSize: 13, color: "rgba(196,198,238,.85)" }}>{monthShops} shop{monthShops === 1 ? "" : "s"} this month. The receipt total counts where you've typed one, the estimate where you haven't.</div>
+      </div>
+      {rows === null && <Empty>Loading…</Empty>}
+      {rows && !rows.length && <Empty>No shops yet. Each time you tap Delivered, the shop is saved here.</Empty>}
+      {months.map((g) => (
+        <div key={g.month} style={{ marginBottom: 18 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", margin: "0 4px 8px" }}>
+            <span style={{ fontSize: 17, fontWeight: 600, letterSpacing: "-.01em" }}>{monthName(g.month)}</span>
+            <span style={{ fontSize: 14, color: t.soft, fontVariantNumeric: "tabular-nums" }}>{gbp(g.total)}</span>
+          </div>
+          <div className="stack">
+            {g.shops.map((r) => {
+              const isOpen = open === r.id, lines = shopLines(r);
+              return (
+                <div key={r.id} className="tile" style={{ padding: 0 }}>
+                  <button onClick={() => { setOpen(isOpen ? null : r.id); setDraft(hasActual(r) ? String(r.actual_total) : ""); }} aria-expanded={isOpen}
+                    style={{ display: "flex", width: "100%", alignItems: "center", gap: 10, padding: "14px 16px", background: "none", border: "none", font: "inherit", color: t.text, textAlign: "left", minHeight: 56 }}>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ display: "block", fontSize: 15.5, fontWeight: 600 }}>{new Date(String(r.shop_date).slice(0, 10) + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</span>
+                      <span style={{ display: "block", fontSize: 12.5, color: t.soft, marginTop: 2 }}>{SHOP_KINDS[shopKind(r)]} · {lines.length} item{lines.length === 1 ? "" : "s"}</span>
+                    </span>
+                    <span style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
+                      <span style={{ display: "block", fontSize: 16, fontWeight: 700 }}>{gbp(shopSpend(r))}</span>
+                      <span style={{ display: "block", fontSize: 12, color: hasActual(r) ? t.teal : t.dim }}>{hasActual(r) ? "receipt" : "estimate"}</span>
+                    </span>
+                  </button>
+                  {isOpen && (
+                    <div style={{ padding: "0 16px 16px", borderTop: `1px solid ${t.line}` }}>
+                      <div style={{ padding: "10px 0 4px" }}>
+                        {lines.map((l, i) => (
+                          <div key={i} style={{ display: "flex", gap: 10, padding: "6px 0", fontSize: 14, alignItems: "baseline" }}>
+                            <span style={{ flex: 1, minWidth: 0 }}>{l.name}{l.qty && <span style={{ color: t.soft }}>, {l.qty}</span>}</span>
+                            <span style={{ fontVariantNumeric: "tabular-nums", color: t.soft }}>{gbp(l.price)}</span>
+                          </div>
+                        ))}
+                        <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 0 0", fontSize: 14, fontWeight: 700, borderTop: `1px solid ${t.line}`, marginTop: 6 }}>
+                          <span>Estimated total</span><span style={{ fontVariantNumeric: "tabular-nums" }}>{gbp(r.estimated_total)}</span>
+                        </div>
+                      </div>
+                      <label htmlFor={`act-${r.id}`} style={{ fontSize: 12, fontWeight: 700, color: t.peri, display: "block", margin: "10px 0 4px" }}>Actual total from the Ocado receipt (optional)</label>
+                      <div style={{ display: "flex", gap: 8 }}>
+                        <input id={`act-${r.id}`} inputMode="decimal" placeholder="e.g. 61.40" value={draft} onChange={(e) => setDraft(e.target.value)}
+                          style={{ flex: 1, minWidth: 0, font: "inherit", fontSize: 16, padding: "10px 12px", borderRadius: 14, border: `1.5px solid ${t.line}`, background: "#fff", color: t.text, boxSizing: "border-box" }} />
+                        <Btn kind="primary" size="md" onClick={() => saveActual(r, false)}>Save</Btn>
+                      </div>
+                      {hasActual(r) && <Btn size="sm" kind="ghost" style={{ marginTop: 8 }} onClick={() => { setDraft(""); saveActual(r, true); }}>Use the estimate instead</Btn>}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </>
   );
 }
 

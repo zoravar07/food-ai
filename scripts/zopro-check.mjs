@@ -88,7 +88,7 @@ ok(slotKey("Breakfast") === "breakfast" && slotKey("Extra 1") === "snack" && slo
   // seven days: Mon hit, Tue not logged, Wed hit (today, partly), Sun miss, Sat hit
   const day = (d, protein, over = {}) => sRow(`m-${d}-${protein}`, `${d}T12:00:00Z`, { protein, ...over });
   const rows = [day("2027-02-03", 120), day("2027-02-03", 55, { meal_name: "dinner two", category: "home" }), day("2027-02-01", 175), day("2027-01-31", 100), day("2027-01-30", 180), day("2027-01-29", 40, { category: "out_unhealthy", meal_name: "Pizza" }), day("2027-01-29", 40, { category: "out_healthy", meal_name: "Poke" })];
-  const sum = await get(sdeps(rows, [{ shop_date: "2027-02-01", estimated_total: 60, actual_total: 58.5 }, { shop_date: "2027-01-12", estimated_total: 70, actual_total: null }, { shop_date: "2027-01-05", actual_total: 99 }], { days: { "2027-02-03": [{ slot: "Lunch", name: "Chicken rice bowl", time: 15 }, { slot: "Dinner", name: "Eating out", eatOut: true, time: 0 }] } }));
+  const sum = await get(sdeps(rows, [{ shop_date: "2027-02-01", estimated_total: 60, actual_total: 58.5, kind: "restart" }, { shop_date: "2027-01-12", estimated_total: 70, actual_total: null }, { shop_date: "2027-01-05", actual_total: 99 }], { days: { "2027-02-03": [{ slot: "Lunch", name: "Chicken rice bowl", time: 15 }, { slot: "Dinner", name: "Eating out", eatOut: true, time: 0 }] } }));
   const b = sum.body;
   ok(b.today.so_far.protein_g === 175 && b.today.protein_left_g === 0, `summary: today's protein so far and left (${b.today.so_far.protein_g}, ${b.today.protein_left_g})`);
   ok(b.today.planned_meals[0].name === "Chicken rice bowl" && b.today.planned_meals[0].cook_minutes === 15 && b.today.eaten_so_far.length === 2, "summary: planned meals with cook minutes, and what was eaten");
@@ -99,6 +99,8 @@ ok(slotKey("Breakfast") === "breakfast" && slotKey("Extra 1") === "snack" && slo
   ok(t7.distinct_meals === 5, `summary: distinct meals leave eat-outs out (${t7.distinct_meals})`);
   ok(b.trends.last_30_days.days === 30 && b.trends.last_7_days.days === 7, "summary: both windows present");
   ok(b.spend.this_week_gbp === 58.5 && b.spend.this_month_gbp === 58.5 && b.spend.budget_cap_gbp === 65, `summary: spend uses the actual total when there is one (${JSON.stringify(b.spend)})`);
+  ok(b.spend.last_month_gbp === 169 && b.spend.shops_this_month === 1, `summary: last month's spend and this month's shop count (${b.spend.last_month_gbp}, ${b.spend.shops_this_month})`);
+  ok(b.spend.last_shop?.date === "2027-02-01" && b.spend.last_shop.kind === "restart" && b.spend.last_shop.total_gbp === 58.5 && b.spend.last_shop.from_receipt === true, `summary: last shop ${JSON.stringify(b.spend.last_shop)}`);
   ok(b.spend.cost_per_meal_gbp === 19.5, `summary: cost per meal is the week's spend over its home meals (${b.spend.cost_per_meal_gbp})`);
   ok(b.spend.eat_outs_this_week.total === 0, "summary: eat-outs are counted from this Monday only");
   ok(weekStartOf("2027-02-03") === "2027-02-01" && weekStartOf("2027-02-07") === "2027-02-01", "summary: weeks start on Monday");

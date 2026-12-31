@@ -149,3 +149,9 @@ Known problems: in the gate's costing most weeks still drop 1 or 2 meals to hold
 - Re-flow: `weekOps.settle` replaces the silent re-flow. A move or swap changes only itself and its swap partner. If food would go past its date elsewhere, a "reflow" Heads up lists the exact moves; Apply or Undo (`chooseOption(..., "accept")`, App `chooseWarn` "undo"). `scripts/reflow-check.mjs` covers it.
 - `npm run check` now takes under a minute. Gate runs 100 weeks per freezer and reports planning time and first-shop till.
 - Known: flex-check fails about 1 run in 50 on "offered as covered but the free food does not cover it" (not reproduced on demand). The "salmon and prawns, not both" rule was dropped: both are in the week.
+
+## 7. Update, 31 Dec 2026: toast, layout, shop log
+
+- Toast: a small pill above the tab bar. Only the pill takes taps. One at a time, gone after 5 s. While it shows, `--toast-h` is set on the root so the page, sheets (`Modal`) and recipe page leave room for it.
+- Shop log: Delivered writes a `grocery_shops` row. No migration: `items` holds `{ kind, lines }` (kind is first, restart or normal), old rows are plain arrays and read as normal. `src/lib/shopLog.js` reads both. Past shops (Shop tab, top right) lists by month, shows items, takes the receipt total (`actual_total`). Undoing Delivered deletes the row.
+- Zopro summary spend adds `last_month_gbp`, `shops_this_month`, `last_shop`. Receipt total wins over the estimate everywhere.

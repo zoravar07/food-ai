@@ -459,19 +459,35 @@ export async function getLogsForRange(startDate, endDate) {
 
 // ---------- Grocery shops ----------
 export async function saveShop(shopDate, items, estimatedTotal) {
-  const row = { shop_date: shopDate, items, estimated_total: estimatedTotal };
-  if (!supabase) { memory.shops.unshift(row); return row; }
+  const row = { shop_date: shopDate, items, estimated_total: Math.round(estimatedTotal * 100) / 100 };
+  if (!supabase) { const r = { id: `local-${Date.now()}-${memory.shops.length}`, actual_total: null, created_at: new Date().toISOString(), ...row }; memory.shops.unshift(r); return r; }
   const { data, error } = await supabase.from("grocery_shops").insert(row).select().single();
   if (error) throw error;
   return data;
 }
 
-export async function getShopHistory(limit = 12) {
-  if (!supabase) return memory.shops;
+export async function getShopHistory(limit = 500) {
+  if (!supabase) return memory.shops.slice(0, limit);
   const { data, error } = await supabase
-    .from("grocery_shops").select("*").order("shop_date", { ascending: false }).limit(limit);
+    .from("grocery_shops").select("*").order("shop_date", { ascending: false }).order("created_at", { ascending: false }).limit(limit);
   if (error) throw error;
   return data || [];
+}
+
+/** The real till total from the receipt. null clears it, so the estimate counts again. */
+export async function setShopActual(id, actual) {
+  const value = actual == null ? null : Math.round(Number(actual) * 100) / 100;
+  if (value !== null && !(value >= 0)) throw new Error("That isn't a total");
+  if (!supabase) { const r = memory.shops.find((x) => x.id === id); if (r) r.actual_total = value; return r; }
+  const { data, error } = await supabase.from("grocery_shops").update({ actual_total: value }).eq("id", id).select().single();
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteShop(id) {
+  if (!supabase) { memory.shops = memory.shops.filter((x) => x.id !== id); return; }
+  const { error } = await supabase.from("grocery_shops").delete().eq("id", id);
+  if (error) throw error;
 }
 
 // ---------- Pantry (leftover stock between weeks) ----------
