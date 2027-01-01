@@ -40,11 +40,11 @@ export function MealSheet({ ui, state, at, onDo, onClose }) {
           <>
             <Row t={t} title="Move to another day or slot" sub="Whatever is there swaps into this place." onClick={() => setView("move")} />
             <Row t={t} title="Swap with another planned meal" onClick={() => setView("swap")} />
-            <Row t={t} title="Eaten out" sub="Its food stays in the kitchen." onClick={() => go((s, o) => o.eatOut(s, at))} />
-            <Row t={t} title="Home packet instead" sub={packets ? "Takes one from the freezer. Its food stays in the kitchen." : "None left in the freezer. I will offer something simple."} onClick={() => go((s, o) => o.homePacket(s, at))} />
-            <Row t={t} title="Skip, not hungry" sub="Its food stays in the kitchen." onClick={() => go((s, o) => o.skip(s, at))} />
-            <Row t={t} title="Something simple instead" sub="Made from what is in the kitchen." onClick={() => setView("simple")} />
-            <Row t={t} title="Replace with another meal" sub="Only meals the kitchen can make." onClick={() => setView("replace")} />
+            <Row t={t} title="Eaten out" sub="Its food stays in Pantry." onClick={() => go((s, o) => o.eatOut(s, at))} />
+            <Row t={t} title="Home packet instead" sub={packets ? "Takes one from the freezer. Its food stays in Pantry." : "None left in the freezer. I will offer something simple."} onClick={() => go((s, o) => o.homePacket(s, at))} />
+            <Row t={t} title="Skip, not hungry" sub="Its food stays in Pantry." onClick={() => go((s, o) => o.skip(s, at))} />
+            <Row t={t} title="Something simple instead" sub="Made from what is in Pantry." onClick={() => setView("simple")} />
+            <Row t={t} title="Replace with another meal" sub="Only meals Pantry can make." onClick={() => setView("replace")} />
           </>
         ) : (
           <>
@@ -100,8 +100,8 @@ export function MealSheet({ ui, state, at, onDo, onClose }) {
     const ok = c.covered.filter((x) => ids.has(x.id)), borrow = c.borrow.filter((b) => ids.has(b.tpl.id));
     body = (
       <div style={{ display: "grid", gap: 8 }}>
-        {ok.length === 0 && borrow.length === 0 && <div style={{ fontSize: 14, color: t.soft }}>The kitchen cannot make any of the simple meals right now.</div>}
-        {ok.map((x) => <Row key={x.id} t={t} title={x.name} sub={`${x.time} min. From what is free in the kitchen.`} onClick={() => go((s, o) => o.simpleInstead(s, at, x.id))} />)}
+        {ok.length === 0 && borrow.length === 0 && <div style={{ fontSize: 14, color: t.soft }}>Pantry cannot make any of the simple meals right now.</div>}
+        {ok.map((x) => <Row key={x.id} t={t} title={x.name} sub={`${x.time} min. From what is free in Pantry.`} onClick={() => go((s, o) => o.simpleInstead(s, at, x.id))} />)}
         {borrow.map((b) => <Row key={b.tpl.id} t={t} title={b.tpl.name} sub={`Uses food held for ${[...new Set(b.takes.flatMap((x) => (x.from || []).map((f) => `${dayLabel(state, f.di)} ${f.slot.toLowerCase()}`)))].join(" and ")}. I will swap that meal for one the kitchen still covers.`} onClick={() => go((s, o) => o.simpleInstead(s, at, b.tpl.id))} />)}
       </div>
     );
@@ -111,8 +111,8 @@ export function MealSheet({ ui, state, at, onDo, onClose }) {
     const ok = c.covered.filter((x) => !ids.has(x.id)), borrow = c.borrow.filter((b) => !ids.has(b.tpl.id));
     body = (
       <div style={{ display: "grid", gap: 8 }}>
-        {ok.length === 0 && borrow.length === 0 && <div style={{ fontSize: 14, color: t.soft }}>Nothing else in the library can be made from what is in the kitchen. Try something simple.</div>}
-        {ok.length > 0 && <Label t={t}>The kitchen covers these</Label>}
+        {ok.length === 0 && borrow.length === 0 && <div style={{ fontSize: 14, color: t.soft }}>Nothing else in the library can be made from what is in Pantry. Try something simple.</div>}
+        {ok.length > 0 && <Label t={t}>Pantry covers these</Label>}
         {ok.map((x) => <Row key={x.id} t={t} title={x.name} sub={`${x.time} min`} onClick={() => go((s, o) => o.replaceWith(s, at, x.id))} />)}
         {borrow.length > 0 && <Label t={t}>These use food held for another meal</Label>}
         {borrow.map((b) => <Row key={b.tpl.id} t={t} title={b.tpl.name}

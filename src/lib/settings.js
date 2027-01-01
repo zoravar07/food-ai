@@ -7,6 +7,8 @@ import { DAY_NAMES } from "./weeks.js";
 export const SETTINGS_DEFAULTS = {
   cookWeeknight: PLANNER_DEFAULTS.cookWeeknight,          // longest cook, Mon-Fri, minutes
   cookWeekend: PLANNER_DEFAULTS.cookWeekend,              // longest cook, Sat and Sun
+  cookMinWeeknight: PLANNER_DEFAULTS.cookMinWeeknight,    // shortest lunch or dinner, Mon-Fri (0: no minimum)
+  cookMinWeekend: PLANNER_DEFAULTS.cookMinWeekend,        // shortest lunch or dinner, Sat and Sun
   slots: { Breakfast: true, Lunch: true, Dinner: true },  // which meals get planned
   onceInAWhile: ["gnocchi", "gochujang"],                 // planned at most once every 2-3 weeks
   onceGapDays: 17,                                        // about 2.5 weeks between them
@@ -26,6 +28,8 @@ export function normaliseSettings(saved = {}, budget) {
   return {
     cookWeeknight: n(s.cookWeeknight, 5, 120, SETTINGS_DEFAULTS.cookWeeknight),
     cookWeekend: n(s.cookWeekend, 5, 180, SETTINGS_DEFAULTS.cookWeekend),
+    cookMinWeeknight: n(s.cookMinWeeknight, 0, 120, SETTINGS_DEFAULTS.cookMinWeeknight),
+    cookMinWeekend: n(s.cookMinWeekend, 0, 180, SETTINGS_DEFAULTS.cookMinWeekend),
     slots: { ...SETTINGS_DEFAULTS.slots, ...(s.slots || {}) },
     onceInAWhile: Array.isArray(s.onceInAWhile) ? s.onceInAWhile.map((x) => String(x).trim().toLowerCase().replace(/\s+/g, "_")).filter(Boolean) : SETTINGS_DEFAULTS.onceInAWhile,
     onceGapDays: n(s.onceGapDays, 7, 60, SETTINGS_DEFAULTS.onceGapDays),
