@@ -793,6 +793,22 @@ export function cheapestTemplate(slot, blocked = {}, exclude = null, ok = null) 
   return [...list].sort((a, b) => templateCost(a.items) - templateCost(b.items))[0] || null;
 }
 
+/** A day made of meals exactly as given, with no portion scaling: the days between two shops, when only what Pantry and
+ *  the freezer hold can be used. `chosen` maps Breakfast / Lunch / Dinner to a template or home meal, or null when
+ *  nothing can be made (the slot shows as "Nothing to make"). Snack and dessert are left out. */
+export function fixedDay(dayName, chosen) {
+  const open = (slot) => ({ slot, ...NOT_PLANNED, name: "Nothing to make", uncovered: true, items: [], kcal: 0, protein: 0 });
+  const meals = ["Breakfast", "Lunch", "Shake", "Dinner"].map((slot) => {
+    if (slot === "Shake") { const items = [["whey", WHEY_SCOOPS]]; return { slot, name: "Whey shake", items, proteinAnchor: null, carbAnchor: null, standalone: true, ...macrosForItems(items) }; }
+    const t = chosen[slot];
+    if (!t) return open(slot);
+    const items = [...(t.items || [])];
+    return { slot, ...t, items, ...(t.home ? { kcal: t.kcal, protein: t.protein } : macrosForItems(items)) };
+  }).map((m) => ({ ...m, kcal: Math.round(m.kcal || 0), protein: Math.round(m.protein || 0) }));
+  const totals = meals.reduce((a, m) => ({ kcal: a.kcal + m.kcal, protein: a.protein + m.protein }), { kcal: 0, protein: 0 });
+  return { day: dayName, meals, totals };
+}
+
 /** Rebuild one day with `tpl` in `slot`, rescaling the day's portions around it
  *  and leaving the other meals alone. Same mechanism the pin re-assertion uses,
  *  so a swapped-in meal is portioned exactly like a generated one. */

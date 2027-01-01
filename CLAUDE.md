@@ -294,8 +294,9 @@ Seed list and per-dish macros: `SEED` in homeStock.js (already inserted in the l
   list. Segmented To buy / Pantry / Past shops. No ticking, no week arrows, no pre-shop checks.
 - "Plan a shop" sheet: delivery date (native picker) and Regular / Full restock. Max 75% of the screen, scrolls inside
   (measured with real content: 390 to 434 px of a 633 px ceiling at 844 high). It says what the date means: matches,
-  earlier (N meals still to eat carry in as pins, `carryPins`), later (`bridgeDays` from Pantry and the freezer, warns on
-  uncovered days).
+  earlier (N meals still to eat carry in as pins, `carryPins`), later (`buildBridgeWeek`: the gap days are saved as a real
+  plan keyed at the day after the old plan ends, shown in Plan as "Until the next shop" (week offset 0.5), freezer meals
+  first, then simple meals from Pantry, never scaled; only a slot nothing can fill stays open and is warned about).
 - A date still ahead while food lasts becomes the draft week (pref `next_shop`, offset 1 resolves through `wkStart` and
   `dayDate` in App.jsx) and the anchor stays. Anything else goes through `shopToday` and moves the anchor. The list is
   seven days from the delivery date minus Pantry (less what the current plan still holds for meals before that date).

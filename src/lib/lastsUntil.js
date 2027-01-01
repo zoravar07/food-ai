@@ -11,14 +11,25 @@
 //   carryPins        when the next delivery is earlier than the food, the meals still to eat that carry into the
 //                    next plan (pinned to their dates, so they survive every budget pass).
 
-import { templates, SIMPLE_MEALS } from "./mealPlanner.js";
+import { templates, SIMPLE_MEALS, planHomeMeals, fixedDay } from "./mealPlanner.js";
 import { itemsOf, isLive, useByOf, addDays, freezable } from "./quantities.js";
 import { daysFrom, parseDay } from "./weeks.js";
+import { products } from "./foodDatabase.js";
+
+/** The last day a row can be eaten. Packs follow the planner's own rule (a listed shelf life from the delivery date;
+ *  a pot or jar that only says how long it lasts once opened is sealed until then). Anything else uses its fridge days. */
+function useBy(id, row) {
+  const p = products[id];
+  if (p && !row.frozenOn) return p.life !== undefined && row.boughtOn ? addDays(row.boughtOn, p.life) : null;
+  return useByOf(id, row);
+}
 
 const MAIN = ["Breakfast", "Lunch", "Dinner"];
 const SLOT_KEY = { Breakfast: "breakfast", Lunch: "lunch", Dinner: "dinner" };
 /** Weighed food is bought by whole packs and planned with 3% slack, so a pantry within 10% of a meal still covers it (the whole-pack rounding and 3% planning slack add up over a week). */
-const SLACK = 0.9;
+const SLACK = 0.05;
+/** A meal counts as covered when Pantry holds at least this share of what it needs: portions flex by a slice or a spoon. */
+const NEED = 0.75;
 
 const tplById = (id) => { for (const list of Object.values(templates)) { const t = list.find((x) => x.id === id); if (t) return t; } return null; };
 /** The items of a meal that was eaten out or skipped (weekOps keeps them on `was`; the Plan button keeps the id). */
@@ -26,15 +37,15 @@ const wasItems = (m) => m?.was?.items || tplById(m?.was?.id)?.items || [];
 
 function kitchenCopy(kitchen) {
   const k = {};
-  for (const [id, r] of Object.entries(kitchen || {})) k[id] = { ...r, qty: Number(r.qty) || 0 };
+  for (const [id, r] of Object.entries(kitchen || {})) k[id] = { ...r, qty: Number(r.qty) || 0, orig: Number(r.qty) || 0 };
   return k;
 }
 /** What is missing for these items on `date`: the ingredient id, or null when Pantry covers them. */
 function missing(k, items, date) {
   for (const [id, q] of items) {
     const row = k[id];
-    if (!row || row.qty + 1e-6 < q * SLACK) return id;
-    const by = date ? useByOf(id, row) : null;
+    if (!row || row.qty + SLACK * row.orig + 1e-6 < q * NEED) return id;
+    const by = date ? useBy(id, row) : null;
     if (by && by < date && !freezable(id)) return id;   // it would be off by then (anything freezable goes in the freezer)
   }
   return null;
@@ -84,6 +95,7 @@ export function foodLastsUntil({ plan, start, todayIdx, kitchen, freedDone = new
     }
   }
 
+  const leftLive = kitchenCopy(Object.fromEntries(Object.entries(k).map(([id, r]) => [id, { ...r }])));   // Pantry after the meals still to eat, before meals not cooked are counted
   let pushed = 0;
   if (!shortOf) {
     let day = plan.length, si = 0;
@@ -95,8 +107,8 @@ export function foodLastsUntil({ plan, start, todayIdx, kitchen, freedDone = new
     }
   }
   const status = shortOf ? "short" : pushed ? "pushed" : "plan";
-  if (!last) return { date: addDays(start, from - 1), slot: "Dinner", status, pushed: 0, shortOf, none: true, live, freed, planEnd, left: k };
-  return { date: last.date, slot: last.slot, status, pushed, shortOf, live, freed: freed.slice(0, pushed), planEnd, left: k };
+  if (!last) return { date: addDays(start, from - 1), slot: "Dinner", status, pushed: 0, shortOf, none: true, live, freed, planEnd, left: k, leftLive, freedAll: freed };
+  return { date: last.date, slot: last.slot, status, pushed, shortOf, live, freed: freed.slice(0, pushed), planEnd, left: k, leftLive, freedAll: freed };
 }
 
 /** The day the next delivery should land: the morning after the last dinner the food covers, or the day itself
@@ -162,4 +174,49 @@ export function carryPins({ plan, start, todayIdx, newStart, kitchen, freedDone 
   const next = { Lunch: 1, Dinner: 1 };
   res.freed.forEach((f) => { if (f.slot === "Breakfast") return; put(addDays(start, plan.length - 1 + next[f.slot]++), f.slot, f.id); });
   return pins;
+}
+
+/**
+ * The gap days before a later delivery as real plan days: freezer meals first (one a day, lunch or dinner), then meals
+ * made from what Pantry still holds, the meals not cooked earlier first. Nothing is scaled: a slot Pantry cannot fill
+ * is left open and reported.
+ *   from, to   first gap date and the delivery date (exclusive)
+ *   kitchen    lasts.leftLive (Pantry once the meals still to eat are taken)
+ *   freed      meals not cooked, { slot, id, items }, offered first
+ *   home       { varieties, counts } the freezer as it is free for these days, or null
+ * -> { plan: [{ day, meals, totals }], uncovered: [{ date, slots }], homeMeals }
+ */
+export function buildBridgeWeek({ from, to, kitchen, freed = [], home = null }) {
+  const k = kitchenCopy(kitchen);
+  const n = Math.max(0, Math.min(7, Math.round((parseDay(to) - parseDay(from)) / 86400000)));
+  const names = daysFrom(from).slice(0, n);
+  const homeAt = {};
+  if (home?.varieties?.length && n) {
+    const want = Math.min(n, 5);
+    planHomeMeals({ ...home, perWeek: want, auto: false }, names).forEach((h) => { homeAt[`${h.day}|${h.slot}`] = h.meal; });
+  }
+  const freedLeft = freed.filter((f) => f.id).map((f) => tplById(f.id)).filter(Boolean);
+  const used = new Set();
+  const plan = [], uncovered = [];
+  let homeMeals = 0;
+  names.forEach((day, di) => {
+    const date = addDays(from, di);
+    const chosen = {}, gaps = [];
+    for (const slot of MAIN) {
+      let got = slot !== "Breakfast" ? homeAt[`${day}|${slot}`] : null;
+      if (got) homeMeals++;
+      if (!got) {
+        const pool = [...freedLeft.filter((t) => templates[SLOT_KEY[slot]]?.some((x) => x.id === t.id)), ...ALL_SLOT_TEMPLATES(slot)]
+          .filter((t, i, a) => a.findIndex((x) => x.id === t.id) === i);
+        const fits = pool.filter((t) => !missing(k, itemsOf(t), date));
+        got = fits.find((t) => !used.has(t.id)) || fits[0] || null;
+        if (got) { take(k, itemsOf(got)); used.add(got.id); const at = freedLeft.findIndex((x) => x.id === got.id); if (at >= 0) freedLeft.splice(at, 1); }
+      }
+      chosen[slot] = got;
+      if (!got) gaps.push(slot);
+    }
+    plan.push(fixedDay(day, chosen));
+    if (gaps.length) uncovered.push({ date, slots: gaps });
+  });
+  return { plan, uncovered, homeMeals };
 }

@@ -21,7 +21,7 @@ import { engineState, toPlan } from "./lib/flexApp.js";
 import { PORTIONS, SCOOPED, CHECK_LEVELS, fullOf, addDays as addDaysIso, reservedMap, daysBetween as daysBetweenIso } from "./lib/quantities.js";
 import { MealSheet, WarnSheet, PortionSheet } from "./components/FlexWeek.jsx";
 import { PlanShopSheet, LastsCard } from "./components/ShopFlow.jsx";
-import { foodLastsUntil, suggestedDelivery, carryPins, bridgeDays, niceDate } from "./lib/lastsUntil.js";
+import { foodLastsUntil, suggestedDelivery, carryPins, buildBridgeWeek, niceDate } from "./lib/lastsUntil.js";
 import { Icon, Illus, mealKind, DayDial } from "./components/Kit.jsx";
 import { motion, AnimatePresence, Roll, Bar, Bump, SwipeDay, Flights, RecipeShell, Parallax } from "./components/Motion.jsx";
 
@@ -213,9 +213,9 @@ function MealCard({ meal, log, onOpen, onMark, onHome, onChange, onEatHome, onCh
     return (
       <div style={{ ...tileStyle, boxShadow: "inset 0 0 0 1.5px #D5D2EA", background: "transparent" }}>
         <div style={{ fontSize: 13, fontWeight: 600, color: t.soft, marginBottom: 3 }}>{meal.slot}</div>
-        <div style={{ fontSize: 17, fontWeight: 600, color: logged ? t.text : t.soft }}>{logged && log?.meal_name ? log.meal_name : meal.skipped ? "Skipped" : mark === "event" ? "Event" : mark === "late" ? "Late" : mark === "out" ? `${meal.slot} out` : "Eating out"}</div>
+        <div style={{ fontSize: 17, fontWeight: 600, color: logged ? t.text : t.soft }}>{logged && log?.meal_name ? log.meal_name : meal.skipped ? "Skipped" : mark === "event" ? "Event" : mark === "late" ? "Late" : mark === "out" ? `${meal.slot} out` : meal.uncovered ? "Nothing to make" : "Eating out"}</div>
         <div style={{ fontSize: 13, color: t.dim, marginTop: 4, fontVariantNumeric: "tabular-nums" }}>
-          {logged ? `${Math.round(log?.kcal || 0)} kcal, ${Math.round(log?.protein || 0)} g protein` : "Nothing is bought for this one. Its food stays in Pantry."}
+          {logged ? `${Math.round(log?.kcal || 0)} kcal, ${Math.round(log?.protein || 0)} g protein` : meal.uncovered ? "Pantry and the freezer cannot cover this meal. Swap it, or log what you had." : "Nothing is bought for this one. Its food stays in Pantry."}
         </div>
         {!readOnly && (
           <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
@@ -365,6 +365,7 @@ function App({ session }) {
     try { localStorage.setItem("hv-order", JSON.stringify(next)); } catch {}
   };
   const startingShop = useRef(false);
+  const bridgeHold = useRef(null);   // the gap-day plan being built, before it reaches state
   const [confirmShop, setConfirmShop] = useState(null);
   const chatEnd = useRef(null);
   useEffect(() => { document.querySelector(".scroll")?.scrollTo(0, 0); }, [tab]);
@@ -389,8 +390,12 @@ function App({ session }) {
   // start date are different things.
   const nextShop = store.prefFrom(profile, "next_shop", null);
   const draftStart = shopped.find((r) => r.week_start === anchor)?.shopped_at && nextShop?.date && nextShop.date > anchor ? nextShop.date : null;
-  const wkStart = (o) => (o === 1 && draftStart ? draftStart : weekStartFor(o, anchor));
-  const dayDate = (o, i) => (o === 1 && draftStart ? parseDay(addDaysIso(draftStart, i)) : dateForDay(o, i, anchor));
+  // The days between the food running out and a later delivery are a plan of their own, viewed as "week 0.5".
+  const bridgeKey = draftStart && nextShop?.bridge && nextShop.bridge < draftStart ? nextShop.bridge : null;
+  const wkStart = (o) => (o === 0.5 ? (bridgeKey || weekStartFor(0, anchor)) : o === 1 && draftStart ? draftStart : weekStartFor(o, anchor));
+  const dayDate = (o, i) => (o === 0.5 && bridgeKey ? parseDay(addDaysIso(bridgeKey, i)) : o === 1 && draftStart ? parseDay(addDaysIso(draftStart, i)) : dateForDay(o, i, anchor));
+  const nextOff = (o) => (o === 0 && bridgeKey ? 0.5 : o === 0.5 ? 1 : o + 1);
+  const prevOff = (o) => (o === 1 && bridgeKey ? 0.5 : o === 0.5 ? 0 : o - 1);
   const DAYS = daysFrom(wkStart(weekOffset));   // the days of the week being looked at, e.g. a Tuesday shop -> Tue…Mon
   const pins = store.prefFrom(profile, "target_override", {});
   const autoTargets = targetsFor(profile, {});
@@ -401,12 +406,13 @@ function App({ session }) {
   // Past the end of the plan he bought. The cycle advances when he shops, never
   // because time passed, so rather than rolling him into a week nothing was
   // bought for, those days show as unplanned and he's offered a way forward.
-  const overdue = booted && !preFirstShop && sinceShop > 6;
+  const overdue = booted && !preFirstShop && sinceShop > 6 && !(bridgeKey && iso(new Date()) < draftStart);
 
   // "This week" is wrong for a week that hasn't started: before the first shop
   // the anchor is a date in the future, so offset 0 is his FIRST week, not this
   // one, and the labels say so.
   const labelFor = (offset) => {
+    if (offset === 0.5) return "Until the next shop";
     if (!preFirstShop) return weekLabel(offset, anchor);
     if (offset === 0) return "Your first week";
     if (offset === 1) return "The week after";
@@ -478,6 +484,10 @@ function App({ session }) {
     if (booted && weekOffset === 0 && sinceShop >= 0 && sinceShop <= 6) setDayIdx(sinceShop);
     /* eslint-disable-next-line */
   }, [booted, anchor]);
+  useEffect(() => {
+    if (booted && bridgeKey && sinceShop > 6 && weekOffset === 0) { setWeekOffset(0.5); setDayIdx(Math.min((weeks[bridgeKey]?.length || 1) - 1, Math.max(0, daysBetweenIso(bridgeKey, iso(new Date()))))); }
+    /* eslint-disable-next-line */
+  }, [booted, bridgeKey]);
   useEffect(() => { chatEnd.current?.scrollIntoView({ behavior: "smooth" }); }, [chat, thinking]);
 
   // Shop day. Keyed off the real device date — not dayIdx, which follows
@@ -760,7 +770,7 @@ function App({ session }) {
   }
 
   /** Today's place in a week: past weeks are all gone (7), future weeks start at 0. */
-  function todayIn(offset) { return offset < 0 ? 7 : offset > 0 ? 0 : Math.min(7, Math.max(0, dayOffsetToday(anchor))); }
+  function todayIn(offset) { if (offset === 0.5 && bridgeKey) return Math.min((weeks[bridgeKey]?.length || 7), Math.max(0, daysBetweenIso(bridgeKey, iso(new Date())))); return offset < 0 ? 7 : offset > 0 ? 0 : Math.min(7, Math.max(0, dayOffsetToday(anchor))); }
   /** The week as the engine sees it: plan, kitchen, freezer packets, what has already been logged. */
   function flexStateFor(offset = weekOffset) {
     const key = wkStart(offset), pl = weeks[key];
@@ -806,6 +816,8 @@ function App({ session }) {
     if (!(isShopped(0) && key > wkStart(0))) return left;
     const st = flexStateFor(0); if (!st) return left;
     const held = reservedMap(st.plan.map((d, di) => (addDaysIso(st.start, di) < key ? d : { ...d, meals: [] })), st.today);
+    const gap = bridgeHold.current || (bridgeKey ? weeks[bridgeKey] : null);
+    if (gap) Object.entries(reservedMap(gap, 0)).forEach(([id, q]) => { held[id] = (held[id] || 0) + q; });
     const out = {};
     for (const [id, q] of Object.entries(left)) out[id] = Math.max(0, q - (held[id] || 0));
     return out;
@@ -930,6 +942,7 @@ function App({ session }) {
       noteRare(todayKey, p);
       if (p.pushed?.length) flash(`First shop kept under £90: ${p.pushed.map((id) => (allIngredients.find((x) => x.id === id)?.name || id).toLowerCase()).join(", ")} wait for the second shop`);
       await store.startWeek(todayKey, p, tg, cap);
+      if (nextShop) { if (nextShop.bridge) { try { await store.deleteDraftWeek(nextShop.bridge); } catch {} } setProfile((pr) => ({ ...pr, next_shop: null })); store.savePref("next_shop", null).catch(() => {}); }
       const spent = appliedRules(p, opts.matched).filter((m) => m.kind === "craving" && m.id);
       if (spent.length) { try { await store.removeRules(spent.map((m) => m.id)); await loadRules(); } catch {} }
 
@@ -1242,17 +1255,36 @@ function App({ session }) {
       const carry = !restart ? carryPins({ plan: flexNow.plan, start: flexNow.start, todayIdx: flexNow.today, newStart: D, lasts }) : [];
       const rulesNow = interpretRules(rules);
       const opts = { ...rulesNow, pins: [...carry, ...(rulesNow.pins || []).filter((q) => !carry.some((c) => c.day === q.day && c.slot === q.slot))], blocked: blockedFor(profile, D), days: daysFrom(D), out: plannedOutFor(D), home: homeForPlan(D), lastFish: lastFishFor(D), settings: settingsFor(D), ...(await tillOpts(restart, D)) };
-      markFirst(D, !opts.steady); markRestart(D, restart);
-      const p = opts.steady ? generateWeek(tg, cap, 60, opts) : generateFirstShop(tg, cap, 60, opts);
+      // Food runs out before the delivery: the days in between become a plan of their own (freezer meals first, then
+      // what Pantry holds), so they show in Plan and can be ticked. Only a slot nothing can fill stays open.
+      const bStart = addDaysIso(flexNow.start, flexNow.plan.length);
+      let bridge = null, gapWarn = null;
+      if (nextShop?.bridge) { try { await store.deleteDraftWeek(nextShop.bridge); } catch {} setWeeks((w) => { const n = { ...w }; delete n[nextShop.bridge]; return n; }); }
+      if (D > bStart) {
+        const br = buildBridgeWeek({ from: bStart, to: D, kitchen: lasts.leftLive, freed: lasts.freedAll, home: freezerForGap() });
+        if (br.plan.length) {
+          await store.saveWeekVersion(bStart, br.plan, tg, cap);
+          setWeeks((w) => ({ ...w, [bStart]: br.plan }));
+          bridge = bStart; gapWarn = br.uncovered;
+          bridgeHold.current = br.plan;
+          // the freezer packets the gap meals hold are not there for the new week
+          const packets = {}; br.plan.forEach((d) => d.meals.filter((m) => m.home).forEach((m) => (m.packets || []).forEach((k) => { packets[k.varietyId] = (packets[k.varietyId] || 0) + k.n; })));
+          if (opts.home) opts.home = { ...opts.home, counts: Object.fromEntries(Object.entries(opts.home.counts || {}).map(([id, n]) => [id, Math.max(0, n - (packets[id] || 0))])) };
+        }
+      }
+      const optsNow = bridge ? { ...opts, ...(await tillOpts(restart, D)) } : opts;
+      markFirst(D, !optsNow.steady); markRestart(D, restart);
+      const p = optsNow.steady ? generateWeek(tg, cap, 60, optsNow) : generateFirstShop(tg, cap, 60, optsNow);
       noteRare(D, p);
       await store.saveWeekVersion(D, p, tg, cap);
-      const ns = { date: D, restart };
+      bridgeHold.current = null;
+      const ns = { date: D, restart, ...(bridge ? { bridge } : {}) };
       await store.savePref("next_shop", ns);
       setProfile((pr) => ({ ...pr, next_shop: ns }));
       setWeeks((w) => ({ ...w, [D]: p }));
       setShopOffset(1); setChecked({}); setTab("groceries");
-      flash(`Shop planned for ${niceDate(D)}`);
-    } catch (e) { console.error(e); flash("Couldn't plan the shop. Nothing was changed."); }
+      flash(gapWarn?.length ? `Shop planned for ${niceDate(D)}. Pantry and the freezer cannot cover ${gapWarn.reduce((n, u) => n + u.slots.length, 0)} meal${gapWarn.reduce((n, u) => n + u.slots.length, 0) === 1 ? "" : "s"} before it.` : bridge ? `Shop planned for ${niceDate(D)}. The days before it are in Plan.` : `Shop planned for ${niceDate(D)}`);
+    } catch (e) { console.error(e); bridgeHold.current = null; flash("Couldn't plan the shop. Nothing was changed."); }
     setBusy(false); startingShop.current = false;
   }
   async function applyShopCheckAnswers(ans) {
@@ -1571,9 +1603,10 @@ function App({ session }) {
   function openRecipe(meal, el) { setOpenFrom(el?.closest?.("[data-card]") || null); setOpenMeal(meal); }
   function stepDay(dir) {
     swipeDir.current = dir;
-    if (dir > 0) { if (dayIdx < 6) setDayIdx(dayIdx + 1); else if (weekOffset < 8) { setWeekOffset(weekOffset + 1); setDayIdx(0); loadWeekIfNeeded(weekOffset + 1); } }
+    const lastDi = (weeks[wkStart(weekOffset)]?.length || 7) - 1;
+    if (dir > 0) { if (dayIdx < lastDi) setDayIdx(dayIdx + 1); else if (weekOffset < 8) { const o = nextOff(weekOffset); setWeekOffset(o); setDayIdx(0); loadWeekIfNeeded(o); } }
     else if (dayIdx > 0) setDayIdx(dayIdx - 1);
-    else if (weekOffset > -8) { setWeekOffset(weekOffset - 1); setDayIdx(6); loadWeekIfNeeded(weekOffset - 1); }
+    else if (weekOffset > -8) { const o = prevOff(weekOffset); setWeekOffset(o); setDayIdx((weeks[wkStart(o)]?.length || 7) - 1); loadWeekIfNeeded(o); }
   }
   const dayLog = (slot) => logs[`${iso(dayDate(weekOffset, dayIdx))}|${slot}`];
   const consumed = (() => {
@@ -1624,6 +1657,12 @@ function App({ session }) {
   // that week is the plan; after a delivery the next shop waits for a date.
   const shopPlanned = !isShopped(0) || Boolean(draftStart);
   const freezerMeals = Math.max(0, Math.floor(home.varieties.filter((v) => v.kind !== "carb").reduce((a, v) => a + (homeCounts[v.id] || 0), 0) / 2) - (flexNow ? flexNow.plan.flatMap((d) => d.meals).filter((m) => m.home && !m.st).length : 0));
+  /** Freezer packets free for the gap days: the stock less the home meals the current plan still holds. */
+  function freezerForGap() {
+    const counts = { ...homeCounts };
+    if (flexNow) flexNow.plan.forEach((d) => d.meals.filter((m) => m.home && !m.st).forEach((m) => (m.packets || []).forEach((k) => { counts[k.varietyId] = Math.max(0, (counts[k.varietyId] || 0) - k.n); })));
+    return home.varieties.length ? { varieties: home.varieties, counts } : null;
+  }
   /** What a delivery date means, for the sheet: carried meals when it is early, uncovered days when it is late. */
   function previewShop(D) {
     if (!lasts) return { kind: "first" };
@@ -1632,12 +1671,10 @@ function App({ session }) {
       const pins = carryPins({ plan: flexNow.plan, start: flexNow.start, todayIdx: flexNow.today, newStart: D, lasts });
       return { kind: "earlier", days: daysBetweenIso(D, suggestedShop), carried: pins.length };
     }
-    const br = bridgeDays({ from: suggestedShop, to: D, kitchen: lasts.left, freezerMeals });
-    // On a day the food only partly covers, the meals up to the last covered one are already taken care of.
-    const done = (date, slot) => date === lasts.date && ["Breakfast", "Lunch", "Dinner"].indexOf(slot) <= ["Breakfast", "Lunch", "Dinner"].indexOf(lasts.slot);
-    const days = br.days.map((d) => ({ ...d, meals: d.meals.filter((m) => !done(d.date, m.slot)) })).filter((d) => d.meals.length);
-    const uncovered = br.uncovered.map((u) => ({ ...u, slots: u.slots.filter((sl) => !done(u.date, sl)) })).filter((u) => u.slots.length);
-    return { kind: "later", days: daysBetweenIso(suggestedShop, D), uncovered, total: days.reduce((n, d) => n + d.meals.length, 0), covered: days.reduce((n, d) => n + d.meals.filter((m) => m.kind).length, 0) };
+    const from = addDaysIso(flexNow.start, flexNow.plan.length);
+    const br = buildBridgeWeek({ from, to: D, kitchen: lasts.leftLive, freed: lasts.freedAll, home: freezerForGap() });
+    const meals = br.plan.flatMap((d) => d.meals).filter((m) => ["Breakfast", "Lunch", "Dinner"].includes(m.slot));
+    return { kind: "later", days: br.plan.length, uncovered: br.uncovered, total: meals.length, covered: meals.filter((m) => !m.uncovered).length, homeMeals: br.homeMeals, long: daysBetweenIso(from, D) > 7 };
   }
 
   // Installed on iOS the app paints under the status bar, so the top needs the
@@ -1824,15 +1861,15 @@ function App({ session }) {
           <>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 16, background: t.card, boxShadow: t.shadow, borderRadius: 20, padding: 6 }}>
               <Btn size="sm" kind="ghost" style={{ border: "none", opacity: weekOffset <= -8 ? .3 : 1 }}
-                onClick={() => { if (weekOffset > -8) { setWeekOffset((o) => o - 1); loadWeekIfNeeded(weekOffset - 1); } }}>←</Btn>
+                onClick={() => { if (weekOffset > -8) { const o = prevOff(weekOffset); setWeekOffset(o); loadWeekIfNeeded(o); } }}>←</Btn>
               <div style={{ textAlign: "center", flex: 1 }}>
                 <div style={{ fontSize: 15, fontWeight: 700 }}>{labelFor(weekOffset)}</div>
                 <div style={{ fontSize: 11.5, color: t.dim }}>
-                  {dayDate(weekOffset, 0).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} – {dayDate(weekOffset, 6).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                  {dayDate(weekOffset, 0).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} – {dayDate(weekOffset, (plan?.length || 7) - 1).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
                 </div>
               </div>
               <Btn size="sm" kind="ghost" style={{ border: "none", opacity: weekOffset >= 8 ? .3 : 1 }}
-                onClick={() => { if (weekOffset < 8) { setWeekOffset((o) => o + 1); loadWeekIfNeeded(weekOffset + 1); } }}>→</Btn>
+                onClick={() => { if (weekOffset < 8) { const o = nextOff(weekOffset); setWeekOffset(o); loadWeekIfNeeded(o); } }}>→</Btn>
             </div>
 
             {!plan && !booted ? (
@@ -1848,8 +1885,8 @@ function App({ session }) {
             ) : (
               <>
                 <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 6, marginBottom: 18 }}>
-                  {DAYS.map((d, i) => {
-                    const on = i === dayIdx, isToday = weekOffset === 0 && i === sinceShop;
+                  {DAYS.slice(0, plan.length).map((d, i) => {
+                    const on = i === dayIdx, isToday = iso(dayDate(weekOffset, i)) === iso(new Date());
                     return (
                       <button key={d} onClick={() => { swipeDir.current = Math.sign(i - dayIdx); setDayIdx(i); }}
                         style={{ flex: "1 0 60px", background: on ? t.cardHi : "transparent", border: `1px solid ${on ? t.peri : t.line}`, borderRadius: 18, padding: "10px 4px", display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
@@ -1863,10 +1900,10 @@ function App({ session }) {
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 12 }}>
                   <Btn size="sm" kind="ghost" aria-label="Previous day" disabled={dayIdx === 0 && weekOffset <= -8} onClick={() => stepDay(-1)}>← Prev</Btn>
                   <div style={{ fontSize: 15, fontWeight: 700 }}>{dayDate(weekOffset, dayIdx).toLocaleDateString("en-GB", { weekday: "long" })}</div>
-                  <Btn size="sm" kind="ghost" aria-label="Next day" disabled={dayIdx === 6 && weekOffset >= 8} onClick={() => stepDay(1)}>Next →</Btn>
+                  <Btn size="sm" kind="ghost" aria-label="Next day" disabled={dayIdx === plan.length - 1 && weekOffset >= 8} onClick={() => stepDay(1)}>Next →</Btn>
                 </div>
 
-                <SwipeDay id={`${weekOffset}:${dayIdx}`} dir={swipeDir.current} canPrev={dayIdx > 0 || weekOffset > -8} canNext={dayIdx < 6 || weekOffset < 8} onStep={stepDay}>
+                <SwipeDay id={`${weekOffset}:${dayIdx}`} dir={swipeDir.current} canPrev={dayIdx > 0 || weekOffset > -8} canNext={dayIdx < plan.length - 1 || weekOffset < 8} onStep={stepDay}>
                 {(() => {
                   const dateIso = iso(dayDate(weekOffset, dayIdx));
                   const nextMeal = day.meals.find((m) => !m.eatOut && !dayLog(m.slot));

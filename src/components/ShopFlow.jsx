@@ -47,11 +47,13 @@ function Consequence({ t, info }) {
     return <div style={box}>{info.days} day{info.days === 1 ? "" : "s"} before the food runs out. {info.carried ? `${info.carried} meal${info.carried === 1 ? "" : "s"} still to eat carry into the new plan; the rest of Pantry is taken off the list.` : "What is left in Pantry is taken off the list."}</div>;
   }
   const un = info.uncovered || [];
-  const list = un.slice(0, 3).map((u) => `${niceDate(u.date)} ${u.slots.map((s) => SLOT[s]).join(" and ")}`);
+  const list = un.slice(0, 3).map((u) => `${niceDate(u.date)} ${u.slots.map((sl) => SLOT[sl]).join(" and ")}`);
+  const made = info.covered || 0;
   return (
     <div style={box}>
-      {info.days} day{info.days === 1 ? "" : "s"} after the food runs out. Pantry and the freezer cover {info.covered} of {info.total} meals.
-      {un.length > 0 && <div style={{ color: "#A8580F", fontWeight: 600, marginTop: 4 }}>Not covered: {list.join("; ")}{un.length > 3 ? ` and ${un.length - 3} more day${un.length - 3 === 1 ? "" : "s"}` : ""}.</div>}
+      {info.days} day{info.days === 1 ? "" : "s"} after the food runs out. {made ? `${made} meal${made === 1 ? "" : "s"} go into Plan${info.homeMeals ? `, ${info.homeMeals} from the freezer and the rest from Pantry` : ", made from Pantry"}, ready to tick.` : "Nothing in Pantry or the freezer can make a meal for those days."}
+      {info.long && <div style={{ marginTop: 4 }}>Only the first 7 days are planned.</div>}
+      {un.length > 0 && <div style={{ color: "#A8580F", fontWeight: 600, marginTop: 4 }}>Cannot cover: {list.join("; ")}{un.length > 3 ? ` and ${un.length - 3} more day${un.length - 3 === 1 ? "" : "s"}` : ""}.</div>}
     </div>
   );
 }

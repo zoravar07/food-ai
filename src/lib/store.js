@@ -318,6 +318,12 @@ export async function startWeek(weekStart, plan, targets, budgetCap) {
   return { ...row, status: "active" };
 }
 
+/** Remove a plan that was only ever a draft for `weekStart` (the gap days before a later delivery, once the date changes). */
+export async function deleteDraftWeek(weekStart) {
+  if (!supabase) { memory.weeks = (memory.weeks || []).filter((w) => !(w.week_start === weekStart && w.status !== "active")); return; }
+  await supabase.from("weeks").delete().eq("week_start", weekStart).neq("status", "active");
+}
+
 /** Undo of "Groceries done" — the shop didn't happen after all. Without this the
  *  pantry was restored but the week stayed marked bought, so the Shop tab moved
  *  on to next week and the list you'd just un-bought was unreachable. */
