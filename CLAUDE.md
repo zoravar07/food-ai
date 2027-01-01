@@ -263,6 +263,8 @@ yoghurt he's chosen to keep.
 
 ## Home meals (v2, Jan 2027)
 
+The start date is ONE app-wide setting (Goals, pref `start_date`, default 11 Jan, `windowFrom` in homeStock.js); it is not the shop delivery date. An old Freezer first day is moved into it at boot; the Freezer keeps only the last day. Today it gates home meals and the pacing to the end date, not the meal plan itself. `scripts/home-backtest.mjs` walks a first shop to 31 Mar with the real stock.
+
 From 11 Jan to 31 Mar 2027 he eats dishes cooked at home from the freezer. A count is the SUM of its ledger
 rows (`home_stock_log`), never a stored number. Dishes are 250 g packets; parathas are counted one by one.
 Seed list and per-dish macros: `SEED` in homeStock.js (already inserted in the live DB).
