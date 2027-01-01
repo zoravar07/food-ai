@@ -116,7 +116,8 @@ console.log(`weeks: ${N} first shops | fewest main proteins ${minMains} | most b
   const ledger = V.map((v) => ({ variety_id: v.id, delta: v.count }));
   const none = homePlanOptions({ loaded: true, needsSetup: false, varieties: V, ledger: [] }, { today: "2026-12-29" });
   ok(!none, "home-auto", "an empty freezer must plan no home meals");
-  for (const today of ["2026-12-29", "2027-01-11", "2027-02-20"]) {
+  ok(!homePlanOptions({ loaded: true, needsSetup: false, varieties: V, ledger }, { today: "2026-12-29" }), "home-auto", "the stock is not home before 11 Jan: no home meals in a week that ends before it");
+  for (const today of ["2027-01-11", "2027-02-20"]) {
     const opt = homePlanOptions({ loaded: true, needsSetup: false, varieties: V, ledger }, { today });
     ok(opt && opt.perWeek === 3, "home-auto", `with stock on ${today} no home meals are planned (${JSON.stringify(opt && opt.perWeek)})`);
     if (opt) {
