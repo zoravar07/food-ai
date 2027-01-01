@@ -418,9 +418,10 @@ export const PROTEIN_MAX_MEALS = 3;
  *  chicken, mince and the simple meal, so a week never needs more than the same five proteins. */
 export const structureCaps = (cooked = 14) => {
   const extra = Math.max(0, cooked - 9);
-  const simple = Math.min(EGG_MEALS_MAX, 1 + extra);                 // the extra slots are cheap, simple meals first
-  const rest = extra - (simple - 1);                                 // only once eggs are full do chicken and mince grow
-  return { chicken: 2 + Math.min(2, Math.ceil(rest / 2)), mince: 2 + Math.min(2, Math.floor(rest / 2)), simple, burger: BURGERS_MAX, salmon: 1, prawns: 1 };
+  // 3 home meals + 11 cooked: chicken 2, mince 2, burgers 2, salmon 1, prawns 1 and the two extra cheap meals are eggs/simple.
+  if (cooked <= 11) return { chicken: 2, mince: 2, simple: Math.min(EGG_MEALS_MAX, 1 + extra), burger: BURGERS_MAX, salmon: 1, prawns: 1 };
+  return { chicken: 2 + Math.min(2, Math.ceil(extra * 0.4)), mince: 2 + Math.min(2, Math.ceil(extra * 0.4)), simple: Math.min(EGG_MEALS_MAX, 1 + Math.ceil(extra * 0.4)), burger: BURGERS_MAX, salmon: 1, prawns: 1 };
+};
 };
 let activeCooked = 14;
 export const proteinMax = (p, cooked = activeCooked) => {

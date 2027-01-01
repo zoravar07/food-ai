@@ -162,6 +162,7 @@ export function homePlanOptions(home, { today, window = DEFAULT_WINDOW, weekStar
   const s = summarise({ varieties: home.varieties, ledger: home.ledger || [], today, window });
   if (s.phase === "after" || s.packetsLeft <= 0) return undefined;
   const from = weekStart && weekStart > today ? weekStart : today;
+  if (addDays(from, 6) < window.start) return undefined;    // the stock is not home yet
   const weeksLeft = Math.max(1, (daysBetween(from < window.start ? window.start : from, window.end) + 1) / 7);
   // Three home meals a week, paced from the stock that is really left and the weeks that are really left.
   // rice and naan take turns after the parathas: the turn comes from the week number, so it needs no stored state

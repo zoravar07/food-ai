@@ -236,7 +236,7 @@ export default function HomeStock({ ui, flash, today, profile, home, reloadHome,
           </div>
           {warns.map((w) => (
             <div key={w.varietyId} style={{ fontSize: 13, color: t.amber, marginTop: 8, fontWeight: 600 }}>
-              {`${w.name} runs out about ${fmtDate(w.date)}.`}
+              {`${w.name} ${w.kind === "carb" ? "run" : "runs"} out about ${fmtDate(w.date)}.`}
             </div>
           ))}
         </div>
