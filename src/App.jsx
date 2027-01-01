@@ -9,7 +9,7 @@ import { allIngredients, kitchenAmount, macrosFor, products } from "./lib/foodDa
 import { catalogue } from "./lib/catalogue.js";
 import { recipes, HOB } from "./lib/recipes.js";
 import HomeStock, { HomeFoodSheet, HomeMealSheet, Stepper } from "./components/HomeStock.jsx";
-import { packetMacros, homeLabel, packetsToNote, packetsFromNote, summarise as summariseHome, homePlanOptions, paceWeek, DEFAULT_WINDOW as HOME_WINDOW } from "./lib/homeStock.js";
+import { packetMacros, homeLabel, packetsToNote, packetsFromNote, summarise as summariseHome, homePlanOptions, paceWeek, windowFrom, DEFAULT_WINDOW as HOME_WINDOW } from "./lib/homeStock.js";
 import { askAssistant } from "./lib/assistant.js";
 import * as store from "./lib/store.js";
 import { DAY_NAMES, DAY_NAMES_LONG, iso, weekStartFor, dateForDay, weekLabel,
@@ -825,7 +825,7 @@ function App({ session }) {
   /** What the planner may use for the week starting `weekStart`: the stock that is really there less what earlier planned
    *  weeks already claim, paced over the weeks left to the end of March. */
   function homeForPlan(weekStart) {
-    const o = homePlanOptions(home, { today: iso(new Date()), window: store.prefFrom(profile, "home_window", HOME_WINDOW), weekStart });
+    const o = homePlanOptions(home, { today: iso(new Date()), window: homeWindow(), weekStart });
     if (!o) return o;
     const res = reservedHome(weekStart), counts = { ...o.counts };
     Object.entries(res).forEach(([id, n]) => { counts[id] = Math.max(0, (counts[id] || 0) - n); });
@@ -1075,8 +1075,18 @@ function App({ session }) {
       () => restoreLog(meal, date, existing, "ate_out"));
   }
 
+  /** Planning window: the app-wide start date (Goals) and the Freezer's end date. */
+  function homeWindow() { return windowFrom(store.prefFrom(profile, "start_date", null), store.prefFrom(profile, "home_window", null)); }
+  const [offerStart, setOfferStart] = useState(false);
+  // The Freezer used to hold its own first day. Move a saved one over to the app-wide start date, once.
+  useEffect(() => {
+    if (!booted || store.prefFrom(profile, "start_date", null)) return;
+    const legacy = store.prefFrom(profile, "home_window", null);
+    if (legacy?.start) { setProfile((p) => ({ ...p, start_date: legacy.start })); store.savePref("start_date", legacy.start).catch(() => {}); }
+    /* eslint-disable-next-line */
+  }, [booted]);
   /* ------- home food and extras ------- */
-  const homeCounts = summariseHome({ varieties: home.varieties, ledger: home.ledger, today: iso(new Date()), window: store.prefFrom(profile, "home_window", HOME_WINDOW) }).counts;
+  const homeCounts = summariseHome({ varieties: home.varieties, ledger: home.ledger, today: iso(new Date()), window: homeWindow() }).counts;
   const extrasOn = (date) => Object.values(logs).filter((l) => l.log_date === date && /^Extra/.test(l.slot)).sort((x, y) => x.slot.localeCompare(y.slot, undefined, { numeric: true }));
   const nextExtraSlot = (date) => { let n = 1; while (logs[`${date}|Extra ${n}`]) n++; return `Extra ${n}`; };
 
@@ -2284,13 +2294,26 @@ function App({ session }) {
               {(pins.kcal || pins.protein) && <Btn size="sm" kind="ghost" onClick={() => resetPins()}>Back to automatic</Btn>}
             </Section>
 
+            <Section title="Start date" note="When planning starts: home meals and the pacing to 31 March begin here. It is not the shop delivery date.">
+              <Field label="Start date" type="date" value={homeWindow().start} onSave={async (v) => { if (!v) return; setProfile((p) => ({ ...p, start_date: v })); await store.savePref("start_date", v); flash("Start date saved"); }} />
+            </Section>
+
             <Section title="Where am I" note="Every meal you log is stamped with the clock of the place you were in, so late dinners land on the right day.">
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 {[["Europe/London", "London"], ["Asia/Kuala_Lumpur", "Kuala Lumpur"]].map(([z, label]) => {
                   const on = store.prefFrom(profile, "where_am_i", "Europe/London") === z;
-                  return <Btn key={z} size="sm" kind={on ? "solid" : "ghost"} style={chipBtn} onClick={async () => { store.setLogZone(z); setProfile((p) => ({ ...p, where_am_i: z })); await store.savePref("where_am_i", z); }}>{label}</Btn>;
+                  return <Btn key={z} size="sm" kind={on ? "solid" : "ghost"} style={chipBtn} onClick={async () => { store.setLogZone(z); setProfile((p) => ({ ...p, where_am_i: z })); await store.savePref("where_am_i", z); if (z === "Europe/London" && homeWindow().start > iso(new Date())) setOfferStart(true); }}>{label}</Btn>;
                 })}
               </div>
+              {offerStart && homeWindow().start > iso(new Date()) && (
+                <div style={{ background: t.card, boxShadow: t.shadow, borderRadius: 20, padding: "12px 14px", marginTop: 10, fontSize: 14, lineHeight: 1.5 }}>
+                  Your start date is still ahead ({new Date(`${homeWindow().start}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}). Start today instead?
+                  <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+                    <Btn size="sm" kind="solid" onClick={async () => { const v = iso(new Date()); setOfferStart(false); setProfile((p) => ({ ...p, start_date: v })); await store.savePref("start_date", v); flash("Start date is today"); }}>Start today</Btn>
+                    <Btn size="sm" kind="ghost" onClick={() => setOfferStart(false)}>Keep it</Btn>
+                  </div>
+                </div>
+              )}
             </Section>
 
             <Section title="Budget">

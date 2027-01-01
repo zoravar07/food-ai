@@ -48,6 +48,43 @@ try {
   await store.archiveHomeVariety(dl.id);
   ok(!(await store.getHomeVarieties()).some((x) => x.id === dl.id), "archived variety is hidden");
   ok((await store.getHomeLog()).some((e) => e.variety_id === dl.id && e.variety_name === "Kaali daal"), "history keeps the name");
+
+  // ---- ticking a PLANNED home meal ("I ate it"): exact packets and items come off, undo restores them exactly
+  {
+    const { SEED } = await server.ssrLoadModule("/src/lib/homeStock.js");
+    const { planHomeMeals } = await server.ssrLoadModule("/src/lib/mealPlanner.js");
+    const { daysFrom } = await server.ssrLoadModule("/src/lib/weeks.js");
+    const vs2 = [];
+    for (const x of SEED) vs2.push(await store.addHomeVariety({ name: x.name, kind: x.kind, count: x.count, date: "2027-02-01" }));
+    const varieties = await store.getHomeVarieties();
+    const counts0 = countsOf(await store.getHomeLog());
+    const placed = planHomeMeals({ varieties, counts: counts0, perWeek: 3, weeksLeft: 8, auto: true }, daysFrom("2027-02-01"));
+    const sample = [placed.find((x) => x.meal.carb === "parathas"), placed.find((x) => x.meal.side)].filter(Boolean);
+    ok(sample.length >= 1, "a planned home meal to tick");
+    for (const x of sample.length ? sample : []) {
+      const m = x.meal, date = "2027-02-03";
+      // stock the kitchen with what the meal uses, so the items can be taken off and put back
+      for (const [id, q] of m.items) await store.setPantryItem(id, id, 500, id === "naan" ? "each" : "g", { category: "fresh" });
+      const pantry0 = JSON.stringify((await store.getPantry()).map((r) => [r.ingredient_id, r.quantity]).sort());
+      // tick
+      await store.recordHomeMeal({ date, slot: m.slot || x.slot, packets: m.packets });
+      await store.consumeIngredients(m.items);
+      const after = countsOf(await store.getHomeLog());
+      for (const v of varieties) {
+        const used = m.packets.filter((k) => k.varietyId === v.id).reduce((s, k) => s + k.n, 0);
+        ok(after[v.id] === counts0[v.id] - used, `${v.name}: ${counts0[v.id]} - ${used} = ${after[v.id]}`);
+      }
+      const par = m.packets.find((k) => varieties.find((v) => v.id === k.varietyId)?.kind === "carb");
+      if (par) ok(par.n === 2, "parathas come off two at a time");
+      for (const [id, q] of m.items) ok(Number((await store.getPantry()).find((r) => r.ingredient_id === id).quantity) === 500 - q, `${id} off the kitchen by exactly ${q}`);
+      // undo
+      await store.unrecordHomeMeal({ date, slot: m.slot || x.slot });
+      await store.restoreIngredients(m.items);
+      const back = countsOf(await store.getHomeLog());
+      ok(JSON.stringify(varieties.map((v) => back[v.id])) === JSON.stringify(varieties.map((v) => counts0[v.id])), "undo restores every freezer count exactly");
+      ok(JSON.stringify((await store.getPantry()).map((r) => [r.ingredient_id, r.quantity]).sort()) === pantry0, "undo restores the kitchen exactly");
+    }
+  }
 } finally { await server.close(); }
 if (fails) { console.log(`home store: ${fails} FAILED`); process.exit(1); }
 console.log("home store: all checks held");

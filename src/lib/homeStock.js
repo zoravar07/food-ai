@@ -167,7 +167,9 @@ export function homePlanOptions(home, { today, window = DEFAULT_WINDOW, weekStar
   // Three home meals a week, paced from the stock that is really left and the weeks that are really left.
   // rice and naan take turns after the parathas: the turn comes from the week number, so it needs no stored state
   const ordinal = Math.max(0, Math.floor(daysBetween(window.start, from) / 7)) * HOME_PER_WEEK;
-  return { varieties: home.varieties, counts: s.counts, perWeek: HOME_PER_WEEK, weeksLeft, auto: true, ordinal };
+  // days of this week that fall inside the window (the last week may end after 31 March)
+  const daysUsable = Math.max(0, Math.min(7, daysBetween(from < window.start ? window.start : from, window.end) + 1));
+  return { varieties: home.varieties, counts: s.counts, perWeek: HOME_PER_WEEK, weeksLeft, auto: true, ordinal, daysUsable };
 }
 
 
@@ -287,4 +289,10 @@ export function runOutWarnings({ varieties, ledger, today, window = DEFAULT_WIND
     if (at && at <= horizon && at < window.end) out.push({ varietyId: v.id, name: v.name, date: at, kind: v.kind });
   }
   return out.sort((x, y) => x.date.localeCompare(y.date));
+}
+
+/** The planning window. The start is one app-wide setting ("start_date" in Goals, default 11 Jan); a start saved
+ *  earlier in the Freezer's own window is read as a fallback and moved over at boot. The end stays a Freezer setting. */
+export function windowFrom(startPref, legacyWindow) {
+  return { start: startPref || legacyWindow?.start || DEFAULT_WINDOW.start, end: legacyWindow?.end || DEFAULT_WINDOW.end };
 }

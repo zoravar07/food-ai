@@ -343,13 +343,15 @@ export function planHomeMeals(home, days = DAY_NAMES, busy = [], taken = {}) {
   const composed = composeHomeMeals({ varieties: home.varieties, counts, meals, paired, ordinal: home.ordinal || 0 })
     .sort((x, y) => (y.side ? 1 : 0) - (x.side ? 1 : 0));          // sweet-potato meals first: they keep for four days only
   // Spread over the week: day 1, 3, 5 for three; then the other days. One per day, alternating dinner and lunch.
-  const n = composed.length;
-  const wanted = [...Array(n)].map((_, i) => Math.min(days.length - 1, Math.round(((i + 0.5) * days.length) / n - 0.5)));
+  const span = Math.max(0, Math.min(days.length, home.daysUsable ?? days.length));   // the last week can run past the end date
+  const n = Math.min(composed.length, span);
+  if (!n) return [];
+  const wanted = [...Array(n)].map((_, i) => Math.min(span - 1, Math.round(((i + 0.5) * span) / n - 0.5)));
   const spare = [...Array(days.length).keys()];
   const out = [];
   const usedDay = new Set();
-  composed.forEach((c, i) => {
-    const tryOrder = [wanted[i], ...spare.sort((x, y) => Math.abs(x - wanted[i]) - Math.abs(y - wanted[i]))].filter((d, k, arr) => arr.indexOf(d) === k);
+  composed.slice(0, n).forEach((c, i) => {
+    const tryOrder = [wanted[i], ...spare.slice(0, span).sort((x, y) => Math.abs(x - wanted[i]) - Math.abs(y - wanted[i]))].filter((d, k, arr) => arr.indexOf(d) === k);
     for (const di of tryOrder) {
       if (usedDay.has(di)) continue;
       const slots = i % 2 === 0 ? ["Dinner", "Lunch"] : ["Lunch", "Dinner"];
