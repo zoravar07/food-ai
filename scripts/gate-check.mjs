@@ -7,6 +7,7 @@ import { buildGroceryList } from "../src/lib/groceryListGenerator.js";
 import { products } from "../src/lib/foodDatabase.js";
 import { daysFrom } from "../src/lib/weeks.js";
 import { generateFirstShop, FIRST_SHOP_TILL_MAX } from "../src/lib/firstShop.js";
+import { SEED } from "../src/lib/homeStock.js";
 import { generateAll, distinctKey } from "../src/lib/engine/generate.js";
 
 const N = Number(process.env.GATE_WEEKS || 100);
@@ -19,16 +20,12 @@ const distinct = new Set(generateAll().meals.map(distinctKey)).size;
 if (distinct < 150) bad(`only ${distinct} distinct engine meals`);
 
 const anchors = ["2026-09-06", "2026-09-22", "2026-10-03", "2026-11-14"];
-// Two freezers: nothing in it, and enough stock for 5 home packets a week.
-const V = [
-  { id: "bc", name: "Butter chicken", kind: "main", kcal: 380, protein: 20, carbs: 30, fat: 18 },
-  { id: "pp", name: "Palak paneer", kind: "main", kcal: 380, protein: 20, carbs: 30, fat: 18 },
-  { id: "dl", name: "Kaali daal", kind: "daal", kcal: 230, protein: 11, carbs: 30, fat: 7 },
-  { id: "pr", name: "Parathas", kind: "carb", kcal: 420, protein: 9, carbs: 56, fat: 17 },
-];
+// Two freezers: nothing in it, and the real stock with 3 home meals a week.
+const V = SEED.map((x, k) => ({ ...x, id: "v" + k }));
+const FULL = Object.fromEntries(V.map((v) => [v.id, v.count]));
 const FREEZERS = [
   { name: "empty freezer", home: null },
-  { name: "5 home packets", home: { varieties: V, counts: { bc: 12, pp: 12, dl: 6, pr: 10 }, perWeek: 5 } },
+  { name: "3 home meals a week", home: { varieties: V, counts: FULL, perWeek: 3 } },
 ];
 const result = {}, dropped = {}, planMs = [];
 let over = 0, worstTill = 0, kcal = [], packUse = [], lowPack = {};
@@ -50,14 +47,10 @@ for (const fz of FREEZERS) {
     const listed = new Set(g.items.map((x) => x.id));
     for (const id of listed) if (!used.has(id)) bad(`week ${i}: ${id} on the list but no meal uses it`);
     // Home packets carry no macros inside the week, so their protein is added from the plan that placed them.
-    const placed = fz.home ? planHomeMeals(fz.home, days) : [];
-    const day = w.map((d) => ({
-      kcal: (d.totals?.kcal || 0) + placed.filter((x) => x.day === d.day).reduce((s, x) => s + x.meal.kcal, 0),
-      protein: (d.totals?.protein || 0) + placed.filter((x) => x.day === d.day).reduce((s, x) => s + x.meal.protein, 0),
-    }));
+    const day = w.map((d) => ({ kcal: d.totals?.kcal || 0, protein: d.totals?.protein || 0 }));   // totals already hold the home meals
     day.forEach((d) => { kcal.push(d.kcal); prot.push(d.protein); });
     weeklyProt.push(day.reduce((s, d) => s + d.protein, 0) / 7 / tg.protein);
-    if (fz.home) { const homes = w.flatMap((d) => d.meals).filter((m) => m.home).length; if (homes !== 5) bad(`5 home packets week ${i}: planned ${homes} home meals`); }
+    if (fz.home) { const homes = w.flatMap((d) => d.meals).filter((m) => m.home).length; if (homes !== 3) bad(`3 home meals week ${i}: planned ${homes} home meals`); }
     for (const it of g.items) {
       const p = products[it.id];
       if (!p || p.life === undefined || p.lastsWeeks || !it.buyGrams) continue;

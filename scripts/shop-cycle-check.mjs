@@ -39,7 +39,6 @@ function firstShops(label, perWeek) {
     ok(g.estimatedTotal <= FIRST_SHOP_TILL_MAX + 0.0001, `${label}: week ${i} first-shop till £${g.estimatedTotal} over £${FIRST_SHOP_TILL_MAX}`);
     pushedN.push((w.pushed || []).length);
     // Home meals carry no macros inside the week, so add the packets' own from the plan that placed them.
-    const placed = planHomeMeals(homeOpt(perWeek), days);
     ok(g.weeklyCost <= CAP + 0.0001, `${label}: week ${i} costs £${g.weeklyCost} a week, over £${CAP}`);
     // shelf life counts from delivery: day 0 of the plan IS the delivery day
     w.forEach((d, di) => d.meals.forEach((m) => { if (!m.eatOut) ok(!lateOn(m, di), `${label}: ${m.name} on day ${di} (delivery ${start}) is past its shelf life`); }));
@@ -47,9 +46,8 @@ function firstShops(label, perWeek) {
     dropped.push(w.flatMap((d) => d.meals).filter((m) => m.dropped).length);
     hm.push(w.flatMap((d) => d.meals).filter((m) => m.home).length);
     w.forEach((d) => {
-      const homeM = placed.filter((x) => x.day === d.day).map((x) => x.meal);
-      kc.push((d.totals?.kcal || 0) + homeM.reduce((s, m) => s + m.kcal, 0));
-      pr.push((d.totals?.protein || 0) + homeM.reduce((s, m) => s + m.protein, 0));
+      kc.push(d.totals?.kcal || 0);
+      pr.push(d.totals?.protein || 0);
     });
   }
   const over90 = till.filter((x) => x > FIRST_TILL_FLAG).length;

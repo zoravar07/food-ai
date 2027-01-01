@@ -753,7 +753,7 @@ export async function settlePantry({ plan, anchorDate, daysSince, logs, allIngre
     for (let di = 0; di <= lastDay; di++) {
       const date = dayIso(di);
       for (const m of plan[di]?.meals || []) {
-        if (m.eatOut || m.slot === "Shake") continue;
+        if ((m.eatOut && !m.home) || m.slot === "Shake") continue;   // a home meal still uses its rice, naan or sweet potato
         if (have.has(`${date}|${m.slot}`)) continue;   // logged: eaten (already counted) or not cooked
         for (const it of m.items || []) items.push(it);
       }
