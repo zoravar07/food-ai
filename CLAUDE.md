@@ -310,6 +310,14 @@ Seed list and per-dish macros: `SEED` in homeStock.js (already inserted in the l
   `scripts/goals-backtest.mjs` changes each setting and prints PASS, WEAK or FAIL; `scripts/shop-flow-check.mjs` covers
   eating out, lasts-until, carry and bridge days.
 
+## Ticking meals (tested end to end)
+
+`scripts/e2e-tick.mjs` drives the real buttons with Playwright (system Chrome, blank database keys, its own vite port):
+a cooked meal, a scooped-portion meal, a home meal and the gap-day meals, each ticked then undone, checking the log row,
+the day's eaten kcal on screen, Pantry, and the freezer count. It found two bugs: a ticked planned home meal left its
+dishes out of the day's total (`consumed` recomputed it from rice/naan only), and gap-day meals could not be ticked
+(`weekOffset > 0` meant "not started"; it is now `weekNotStarted`, by date).
+
 ## Goals tab
 
 The "You" tab is now Goals: goal chips (incl. lean_bulk and bulk), weight,

@@ -487,7 +487,7 @@ function App({ session }) {
   useEffect(() => {
     if (booted && bridgeKey && sinceShop > 6 && weekOffset === 0) { setWeekOffset(0.5); setDayIdx(Math.min((weeks[bridgeKey]?.length || 1) - 1, Math.max(0, daysBetweenIso(bridgeKey, iso(new Date()))))); }
     /* eslint-disable-next-line */
-  }, [booted, bridgeKey]);
+  }, [booted, bridgeKey, sinceShop]);
   useEffect(() => { chatEnd.current?.scrollIntoView({ behavior: "smooth" }); }, [chat, thinking]);
 
   // Shop day. Keyed off the real device date — not dayIdx, which follows
@@ -1609,6 +1609,8 @@ function App({ session }) {
     else if (weekOffset > -8) { const o = prevOff(weekOffset); setWeekOffset(o); setDayIdx((weeks[wkStart(o)]?.length || 7) - 1); loadWeekIfNeeded(o); }
   }
   const dayLog = (slot) => logs[`${iso(dayDate(weekOffset, dayIdx))}|${slot}`];
+  // A later week cannot be logged yet. The gap days before a delivery (week 0.5) can, from the day they start.
+  const weekNotStarted = weekOffset > 0 && iso(dayDate(weekOffset, 0)) > iso(new Date());
   const consumed = (() => {
     const acc = { kcal: 0, protein: 0, carbs: 0, fat: 0, fibre: 0, potassium: 0 };
     if (!day) return acc;
@@ -1616,7 +1618,7 @@ function App({ session }) {
     day.meals.forEach((m) => {
       const log = logs[`${date}|${m.slot}`];
       if (!log || log.status === "skipped") return;
-      if (log.status === "ate_out" || log.status === "swapped") { acc.kcal += +log.kcal || 0; acc.protein += +log.protein || 0; acc.carbs += +log.carbs || 0; acc.fat += +log.fat || 0; return; }
+      if (log.status === "ate_out" || log.status === "swapped" || (m.home && log.status === "eaten")) { acc.kcal += +log.kcal || 0; acc.protein += +log.protein || 0; acc.carbs += +log.carbs || 0; acc.fat += +log.fat || 0; return; }
       const mm = analyseDay([m], allIngredients);
       Object.keys(acc).forEach((k) => { acc[k] += mm[k] || 0; });
     });
@@ -1948,10 +1950,10 @@ function App({ session }) {
 
                 <div className="stack" style={{ marginBottom: 18 }}>
                   {day.meals.map((m, i) => (
-                    <MealCard key={i} meal={m} log={dayLog(m.slot)} onOpen={openRecipe} onMark={weekOffset > 0 ? () => flash("That week has not started yet. Plan it here, log it when it comes.") : mark} readOnly={weekOffset < 0} missing={missingFor(m, weekOffset, dayIdx)} mark={day.blocks?.[m.slot]}
-                      onChange={["Breakfast", "Lunch", "Dinner"].includes(m.slot) && !dayLog(m.slot) && (weekOffset > 0 || iso(dayDate(weekOffset, dayIdx)) >= iso(new Date())) ? (mm) => setFlexSheet({ di: dayIdx, slot: mm.slot, offset: weekOffset }) : null}
+                    <MealCard key={i} meal={m} log={dayLog(m.slot)} onOpen={openRecipe} onMark={weekNotStarted ? () => flash("That week has not started yet. Plan it here, log it when it comes.") : mark} readOnly={weekOffset < 0} missing={missingFor(m, weekOffset, dayIdx)} mark={day.blocks?.[m.slot]}
+                      onChange={["Breakfast", "Lunch", "Dinner"].includes(m.slot) && !dayLog(m.slot) && (weekNotStarted || iso(dayDate(weekOffset, dayIdx)) >= iso(new Date())) ? (mm) => setFlexSheet({ di: dayIdx, slot: mm.slot, offset: weekOffset }) : null}
                       onHome={Object.values(homeCounts).some((n) => n > 0) ? (mm) => setHomeSheet({ meal: mm, date: iso(dayDate(weekOffset, dayIdx)), mode: "instead" }) : null}
-                      onEatHome={weekOffset > 0 ? () => flash("That week has not started yet. Plan it here, log it when it comes.") : (mm) => logHomeFood({ packets: mm.packets, mode: "plan", meal: mm, date: iso(dayDate(weekOffset, dayIdx)) })}
+                      onEatHome={weekNotStarted ? () => flash("That week has not started yet. Plan it here, log it when it comes.") : (mm) => logHomeFood({ packets: mm.packets, mode: "plan", meal: mm, date: iso(dayDate(weekOffset, dayIdx)) })}
                       onChangeHome={(mm) => setHomeMealSheet({ meal: mm, key: wkStart(weekOffset), di: dayIdx })} />
                   ))}
                 </div>
