@@ -2,14 +2,14 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { analyseDay, targetsFor, GOALS } from "./lib/macroEngine.js";
 import { generateFirstShop, FIRST_SHOP_TILL_MAX } from "./lib/firstShop.js";
 import { kitchenSections, kitchenEmpty, kitchenBlank, shopMode } from "./lib/kitchen.js";
-import { generateWeek, proteinCounts, templates, EAT_OUT, interpretRules, excludeDisliked, excludeIngredients, mergeBlocked, trimToBudget, weekCost, rebalanceAfterSwap, setMealOnDay, appliedRules, fitsDay, parseOut, refitPlan, weeklyOverCap, setPlannerSettings, rareUsedIn } from "./lib/mealPlanner.js";
+import { generateWeek, proteinCounts, templates, EAT_OUT, interpretRules, excludeDisliked, excludeIngredients, mergeBlocked, trimToBudget, weekCost, rebalanceAfterSwap, setMealOnDay, appliedRules, fitsDay, parseOut, refitPlan, weeklyOverCap, setPlannerSettings, rareUsedIn, reconcileHomeMeals } from "./lib/mealPlanner.js";
 import { normaliseSettings, plannerSettings, withHomePerWeek, nextWeekday, SPICE_LABELS, REPEAT_CHOICES } from "./lib/settings.js";
 import { buildGroceryList } from "./lib/groceryListGenerator.js";
 import { allIngredients, kitchenAmount, macrosFor, products } from "./lib/foodDatabase.js";
 import { catalogue } from "./lib/catalogue.js";
 import { recipes, HOB } from "./lib/recipes.js";
-import HomeStock, { HomeFoodSheet, Stepper } from "./components/HomeStock.jsx";
-import { packetMacros, homeLabel, packetsToNote, packetsFromNote, summarise as summariseHome, homePlanOptions, DEFAULT_WINDOW as HOME_WINDOW } from "./lib/homeStock.js";
+import HomeStock, { HomeFoodSheet, HomeMealSheet, Stepper } from "./components/HomeStock.jsx";
+import { packetMacros, homeLabel, packetsToNote, packetsFromNote, summarise as summariseHome, homePlanOptions, paceWeek, DEFAULT_WINDOW as HOME_WINDOW } from "./lib/homeStock.js";
 import { askAssistant } from "./lib/assistant.js";
 import * as store from "./lib/store.js";
 import { DAY_NAMES, DAY_NAMES_LONG, iso, weekStartFor, dateForDay, weekLabel,
@@ -185,15 +185,22 @@ function RecipePage({ meal, from, onBack, hob = {}, onHob = () => {} }) {
 const tileStyle = { background: t.card, borderRadius: 24, boxShadow: t.shadow, padding: "14px 16px 14px" };
 const chipBtn = { flex: "0 0 auto", padding: "0 14px", minHeight: 40 };
 
-function MealCard({ meal, log, onOpen, onMark, onHome, onChange, mark, readOnly, missing = [] }) {
+function MealCard({ meal, log, onOpen, onMark, onHome, onChange, onEatHome, onChangeHome, mark, readOnly, missing = [] }) {
   if (meal.home) {
-    // A packet from the freezer: nothing is bought, and its packets come off the Freezer count when he logs it.
+    // Two freezer dishes and a carb (or one dish and a sweet potato). The dishes come off the Freezer count when he logs it;
+    // rice, naan or sweet potato are on the shop list and come off the kitchen.
+    const eaten = log?.status === "eaten" && packetsFromNote(log.note);
+    const extra = (meal.items || []).length ? "Its rice, naan or sweet potato is on the shop list." : "Nothing is bought for it.";
     return (
       <div style={{ ...tileStyle, boxShadow: "inset 0 0 0 1.5px #D5D2EA" }}>
         <div style={{ fontSize: 13, fontWeight: 600, color: t.soft, marginBottom: 3 }}>{meal.slot}</div>
         <div style={{ fontSize: 17, fontWeight: 600, color: t.text }}>{meal.name}</div>
-        <div style={{ fontSize: 13, color: t.dim, marginTop: 4, fontVariantNumeric: "tabular-nums" }}>{`About ${meal.kcal} kcal, ${meal.protein} g protein (estimate). Nothing is bought for it.`}</div>
-        {!readOnly && <div style={{ display: "flex", gap: 8, marginTop: 12 }}>{onHome && <Btn size="sm" kind="solid" style={chipBtn} onClick={() => onHome(meal)}>I ate it</Btn>}{onChange && <Btn size="sm" kind="ghost" style={chipBtn} onClick={() => onChange(meal)}>Change</Btn>}</div>}
+        <div style={{ fontSize: 13, color: t.dim, marginTop: 4, fontVariantNumeric: "tabular-nums" }}>{eaten ? `Eaten. ${Math.round(log.kcal)} kcal, ${Math.round(log.protein)} g protein.` : `About ${meal.kcal} kcal, ${meal.protein} g protein (estimate). ${extra}`}</div>
+        {!readOnly && <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+          {eaten
+            ? <Btn size="sm" kind="ghost" style={chipBtn} onClick={() => onMark(meal, null)}>Clear</Btn>
+            : <>{onEatHome && <Btn size="sm" kind="solid" style={chipBtn} onClick={() => onEatHome(meal)}>I ate it</Btn>}{onChangeHome && <Btn size="sm" kind="ghost" style={chipBtn} onClick={() => onChangeHome(meal)}>Change</Btn>}</>}
+        </div>}
       </div>
     );
   }
@@ -301,6 +308,7 @@ function App({ session }) {
   const [ateOutKind, setAteOutKind] = useState("healthy");   // healthy | unhealthy: what he reckons the meal was
   const [overwrite, setOverwrite] = useState(null);
   const [home, setHome] = useState({ varieties: [], ledger: [], loaded: false, needsSetup: false });
+  const [homeMealSheet, setHomeMealSheet] = useState(null);   // { meal, key, di } changing one planned home meal
   const [homeSheet, setHomeSheet] = useState(null);   // { meal, date, mode } picking packets from a plan card
   const [manualSheet, setManualSheet] = useState(null); // { date } log something else
   // Snacks he did not plan (biscuits, a chocolate bar). Saved on this device, one tap to log.
@@ -681,6 +689,8 @@ function App({ session }) {
     // The targets themselves: a new goal or weight changes what a plan has to
     // hit, so the draft is rebuilt rather than left on the old numbers.
     profile.goal, profile.weight_kg, profile.training_days, store.prefFrom(profile, "target_override", {}),
+    // the freezer's pace: a count he edits changes how many home meals an unbought draft gets
+    home.loaded ? paceOf() : null,
   ]);
   useEffect(() => {
     if (!booted) return;
@@ -799,8 +809,33 @@ function App({ session }) {
     return pc.salmon ? "salmon" : pc.prawns ? "prawns" : null;
   }
 
-  function homeForPlan() {
-    return withHomePerWeek(homePlanOptions(home, { today: iso(new Date()), window: store.prefFrom(profile, "home_window", HOME_WINDOW) }), planSettings);
+  /** Freezer packets already set aside by home meals in earlier weeks that are planned but not yet eaten. */
+  function reservedHome(beforeKey) {
+    const r = {}, today = iso(new Date());
+    Object.entries(weeks).forEach(([k, wk]) => {
+      if (!Array.isArray(wk) || (beforeKey && k >= beforeKey)) return;
+      wk.forEach((d, i) => {
+        const date = iso(dateForDay(0, i, k));
+        if (date < today) return;
+        d.meals.forEach((m) => { if (m.home && !logs[`${date}|${m.slot}`]) (m.packets || []).forEach((p) => { r[p.varietyId] = (r[p.varietyId] || 0) + p.n; }); });
+      });
+    });
+    return r;
+  }
+  /** What the planner may use for the week starting `weekStart`: the stock that is really there less what earlier planned
+   *  weeks already claim, paced over the weeks left to the end of March. */
+  function homeForPlan(weekStart) {
+    const o = homePlanOptions(home, { today: iso(new Date()), window: store.prefFrom(profile, "home_window", HOME_WINDOW), weekStart });
+    if (!o) return o;
+    const res = reservedHome(weekStart), counts = { ...o.counts };
+    Object.entries(res).forEach(([id, n]) => { counts[id] = Math.max(0, (counts[id] || 0) - n); });
+    return withHomePerWeek({ ...o, counts }, planSettings);
+  }
+  /** How many home meals the freezer paces to for the draft week; a change here rebuilds an unbought draft. */
+  function paceOf() {
+    const o = homeForPlan(weekStartFor(draftOffset, anchor)); if (!o) return 0;
+    const p = paceWeek({ varieties: o.varieties, counts: o.counts, weeksLeft: o.weeksLeft, perWeek: o.perWeek });
+    return [p.meals, p.paired];
   }
 
   /** Settings as the planner takes them for the week starting `weekStart`, with whether a rare meal is due. */
@@ -824,7 +859,7 @@ function App({ session }) {
     // render, and generating without it would silently drop what he just asked for.
     const rs = rulesArg || rules;
     const opts = { ...interpretRules(rs), blocked: blockedFor(prof, weekStartFor(offset, anchor)), days: daysFrom(weekStartFor(offset, anchor)),
-      out: plannedOutFor(weekStartFor(offset, anchor)), home: homeForPlan(), lastFish: lastFishFor(weekStartFor(offset, anchor)), settings: settingsFor(weekStartFor(offset, anchor)), ...(await tillOpts(firstKeys.includes(weekStartFor(offset, anchor)))) };
+      out: plannedOutFor(weekStartFor(offset, anchor)), home: homeForPlan(weekStartFor(offset, anchor)), lastFish: lastFishFor(weekStartFor(offset, anchor)), settings: settingsFor(weekStartFor(offset, anchor)), ...(await tillOpts(firstKeys.includes(weekStartFor(offset, anchor)))) };
     markFirst(weekStartFor(offset, anchor), !opts.steady);
     const p = opts.steady ? generateWeek(tg, prof.budget_cap || 65, 60, opts) : generateFirstShop(tg, prof.budget_cap || 65, 60, opts);
     noteRare(weekStartFor(offset, anchor), p);
@@ -868,7 +903,7 @@ function App({ session }) {
           settled = await store.settlePantry({ plan: endingPlan, daysSince: endingSince, logs: logsThen, allIngredients, products, dayIso });
         } catch (e) { console.error(e); flash("Couldn't update the pantry, so the list may be short. Check Pantry."); }
       }
-      const opts = { ...interpretRules(rules), blocked: blockedFor(profile, todayKey), days: daysFrom(todayKey), out: plannedOutFor(todayKey), home: homeForPlan(), lastFish: lastFishFor(todayKey), settings: settingsFor(todayKey), ...(await tillOpts(restart)) };
+      const opts = { ...interpretRules(rules), blocked: blockedFor(profile, todayKey), days: daysFrom(todayKey), out: plannedOutFor(todayKey), home: homeForPlan(todayKey), lastFish: lastFishFor(todayKey), settings: settingsFor(todayKey), ...(await tillOpts(restart)) };
       markFirst(todayKey, !opts.steady);
       markRestart(todayKey, restart);
       const p = opts.steady ? generateWeek(tg, cap, 60, opts) : generateFirstShop(tg, cap, 60, opts);
@@ -1050,8 +1085,12 @@ function App({ session }) {
    *  meal (its ingredients stay in the kitchen, so the shop shrinks). */
   async function logHomeFood({ packets, mode, meal = null, date = iso(new Date()) }) {
     const named = packets.map((x) => ({ varietyId: x.varietyId, name: x.name, n: x.n }));
-    const label = homeLabel(named, home.varieties);
-    const mac = packetMacros(named, home.varieties);
+    const planned = mode === "plan";
+    const label = planned ? meal.name.replace(" · from home", "") : homeLabel(named, home.varieties);
+    // A planned home meal is its dishes plus the rice, naan or sweet potato beside them: the macros are the sum of the parts.
+    const mac0 = packetMacros(named, home.varieties);
+    const more = planned && meal.items?.length ? analyseDay([{ items: meal.items }], allIngredients) : null;
+    const mac = more ? { kcal: mac0.kcal + more.kcal, protein: mac0.protein + more.protein, carbs: mac0.carbs + more.carbs, fat: mac0.fat + more.fat } : mac0;
     const total = named.reduce((s2, x) => s2 + x.n, 0);
     const failMsg = (e) => flash((e && e.message) || "Couldn't save that. Try again.");
 
@@ -1064,7 +1103,7 @@ function App({ session }) {
       return;
     }
 
-    const slot = mode === "instead" ? meal.slot : nextExtraSlot(date);
+    const slot = mode === "instead" || planned ? meal.slot : nextExtraSlot(date);
     const prev = logs[`${date}|${slot}`];
     const status = mode === "instead" ? "swapped" : "eaten";
     await freeHome(date, slot, prev);
@@ -1074,14 +1113,61 @@ function App({ session }) {
     setLogs((p) => ({ ...p, [`${date}|${slot}`]: row }));
     try { await store.logMeal({ date, slot, status, mealName: label, kcal: mac.kcal, protein: mac.protein, carbs: mac.carbs, fat: mac.fat, note: row.note }); } catch {}
     if (mode === "instead") await settlePantry(meal, prev?.status === "eaten", false);
+    if (planned) await settlePantry(meal, prev?.status === "eaten", true);       // rice, naan, sweet potato come out of the kitchen
     await loadHome();
     flash(`${label}, ${Math.round(mac.kcal)} kcal`, async () => {
       await store.unrecordHomeMeal({ date, slot });
-      if (mode === "instead") await restoreLog(meal, date, prev, "swapped");
+      if (mode === "instead" || planned) await restoreLog(meal, date, prev, planned ? "eaten" : "swapped");
       else { setLogs((p) => { const n = { ...p }; delete n[`${date}|${slot}`]; return n; }); try { await store.clearMeal(date, slot); } catch {} }
       await loadHome();
     });
   }
+  /** Swap the dishes or the carb of one planned home meal. The shop list follows the new meal; undo puts the old one back. */
+  async function changeHomeMeal(newMeal) {
+    const { meal, key, di } = homeMealSheet; setHomeMealSheet(null);
+    const wk = weeks[key]; if (!wk) return;
+    const before = wk;
+    await applyPlanFor(key, wk.map((d, i) => (i !== di ? d : setMealOnDay(d, meal.slot, { ...newMeal, slot: meal.slot }, targets))));
+    flash(`${DAYS[di]} ${meal.slot.toLowerCase()}: ${newMeal.name.replace(" · from home", "")}`, () => applyPlanFor(key, before));
+  }
+  /** Packets the freezer has free for one planned home meal: stock less what every other planned, unlogged home meal claims. */
+  function homeFreeFor(key, di, slot) {
+    const free = { ...homeCounts }, today = iso(new Date());
+    Object.entries(weeks).forEach(([k, wk]) => {
+      if (!Array.isArray(wk)) return;
+      wk.forEach((d, i) => {
+        const date = iso(dateForDay(0, i, k));
+        if (date < today || (k === key && i === di)) return;
+        d.meals.forEach((m) => { if (m.home && !(k === key && i === di && m.slot === slot) && !logs[`${date}|${m.slot}`]) (m.packets || []).forEach((p) => { free[p.varietyId] = (free[p.varietyId] || 0) - p.n; }); });
+      });
+    });
+    Object.keys(free).forEach((k) => { free[k] = Math.max(0, free[k]); });
+    return free;
+  }
+  /** A planned home meal is never left holding dishes the freezer no longer has (eaten off-plan, given away, a count he
+   *  corrected). The next pair that is there takes its place, or a cooked meal, and he is told. Meals already logged stay. */
+  async function reconcileHome() {
+    if (!home.loaded || home.needsSetup || !home.varieties.length) return;
+    const today = iso(new Date());
+    let left = { ...homeCounts }; const notes = [];
+    for (const key of Object.keys(weeks).filter((k) => Array.isArray(weeks[k])).sort()) {
+      const wk = weeks[key], dates = wk.map((_, i) => iso(dateForDay(0, i, key)));
+      if (dates[dates.length - 1] < today) continue;
+      const fromDay = Math.max(0, dates.findIndex((d) => d >= today));
+      const logged = (i, slot) => Boolean(logs[`${dates[i]}|${slot}`]);
+      const r = reconcileHomeMeals(wk, { varieties: home.varieties, counts: left }, targets, { fromDay, blocked: blockedFor(profile, key), isLogged: (dayName, slot) => logged(wk.findIndex((d) => d.day === dayName), slot) });
+      r.week.forEach((d, i) => { if (i >= fromDay) d.meals.forEach((m) => { if (m.home && !logged(i, m.slot)) (m.packets || []).forEach((k) => { left[k.varietyId] = (left[k.varietyId] || 0) - k.n; }); }); });
+      if (r.notes.length) { await applyPlanFor(key, r.week); notes.push(...r.notes); }
+    }
+    if (notes.length) flash(notes.length === 1 ? notes[0] : `${notes[0]} (and ${notes.length - 1} more home meal${notes.length > 2 ? "s" : ""} changed)`);
+  }
+  const homeSig = JSON.stringify(homeCounts);
+  useEffect(() => {
+    if (!booted || !home.loaded) return;
+    const id = setTimeout(() => { reconcileHome(); }, 1500);
+    return () => clearTimeout(id);
+    /* eslint-disable-next-line */
+  }, [homeSig, booted, home.loaded, Object.keys(weeks).join()]);
   async function freeHomeBack(date, slot, prev) {
     const pk = packetsFromNote(prev?.note);
     if (pk) { try { await store.recordHomeMeal({ date, slot, packets: pk }); } catch {} }
@@ -1576,6 +1662,10 @@ function App({ session }) {
       {flexWarn && <WarnSheet ui={{ t, Btn, Modal }} warnings={flexWarn.warnings} onChoose={chooseWarn} onKeep={() => setFlexWarn(null)} />}
       {portionAsk && <PortionSheet ui={{ t, Btn, Modal }} meal={portionAsk.meal} onClose={() => setPortionAsk(null)} onPick={(size) => { const m = portionAsk.meal; setPortionAsk(null); mark(m, "eaten", size); }} />}
       {shopCheck && <ShopCheckSheet ui={{ t, Btn, Modal }} rows={shopCheck} onSkip={() => { setShopCheck(null); setConfirmToday(true); }} onDone={(ans) => { applyShopCheckAnswers(ans); }} />}
+      {homeMealSheet && (
+        <HomeMealSheet ui={{ t, Btn, Modal }} meal={homeMealSheet.meal} varieties={home.varieties} counts={homeFreeFor(homeMealSheet.key, homeMealSheet.di, homeMealSheet.meal.slot)}
+          onSave={changeHomeMeal} onClose={() => setHomeMealSheet(null)} />
+      )}
       {homeSheet && (
         <HomeFoodSheet ui={{ t, Btn, Modal }} varieties={home.varieties} counts={homeCounts}
           title={homeSheet.mode === "instead" ? "Had home food instead" : "Had a home packet too"}
@@ -1752,7 +1842,9 @@ function App({ session }) {
                   {day.meals.map((m, i) => (
                     <MealCard key={i} meal={m} log={dayLog(m.slot)} onOpen={openRecipe} onMark={weekOffset > 0 ? () => flash("That week has not started yet. Plan it here, log it when it comes.") : mark} readOnly={weekOffset < 0} missing={missingFor(m, weekOffset, dayIdx)} mark={day.blocks?.[m.slot]}
                       onChange={["Breakfast", "Lunch", "Dinner"].includes(m.slot) && !dayLog(m.slot) && (weekOffset > 0 || iso(dateForDay(weekOffset, dayIdx, anchor)) >= iso(new Date())) ? (mm) => setFlexSheet({ di: dayIdx, slot: mm.slot, offset: weekOffset }) : null}
-                      onHome={Object.values(homeCounts).some((n) => n > 0) ? (mm) => setHomeSheet({ meal: mm, date: iso(dateForDay(weekOffset, dayIdx, anchor)), mode: "instead" }) : null} />
+                      onHome={Object.values(homeCounts).some((n) => n > 0) ? (mm) => setHomeSheet({ meal: mm, date: iso(dateForDay(weekOffset, dayIdx, anchor)), mode: "instead" }) : null}
+                      onEatHome={weekOffset > 0 ? () => flash("That week has not started yet. Plan it here, log it when it comes.") : (mm) => logHomeFood({ packets: mm.packets, mode: "plan", meal: mm, date: iso(dateForDay(weekOffset, dayIdx, anchor)) })}
+                      onChangeHome={(mm) => setHomeMealSheet({ meal: mm, key: weekStartFor(weekOffset, anchor), di: dayIdx })} />
                   ))}
                 </div>
                 </SwipeDay>

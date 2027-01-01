@@ -10,7 +10,7 @@ import { allIngredients, products } from "../src/lib/foodDatabase.js";
 import { daysFrom, iso } from "../src/lib/weeks.js";
 import { BANNED, bannedReason } from "../src/lib/bans.js";
 import { kitchenSections, kitchenEmpty, shopMode } from "../src/lib/kitchen.js";
-import { homePlanOptions } from "../src/lib/homeStock.js";
+import { homePlanOptions, SEED } from "../src/lib/homeStock.js";
 
 const N = Number(process.env.N || 40);
 const tg = calculateTargets({ age: 19, height_cm: 185, weight_kg: 72.5, sex: "male", training_days: 5, goal: "recomp" });
@@ -112,22 +112,18 @@ console.log(`weeks: ${N} first shops | fewest main proteins ${minMains} | most b
 
 // ---- 3. Home meals are placed automatically once the freezer has stock ----
 {
-  const V = [
-    { id: "bc", name: "Butter chicken", kind: "main", kcal: 380, protein: 20, carbs: 30, fat: 18 },
-    { id: "pp", name: "Palak paneer", kind: "main", kcal: 380, protein: 20, carbs: 30, fat: 18 },
-    { id: "dl", name: "Kaali daal", kind: "daal", kcal: 230, protein: 11, carbs: 30, fat: 7 },
-    { id: "pr", name: "Parathas", kind: "carb", kcal: 420, protein: 9, carbs: 56, fat: 17 },
-  ];
-  const ledger = [{ variety_id: "bc", delta: 12 }, { variety_id: "pp", delta: 12 }, { variety_id: "dl", delta: 6 }, { variety_id: "pr", delta: 10 }];
+  const V = SEED.map((x, k) => ({ ...x, id: "v" + k }));
+  const ledger = V.map((v) => ({ variety_id: v.id, delta: v.count }));
   const none = homePlanOptions({ loaded: true, needsSetup: false, varieties: V, ledger: [] }, { today: "2026-12-29" });
   ok(!none, "home-auto", "an empty freezer must plan no home meals");
-  for (const today of ["2026-12-29", "2027-01-11", "2027-02-20"]) {
+  ok(!homePlanOptions({ loaded: true, needsSetup: false, varieties: V, ledger }, { today: "2026-12-29" }), "home-auto", "the stock is not home before 11 Jan: no home meals in a week that ends before it");
+  for (const today of ["2027-01-11", "2027-02-20"]) {
     const opt = homePlanOptions({ loaded: true, needsSetup: false, varieties: V, ledger }, { today });
-    ok(opt && opt.perWeek >= 3, "home-auto", `with stock on ${today} no home meals are planned (${JSON.stringify(opt && opt.perWeek)})`);
+    ok(opt && opt.perWeek === 3, "home-auto", `with stock on ${today} no home meals are planned (${JSON.stringify(opt && opt.perWeek)})`);
     if (opt) {
       const w = generateWeek(tg, 65, 30, { blocked, days: daysFrom(today), home: opt });
       const homes = w.flatMap((d) => d.meals).filter((m) => m.home).length;
-      ok(homes === 5, "home-auto", `week from ${today} has ${homes} home meals`);
+      ok(homes === 3, "home-auto", `week from ${today} has ${homes} home meals`);
     }
   }
 }

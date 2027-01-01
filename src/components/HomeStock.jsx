@@ -5,7 +5,8 @@
 import React, { useState, useRef } from "react";
 import { Frost, Roll } from "./Motion.jsx";
 import * as store from "../lib/store.js";
-import { KINDS, REASONS, ADJUST, DEFAULT_WINDOW, summarise, packetMacros, parseBulk } from "../lib/homeStock.js";
+import { KINDS, REASONS, ADJUST, DEFAULT_WINDOW, summarise, packetMacros, parseBulk, projectStock, runOutWarnings, HOME_PER_WEEK, dietOf, familyOf, PARATHAS_PER_MEAL } from "../lib/homeStock.js";
+import { makeHomeMeal } from "../lib/mealPlanner.js";
 
 const fmtDate = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 const msg = (e) => (e && e.message) || "Couldn't save that. Try again.";
@@ -67,6 +68,59 @@ export function HomeFoodSheet({ ui, title, body, varieties, counts, preselect = 
 }
 
 /** Paste a list, check it, add it all. */
+/**
+ * Change one planned home meal: swap a dish, swap the carb, or drop the second dish (a sweet potato goes beside
+ * a single dish). `counts` is what the freezer has free for this meal, including the meal's own packets.
+ * Two dishes of one family, or two meats, are not offered.
+ */
+export function HomeMealSheet({ ui, meal, varieties, counts, onSave, onClose }) {
+  const { t, Btn, Modal } = ui;
+  const live = varieties.filter((v) => !v.archived && v.kind !== "carb");
+  const par = varieties.find((v) => !v.archived && v.kind === "carb");
+  const byId = (id) => varieties.find((v) => v.id === id);
+  const [dishIds, setDishIds] = useState(meal.packets.filter((k) => byId(k.varietyId)?.kind !== "carb").map((k) => k.varietyId));
+  const [carb, setCarb] = useState(meal.carb || "parathas");
+  const free = (id) => counts[id] || 0;
+  const canParathas = par && free(par.id) >= PARATHAS_PER_MEAL;
+  const optionsFor = (slot) => {
+    const other = byId(dishIds[slot === 0 ? 1 : 0]);
+    return live.filter((v) => free(v.id) > 0 && (!other || (familyOf(v) !== familyOf(other) && !(dietOf(other) === "meat" && dietOf(v) === "meat"))));
+  };
+  const carbNow = carb === "parathas" && !canParathas ? "rice" : carb;
+  const packets = [...dishIds.map((id) => ({ varietyId: id, name: byId(id)?.name, n: 1 })), ...(carbNow === "parathas" && par ? [{ varietyId: par.id, name: par.name, n: PARATHAS_PER_MEAL }] : [])];
+  const built = makeHomeMeal(varieties, packets, carbNow, dishIds.length === 1);
+  const chip = (on, disabled) => ({ padding: "9px 13px", borderRadius: 12, fontSize: 14, fontWeight: 600, fontFamily: "inherit", border: `1.5px solid ${on ? t.peri : t.line}`, background: on ? t.cardHi : t.card, color: disabled ? t.dim : t.text, opacity: disabled ? 0.45 : 1 });
+  const slotRow = (slot) => (
+    <div>
+      <div style={{ fontSize: 12.5, color: t.soft, fontWeight: 600, marginBottom: 6 }}>{slot === 0 ? "First dish" : "Second dish"}</div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        {optionsFor(slot).map((v) => <button key={v.id} type="button" style={chip(dishIds[slot] === v.id)} onClick={() => setDishIds(slot === 0 ? [v.id, ...dishIds.slice(1)] : [dishIds[0], v.id])}>{v.name}</button>)}
+        {slot === 1 && <button type="button" style={chip(dishIds.length === 1)} onClick={() => setDishIds(dishIds.slice(0, 1))}>No second dish</button>}
+      </div>
+    </div>
+  );
+  return (
+    <Modal title="Change this home meal" body="Only dishes that are in the freezer. A single dish comes with a sweet potato." onClose={onClose}>
+      <div style={{ width: "100%", display: "grid", gap: 14 }}>
+        {slotRow(0)}
+        {dishIds.length > 1 ? slotRow(1) : (
+          <Btn size="sm" kind="ghost" disabled={live.every((v) => !optionsFor(1).some((o) => o.id === v.id && !dishIds.includes(o.id)))} onClick={() => { const o = optionsFor(1).find((v) => !dishIds.includes(v.id)); if (o) setDishIds([...dishIds, o.id]); }}>Add a second dish</Btn>
+        )}
+        <div>
+          <div style={{ fontSize: 12.5, color: t.soft, fontWeight: 600, marginBottom: 6 }}>With</div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            <button type="button" disabled={!canParathas} style={chip(carbNow === "parathas", !canParathas)} onClick={() => setCarb("parathas")}>2 parathas</button>
+            <button type="button" style={chip(carbNow === "rice")} onClick={() => setCarb("rice")}>Jasmine rice</button>
+            <button type="button" style={chip(carbNow === "naan")} onClick={() => setCarb("naan")}>Naan</button>
+          </div>
+        </div>
+        <div style={{ fontVariantNumeric: "tabular-nums", fontSize: 13.5, color: t.text }}>{`${built.kcal} kcal, ${built.protein}g protein`}{built.items.length ? <span style={{ color: t.soft }}>{` · goes on the shop list: ${built.items.map(([id]) => id === "sweet_potato" ? "sweet potato" : id).join(", ")}`}</span> : null}</div>
+        <Btn kind="primary" size="lg" disabled={!dishIds.length} onClick={() => onSave(built)}>Use this</Btn>
+      </div>
+    </Modal>
+  );
+}
+
 function BulkSheet({ ui, existing, onSave, onClose }) {
   const { t, Btn, Modal } = ui;
   const [text, setText] = useState("");
@@ -147,6 +201,8 @@ export default function HomeStock({ ui, flash, today, profile, home, reloadHome,
   }
 
   const s = summarise({ varieties, ledger, today, window: win });
+  const proj = projectStock({ varieties, ledger, today, window: win });
+  const warns = runOutWarnings({ varieties, ledger, today, window: win });
   const groups = ["main", "daal", "carb"].map((k) => [k, varieties.filter((v) => v.kind === k)]).filter(([, a]) => a.length);
 
   async function withUndo(fn, text, undo) {
@@ -164,10 +220,27 @@ export default function HomeStock({ ui, flash, today, profile, home, reloadHome,
         <div style={{ position: "relative" }}>
           <div style={{ fontSize: 13, color: t.inkText }}>In the freezer</div>
           <div style={{ ...num, fontSize: 64, fontWeight: 600, letterSpacing: "-.04em", lineHeight: 1, margin: "4px 0 8px" }}><Roll value={s.packetsLeft} /></div>
-          <div style={{ fontSize: 14, color: t.inkText }}>packets, plus {s.carbPacketsLeft} paratha packets</div>
+          <div style={{ fontSize: 14, color: t.inkText }}>dish packets, plus {s.carbPacketsLeft} parathas</div>
           <div style={{ display: "inline-flex", marginTop: 16, padding: "6px 12px", borderRadius: 100, background: "rgba(255,255,255,.12)", fontSize: 12.5, color: t.inkText, ...num }}>{fmtDate(win.start)} to {fmtDate(win.end)}</div>
         </div>
       </section>
+
+      {varieties.length > 0 && s.phase !== "after" && (
+        <div style={{ background: t.card, boxShadow: t.shadow, borderRadius: 24, padding: "14px 16px", marginBottom: 22 }}>
+          <div style={{ fontSize: 15, fontWeight: 600, color: t.text }}>
+            {proj.lastsToEnd ? `Lasts to ${fmtDate(win.end)}` : `Runs out about ${fmtDate(proj.runOut)}`}
+          </div>
+          <div style={{ fontSize: 13, color: t.soft, marginTop: 3, lineHeight: 1.5 }}>
+            {`${HOME_PER_WEEK} home meals a week, two dishes each. ${proj.meals} meals planned from the packets you have.`}
+            {proj.parathasOutAt ? ` Parathas run out about ${fmtDate(proj.parathasOutAt)}, then rice and naan.` : ""}
+          </div>
+          {warns.map((w) => (
+            <div key={w.varietyId} style={{ fontSize: 13, color: t.amber, marginTop: 8, fontWeight: 600 }}>
+              {`${w.name} ${w.kind === "carb" ? "run" : "runs"} out about ${fmtDate(w.date)}.`}
+            </div>
+          ))}
+        </div>
+      )}
 
       {loaded && varieties.length === 0 && (
         <div style={{ marginBottom: 14 }}><Empty>Nothing here yet. Add everything you have in one go, or one kind at a time.</Empty></div>
@@ -175,18 +248,24 @@ export default function HomeStock({ ui, flash, today, profile, home, reloadHome,
 
       {groups.map(([k, list]) => (
         <Section key={k} title={k === "carb" ? "Carbs" : k === "daal" ? "Daals" : "Mains"}
-          note={k === "carb" ? "One packet is the carb for one home meal. Never planned as a meal." : k === "daal" ? "Goes beside a main now and then." : null}>
+          note={k === "carb" ? "Counted one by one. A home meal takes two while they last, then rice or naan. Never a meal on its own." : k === "daal" ? "A veg dish: goes with a meat dish, never with another of its own family." : "Meat and veg dishes. A meal pairs one meat with one veg, never two of one family."}>
           <div style={{ background: t.card, boxShadow: t.shadow, borderRadius: 24, overflow: "hidden" }}>
           {list.map((v, i) => (
-            <div key={v.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 16px", borderTop: i ? `1px solid ${t.line}` : "none" }}>
-              <button onClick={() => setEdit(v)} style={{ flex: 1, minWidth: 0, textAlign: "left", background: "none", border: "none", color: t.text, padding: 0 }}>
-                <div style={{ fontSize: 15, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v.name}</div>
-                <div style={{ fontSize: 12, color: t.dim, marginTop: 2 }}>
-                  {Math.round(v.kcal)} kcal · {Math.round(v.protein)}g protein{!v.verified && <span style={{ color: t.amber }}> · est.</span>}
-                </div>
-              </button>
-              <span style={{ ...num, fontSize: 22, fontWeight: 700, minWidth: 40, height: 40, borderRadius: 20, background: s.counts[v.id] > 0 ? t.cardHi : "#F1F0F7", color: s.counts[v.id] > 0 ? t.peri : t.dim, display: "grid", placeItems: "center" }}>{s.counts[v.id] || 0}</span>
-              <Btn size="sm" kind="solid" disabled={!(s.counts[v.id] > 0)} onClick={() => { setAddToLog(true); setAte({ preselect: { [v.id]: 1 } }); }}>I ate</Btn>
+            <div key={v.id} style={{ padding: "14px 16px", borderTop: i ? `1px solid ${t.line}` : "none" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <button onClick={() => setEdit(v)} style={{ flex: 1, minWidth: 0, textAlign: "left", background: "none", border: "none", color: t.text, padding: 0 }}>
+                  <div style={{ fontSize: 15, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v.name}</div>
+                  <div style={{ fontSize: 12, color: t.dim, marginTop: 2 }}>
+                    {Math.round(v.kcal)} kcal · {Math.round(v.protein)}g protein{v.kind === "carb" ? " each" : ""}{!v.verified && <span style={{ color: t.amber }}> · est.</span>}
+                  </div>
+                </button>
+                <span style={{ ...num, fontSize: 22, fontWeight: 700, minWidth: 40, height: 40, borderRadius: 20, background: s.counts[v.id] > 0 ? t.cardHi : "#F1F0F7", color: s.counts[v.id] > 0 ? t.peri : t.dim, display: "grid", placeItems: "center" }}>{s.counts[v.id] || 0}</span>
+              </div>
+              <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+                <Btn size="sm" kind="solid" disabled={!(s.counts[v.id] > 0)} onClick={() => logHomeFood({ packets: [{ varietyId: v.id, name: v.name, n: 1 }], mode: "extra" })}>Ate one off-plan</Btn>
+                <Btn size="sm" kind="ghost" disabled={!(s.counts[v.id] > 0)} onClick={() => withUndo(() => store.adjustHomeStock({ variety: v, delta: -1, reason: "gave_away", date: today }), `One ${v.name.toLowerCase()} off the count`, (r) => store.deleteHomeLogEntry(r.id))}>Gave away / remove</Btn>
+                <Btn size="sm" kind="ghost" disabled={!(s.counts[v.id] > 0)} onClick={() => { setAddToLog(true); setAte({ preselect: { [v.id]: 1 } }); }}>More…</Btn>
+              </div>
             </div>
           ))}
           </div>

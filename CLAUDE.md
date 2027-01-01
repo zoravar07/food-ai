@@ -261,26 +261,30 @@ Nutrition at £68: ~31g fibre, ~3,080mg potassium, ~5 portions of fruit and
 veg a day. Saturated fat ~33g, above the ~30g guideline, mostly from the 10%
 yoghurt he's chosen to keep.
 
-## Home meals
+## Home meals (v2, Jan 2027)
 
-From 11 Jan to 31 Mar 2027 he eats packets of home-cooked food from the freezer.
-A variety's count is the SUM of its ledger rows (`home_stock_log`), never a
-stored number. Kinds: main, daal, carb (parathas). Parathas are stock but never
-a meal and never count toward the home-meal rate. Tables come from
-`docs/v2/home_meals.sql`, which he pastes into Supabase. The Home tab shows a
-setup card until that has been run. Not planned yet: the planner doesn't use
-the stock until the planner step of the v2 build.
+From 11 Jan to 31 Mar 2027 he eats dishes cooked at home from the freezer. A count is the SUM of its ledger
+rows (`home_stock_log`), never a stored number. Dishes are 250 g packets; parathas are counted one by one.
+Seed list and per-dish macros: `SEED` in homeStock.js (already inserted in the live DB).
 
-No pace nagging and no leftover projection: he gives packets away and
-sometimes eats two unplanned, so a fixed rate is always wrong. `summarise`
-returns packets left and `perWeekToSpread` (stock left / weeks left), which only
-the planner reads. Real life is logged locally, each with undo: "I ate" with a
-quantity stepper (optionally into today's log as an `Extra N` row), gave away /
-binned in one step, "Home food" on any plan card (status `swapped`, ingredients
-stay in the pantry, shop shrinks), Skip, "Had a home packet too", "Log something
-else" (typed kcal/protein), and ate out with optional typed numbers. A log row that
-used packets carries a `home:` note; replacing or clearing it frees the packets
-(`freeHome`), and undo takes them again.
+- A home meal is 2 dishes + 2 parathas. `dietOf` (meat/veg) and `familyOf` come from the dish name (butter chicken and
+  butter paneer share "butter", the two keemas share "keema"). Never two dishes of one family, never two meats. If no veg
+  fits, one dish + a sweet potato side. After the parathas run out the carb is a jasmine rice pouch or naan, taking turns.
+- The meal's `items` hold rice / naan / sweet potato, so they land on the shop list. Macros = dishes + items.
+  `packetKcal` / `packetProtein` keep the dish part through `buildDayMeals`; day totals already include home meals.
+- Default 3 home meals a week, max one a day, paced by `paceWeek` from the stock that is there and the weeks left, so the
+  freezer lasts to the end of March. Weekly structure with 3 home meals: 11 cooked (`structureCaps(11)`: chicken 2,
+  mince 2, burgers 2, salmon 1, prawns 1, eggs up to 3).
+- `homePlanOptions` (homeStock.js) hands the planner `{counts, perWeek, weeksLeft, ordinal}`; the App subtracts packets
+  already claimed by earlier planned weeks (`reservedHome`). `projectStock` / `runOutWarnings` feed the Freezer screen
+  (run-out date, warning 14 days before parathas or any dish runs out).
+- Stock changes (ate one off-plan, gave away, count edits) trigger `reconcileHome` in App.jsx: a planned, unlogged home
+  meal whose dishes are gone becomes another valid pair or a cooked meal, he gets a toast. Logged meals are never touched.
+  A changed pace also rebuilds an unbought draft (`paceOf` in `settingsSig`).
+- "I ate it" on the card logs exactly its packets and items (`logHomeFood` mode "plan"); Clear/undo puts them back.
+  "Change" opens `HomeMealSheet` (swap a dish, swap the carb, drop the second dish).
+- Checks: `scripts/home-plan-check.mjs` (family rule, no meat+meat, pacing to 31 Mar, run-out warnings, reconcile, list,
+  structure), `till-check.mjs` also chains weeks with the freezer.
 
 ## Goals tab
 

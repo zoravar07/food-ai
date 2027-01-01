@@ -8,7 +8,7 @@ import { allIngredients, estimateItemCost, weekCostOf, tooLate, products, isStap
 import { buildGroceryList, weeklyCostOf } from "./groceryListGenerator.js";
 import { DAY_NAMES } from "./weeks.js";
 import { toTemplates } from "./engine/generate.js";
-import { packetMacros, homeLabel } from "./homeStock.js";
+import { packetMacros, paceWeek, composeHomeMeals, HOME_PER_WEEK } from "./homeStock.js";
 
 const allDb = allIngredients;
 const dbById = new Map(allDb.map((x) => [x.id, x]));
@@ -308,44 +308,95 @@ export function dayTargets(targets, meals = []) {
   return { ...targets, targetKcal: Math.max(0, Math.round(targets.targetKcal * (1 - k) - homeK)), protein: Math.max(0, Math.round(targets.protein * (1 - p) - homeP)) };
 }
 
-/** Home-cooked freezer packets for the week. A home meal is a slot left open like eating out (nothing
- *  bought, no pass fills it) that carries its own macros and the packets it uses. One per day at most,
- *  3 to 4 a week, alternating dinner and lunch. Packs of parathas go with a main while any are left
- *  (one packet = 2 parathas); a daal packet rides along when there is one. Only stock actually in the
- *  freezer is planned, and `taken` lets a caller pass what earlier weeks already used.
- *  home: { varieties, counts, perWeek }  ->  [{ day, slot, meal }] */
-/** Most home packets a week can hold: one a day on five of the seven days. */
+/** Home meals for the week. A home meal is a slot left open like eating out (no pass fills it) that carries its
+ *  own food: two freezer dishes and two parathas, or one dish with a sweet potato side. Never two dishes of one
+ *  family, never two meats; the carb after the parathas is jasmine rice or naan, and that, with any sweet
+ *  potato, goes on the shop list because the meal's `items` hold it. Macros are the sum of the parts. One a day at
+ *  most, three a week by default, paced so the stock lasts to the end of the window.
+ *  home: { varieties, counts, perWeek, weeksLeft?, ordinal? }  ->  [{ day, slot, meal }]
+ *  With `weeksLeft` (set by homePlanOptions) the number is paced from the stock that is left; without it
+ *  `perWeek` is taken as asked, limited only by the packets that exist. */
 export const HOME_MAX = 5;
+const HOME_CARB_ITEMS = { rice: [["rice", 250]], naan: [["naan", 1]], parathas: [] };
+const SIDE_ITEMS = [["sweet_potato", 175]];
+/** One home meal from its freezer packets, the carb ("parathas" | "rice" | "naan") and whether a sweet potato side goes
+ *  with it. `items` holds what has to be bought (rice, naan, sweet potato), so the shop list follows the meal. */
+export function makeHomeMeal(varieties, packets, carb, side) {
+  const items = [...(HOME_CARB_ITEMS[carb] || []), ...(side ? SIDE_ITEMS : [])];
+  const mac = packetMacros(packets, varieties), extra = macrosForItems(items);
+  const dishes = packets.filter((k) => varieties.find((v) => v.id === k.varietyId)?.kind !== "carb");
+  const names = dishes.map((k, q) => (q ? k.name.charAt(0).toLowerCase() + k.name.slice(1) : k.name)).join(" + ");
+  return { id: `home_${dishes.map((k) => k.varietyId).join("_")}`, name: `${names} + ${carb}${side ? " + sweet potato" : ""} · from home`, items, eatOut: true, home: true,
+    packets, carb, side: side ? "sweet_potato" : null, kcal: Math.round(mac.kcal + extra.kcal), protein: Math.round(mac.protein + extra.protein),
+    packetKcal: mac.kcal, packetProtein: mac.protein, time: 3, proteinAnchor: null, carbAnchor: null };
+}
 export function planHomeMeals(home, days = DAY_NAMES, busy = [], taken = {}) {
   if (!home?.varieties?.length) return [];
-  const left = { ...home.counts };
-  for (const [k, n] of Object.entries(taken)) left[k] = (left[k] || 0) - n;
-  const live = home.varieties.filter((v) => !v.archived);
-  const mains = live.filter((v) => v.kind === "main");
-  const daals = live.filter((v) => v.kind === "daal");
-  const carbs = live.filter((v) => v.kind === "carb");
-  const want = Math.max(0, Math.min(HOME_MAX, Math.round(home.perWeek ?? 3.5)));
-  const out = [];
-  // Alternate the days so they are spread (0, 2, 4, 6 of 7), dinner first.
-  const order = [1, 3, 5, 0, 2, 4, 6].filter((i) => i < days.length);
-  let rot = 0;
-  for (const di of order) {
-    if (out.length >= want) break;
-    const slot = out.length % 2 === 0 ? "Dinner" : "Lunch";
-    if (busy.some((o) => o.day === days[di] && (o.slot === slot))) continue;
-    const mainPool = mains.filter((v) => (left[v.id] || 0) > 0);
-    if (!mainPool.length) break;
-    const main = mainPool[rot++ % mainPool.length];
-    const packets = [{ varietyId: main.id, name: main.name, n: 1 }];
-    left[main.id]--;
-    const daal = daals.find((v) => (left[v.id] || 0) > 0);
-    if (daal && out.length % 2 === 1) { packets.push({ varietyId: daal.id, name: daal.name, n: 1 }); left[daal.id]--; }
-    const carb = carbs.find((v) => (left[v.id] || 0) > 0);
-    if (carb) { packets.push({ varietyId: carb.id, name: carb.name, n: 1 }); left[carb.id]--; }
-    const m = packetMacros(packets, home.varieties);
-    out.push({ day: days[di], slot, meal: { id: `home_${main.id}`, name: homeLabel(packets, home.varieties), items: [], eatOut: true, home: true, packets, kcal: Math.round(m.kcal), protein: Math.round(m.protein), time: 3, proteinAnchor: null, carbAnchor: null } });
+  const counts = { ...home.counts };
+  for (const [k, n] of Object.entries(taken)) counts[k] = (counts[k] || 0) - n;
+  const asked = Math.max(0, Math.min(HOME_MAX, Math.round(home.perWeek ?? HOME_PER_WEEK)));
+  let meals = asked, paired = asked;
+  if (home.weeksLeft != null && home.auto !== false) {
+    const pace = paceWeek({ varieties: home.varieties, counts, weeksLeft: home.weeksLeft, perWeek: asked });
+    meals = pace.meals; paired = pace.paired;
   }
-  return out;
+  const composed = composeHomeMeals({ varieties: home.varieties, counts, meals, paired, ordinal: home.ordinal || 0 })
+    .sort((x, y) => (y.side ? 1 : 0) - (x.side ? 1 : 0));          // sweet-potato meals first: they keep for four days only
+  // Spread over the week: day 1, 3, 5 for three; then the other days. One per day, alternating dinner and lunch.
+  const n = composed.length;
+  const wanted = [...Array(n)].map((_, i) => Math.min(days.length - 1, Math.round(((i + 0.5) * days.length) / n - 0.5)));
+  const spare = [...Array(days.length).keys()];
+  const out = [];
+  const usedDay = new Set();
+  composed.forEach((c, i) => {
+    const tryOrder = [wanted[i], ...spare.sort((x, y) => Math.abs(x - wanted[i]) - Math.abs(y - wanted[i]))].filter((d, k, arr) => arr.indexOf(d) === k);
+    for (const di of tryOrder) {
+      if (usedDay.has(di)) continue;
+      const slots = i % 2 === 0 ? ["Dinner", "Lunch"] : ["Lunch", "Dinner"];
+      const slot = slots.find((s) => !busy.some((o) => o.day === days[di] && o.slot === s));
+      if (!slot) continue;
+      if (c.side && tooLate("sweet_potato", di)) continue;
+      usedDay.add(di);
+      out.push({ day: days[di], slot, meal: makeHomeMeal(home.varieties, c.packets, c.carb, c.side) });
+      return;
+    }
+  });
+  return out.sort((x, y) => days.indexOf(x.day) - days.indexOf(y.day));
+}
+
+/** A saved week must never hold a home meal the freezer cannot fill. Walk the days that are still to come, oldest
+ *  first, against the stock that is really there: a home meal whose dishes were eaten off-plan or given away is
+ *  swapped for another valid pair, or for a simple cooked meal, and the change is reported. Meals already cooked
+ *  or logged (`isLogged(day, slot)`) and days before `fromDay` are never touched.
+ *  home: { varieties, counts }  ->  { week, notes } */
+export function reconcileHomeMeals(week, home, targets, { fromDay = 0, isLogged = () => false, blocked = {} } = {}) {
+  const left = { ...home.counts };
+  const notes = [];
+  const out = week.map((d) => ({ ...d, meals: [...d.meals] }));
+  const fits = (m) => (m.packets || []).every((k) => (left[k.varietyId] || 0) >= k.n);
+  const take = (m) => (m.packets || []).forEach((k) => { left[k.varietyId] -= k.n; });
+  out.forEach((d, di) => {
+    if (di < fromDay) return;
+    d.meals.forEach((m, mi) => {
+      if (!m.home || isLogged(d.day, m.slot)) return;
+      if (fits(m)) { take(m); return; }
+      // another pair from what is there, on the same slot
+      const alt = composeHomeMeals({ varieties: home.varieties, counts: left, meals: 1, paired: 1, ordinal: di })[0]
+        || composeHomeMeals({ varieties: home.varieties, counts: left, meals: 1, paired: 0, ordinal: di })[0];
+      if (alt) {
+        const nm = { ...makeHomeMeal(home.varieties, alt.packets, alt.carb, alt.side) };
+        take(nm); d.meals[mi] = nm;
+        notes.push(`${d.day} ${m.slot.toLowerCase()}: the freezer no longer has what ${m.name.replace(" · from home", "")} needed, so it is now ${nm.name.replace(" · from home", "")}.`);
+        return;
+      }
+      const tpl = cheapestTemplate(m.slot.toLowerCase(), blocked, null, (t) => !lateOn(t, di));
+      if (!tpl) return;
+      const nd = setMealOnDay(d, m.slot, tpl, targets);
+      out[di] = { ...d, ...nd }; notes.push(`${d.day} ${m.slot.toLowerCase()}: the freezer has no pair left for ${m.name.replace(" · from home", "")}, so it is now ${tpl.name}. The shop list changes with it.`);
+    });
+  });
+  const fixed = out.map((d) => ({ ...d, totals: d.meals.reduce((s, m) => ({ kcal: Math.round(s.kcal + (m.kcal || 0)), protein: Math.round(s.protein + (m.protein || 0)) }), { kcal: 0, protein: 0 }) }));
+  return { week: fixed, notes };
 }
 
 /** The main protein of a meal, for variety. Chicken, mince, burgers, salmon, prawns, eggs. */
@@ -367,6 +418,8 @@ export const PROTEIN_MAX_MEALS = 3;
  *  chicken, mince and the simple meal, so a week never needs more than the same five proteins. */
 export const structureCaps = (cooked = 14) => {
   const extra = Math.max(0, cooked - 9);
+  // 3 home meals + 11 cooked: chicken 2, mince 2, burgers 2, salmon 1, prawns 1 and the two extra cheap meals are eggs/simple.
+  if (cooked <= 11) return { chicken: 2, mince: 2, simple: Math.min(EGG_MEALS_MAX, 1 + extra), burger: BURGERS_MAX, salmon: 1, prawns: 1 };
   return { chicken: 2 + Math.min(2, Math.ceil(extra * 0.4)), mince: 2 + Math.min(2, Math.ceil(extra * 0.4)), simple: Math.min(EGG_MEALS_MAX, 1 + Math.ceil(extra * 0.4)), burger: BURGERS_MAX, salmon: 1, prawns: 1 };
 };
 let activeCooked = 14;
@@ -528,7 +581,7 @@ function buildDayMeals(b, l, s, d, fullTargets, dessert) {
   // Meals with no protein anchor (e.g. oats, salads) are left alone rather than
   // having an unrelated ingredient inflated — this was the 838-kcal-oats bug.
   const base = rawMeals.reduce((a, m) => {
-    const mm = macrosForItems(m.items);
+    const mm = m.home ? { kcal: 0, protein: 0 } : macrosForItems(m.items);   // a home meal is already taken off the targets
     return { kcal: a.kcal + mm.kcal, protein: a.protein + mm.protein };
   }, { kcal: 0, protein: 0 });
 
@@ -542,7 +595,7 @@ function buildDayMeals(b, l, s, d, fullTargets, dessert) {
 
   // --- Pass 2: scale each meal's declared CARB anchor to close the remaining calorie gap.
   const after1 = pass1.reduce((a, m) => {
-    const mm = macrosForItems(m.items);
+    const mm = m.home ? { kcal: 0, protein: 0 } : macrosForItems(m.items);
     return { kcal: a.kcal + mm.kcal, protein: a.protein + mm.protein };
   }, { kcal: 0, protein: 0 });
 
@@ -551,8 +604,10 @@ function buildDayMeals(b, l, s, d, fullTargets, dessert) {
 
   const meals = pass1.map((m) => {
     const scaledItems = m.slot === "Breakfast" && m.carbAnchor ? scaleItem(m.items, m.carbAnchor, carbScale) : m.items;
-    const items = capMealCalories({ ...m, items: scaledItems });
-    return { ...m, items, ...macrosForItems(items) };
+    const items = m.home ? scaledItems : capMealCalories({ ...m, items: scaledItems });
+    const mac = macrosForItems(items);
+    // a home meal is its freezer dishes plus the carb or side that goes on the list
+    return { ...m, items, ...(m.home ? { kcal: Math.round((m.packetKcal || 0) + mac.kcal), protein: Math.round((m.packetProtein || 0) + mac.protein) } : mac) };
   });
 
   const totals = meals.reduce((a, m) => ({ kcal: a.kcal + m.kcal, protein: a.protein + m.protein }), { kcal: 0, protein: 0 });
@@ -1790,7 +1845,7 @@ function generateWeekInner(targets, budgetCap = 65, attempts = 60, options = {})
     for (let r = 0; r < 6 && overBy(built) > 0.0001 && performance.now() - t0 < 300; r++) { const again = buildWeek(targets, budgetCap, options); if (overBy(again) < overBy(built)) built = again; }
     const withC = (options.favour || []).length ? withCravings(built, targets, budgetCap, { ...options, pins: usable, leftovers: options.leftovers || {} }) : built;
     const homeBy = {};
-    (options.out || []).forEach((o) => { if (o.meal?.home) homeBy[o.day] = (homeBy[o.day] || 0) + (o.meal.protein || 0); });
+    // day totals already hold the home meal (dishes + carb), so nothing is added here
     const late = replaceLate(withC, targets, budgetCap, { pins: usable, blocked: options.blocked || {}, leftovers: options.leftovers || {} });
     const out = nudgeProtein(late, targets, budgetCap, options.leftovers || {}, homeBy);
     return out;
@@ -1876,6 +1931,5 @@ function generateWeekInner(targets, budgetCap = 65, attempts = 60, options = {})
   if (!finished) return finished;
   const fitted = fitToCap(finished, targets, budgetCap, { pins: usablePins(options.pins, options.blocked), blocked: options.blocked || {}, leftovers });
   const homeByDay = {};
-  (options.out || []).forEach((o) => { if (o.meal?.home) homeByDay[o.day] = (homeByDay[o.day] || 0) + (o.meal.protein || 0); });
   return nudgeProtein(replaceLate(fitted, targets, budgetCap, { pins: usablePins(options.pins, options.blocked), blocked: options.blocked || {}, leftovers }), targets, budgetCap, leftovers, homeByDay);
 }
