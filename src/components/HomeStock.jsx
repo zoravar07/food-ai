@@ -5,7 +5,7 @@
 import React, { useState, useRef } from "react";
 import { Frost, Roll } from "./Motion.jsx";
 import * as store from "../lib/store.js";
-import { KINDS, REASONS, ADJUST, DEFAULT_WINDOW, summarise, packetMacros, parseBulk, projectStock, runOutWarnings, HOME_PER_WEEK, dietOf, familyOf, PARATHAS_PER_MEAL } from "../lib/homeStock.js";
+import { KINDS, REASONS, ADJUST, DEFAULT_WINDOW, summarise, packetMacros, parseBulk, projectStock, runOutWarnings, windowFrom, HOME_PER_WEEK, dietOf, familyOf, PARATHAS_PER_MEAL } from "../lib/homeStock.js";
 import { makeHomeMeal } from "../lib/mealPlanner.js";
 
 const fmtDate = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -183,7 +183,7 @@ export default function HomeStock({ ui, flash, today, profile, home, reloadHome,
   const [ate, setAte] = useState(null);         // { preselect }
   const [addToLog, setAddToLog] = useState(true);
   const [showAll, setShowAll] = useState(false);
-  const win = store.prefFrom(profile, "home_window", DEFAULT_WINDOW);
+  const win = windowFrom(store.prefFrom(profile, "start_date", null), store.prefFrom(profile, "home_window", null));
   const input = inputStyle(t);
   const num = { fontVariantNumeric: "tabular-nums" };
   const tileRef = useRef(null);
@@ -287,15 +287,13 @@ export default function HomeStock({ ui, flash, today, profile, home, reloadHome,
         {ledger.length > 12 && !showAll && <Btn kind="ghost" size="sm" onClick={() => setShowAll(true)}>Show all {ledger.length}</Btn>}
       </Section>
 
-      <Section title="Dates" note="Planning with the stock only happens between these two dates.">
+      <Section title="Last day" note="Home meals are planned up to this date. The start date is in Goals.">
         <div style={{ background: t.card, boxShadow: t.shadow, borderRadius: 24, overflow: "hidden" }}>
-        {["start", "end"].map((k) => (
-          <label key={k} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px", borderTop: k === "end" ? `1px solid ${t.line}` : "none" }}>
-            <span style={{ flex: 1, fontSize: 14.5 }}>{k === "start" ? "First day" : "Last day"}</span>
-            <input type="date" value={win[k]} onChange={async (e) => { if (e.target.value) { await store.savePref("home_window", { ...win, [k]: e.target.value }); flash("Dates saved"); } }}
+          <label style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px" }}>
+            <span style={{ flex: 1, fontSize: 14.5 }}>Last day</span>
+            <input type="date" value={win.end} onChange={async (e) => { if (e.target.value) { await store.savePref("home_window", { end: e.target.value }); flash("Last day saved"); } }}
               style={{ ...input, width: 160, textAlign: "right" }} />
           </label>
-        ))}
         </div>
       </Section>
 

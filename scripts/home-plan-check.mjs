@@ -5,7 +5,7 @@ import { calculateTargets } from "../src/lib/macroEngine.js";
 import { generateWeek, excludeDisliked, planHomeMeals, reconcileHomeMeals, proteinCounts } from "../src/lib/mealPlanner.js";
 import { buildGroceryList } from "../src/lib/groceryListGenerator.js";
 import { daysFrom } from "../src/lib/weeks.js";
-import { SEED, dietOf, familyOf, homePlanOptions, projectStock, runOutWarnings, addDays, countsOf, DEFAULT_WINDOW } from "../src/lib/homeStock.js";
+import { SEED, windowFrom, dietOf, familyOf, homePlanOptions, projectStock, runOutWarnings, addDays, countsOf, DEFAULT_WINDOW } from "../src/lib/homeStock.js";
 
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.log("  FAIL: " + m); } };
@@ -120,6 +120,18 @@ ok(planHomeMeals({ ...opt, counts: { v7: 9 } }, days).length === 0, "parathas al
   const none = reconcileHomeMeals(w, { ...o, counts: {} }, tg, { blocked: base.blocked });
   ok(!none.week.flatMap((d) => d.meals).some((m) => m.home), "no stock: no home meal survives");
   none.week.forEach((d) => d.meals.forEach((m) => ok(!(m.eatOut && m.home), "no stock: no eat-out placeholder left behind")));
+}
+
+
+// ---- one app-wide start date
+{
+  ok(windowFrom(null, null).start === "2027-01-11" && windowFrom(null, null).end === "2027-03-31", "default start is 11 Jan, end 31 Mar");
+  ok(windowFrom("2027-02-01", { start: "2027-01-20", end: "2027-03-20" }).start === "2027-02-01", "the Goals start date wins over an old Freezer first day");
+  ok(windowFrom(null, { start: "2027-01-20", end: "2027-03-20" }).start === "2027-01-20", "an old Freezer first day is read until it is moved over");
+  ok(windowFrom("2027-02-01", { end: "2027-03-20" }).end === "2027-03-20", "the end date stays with the Freezer");
+  const h = { loaded: true, needsSetup: false, varieties: V, ledger: ledger0 };
+  ok(!homePlanOptions(h, { today: "2027-01-01", window: windowFrom("2027-02-01", null), weekStart: "2027-01-05" }), "no home meals in a week that ends before the start date");
+  ok(homePlanOptions(h, { today: "2027-01-01", window: windowFrom("2027-01-01", null), weekStart: "2027-01-05" })?.perWeek === 3, "start date today: home meals plan straight away");
 }
 
 // ---- whole weeks through the planner: structure, list, cost, macros
