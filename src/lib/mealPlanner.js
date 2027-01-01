@@ -422,7 +422,6 @@ export const structureCaps = (cooked = 14) => {
   if (cooked <= 11) return { chicken: 2, mince: 2, simple: Math.min(EGG_MEALS_MAX, 1 + extra), burger: BURGERS_MAX, salmon: 1, prawns: 1 };
   return { chicken: 2 + Math.min(2, Math.ceil(extra * 0.4)), mince: 2 + Math.min(2, Math.ceil(extra * 0.4)), simple: Math.min(EGG_MEALS_MAX, 1 + Math.ceil(extra * 0.4)), burger: BURGERS_MAX, salmon: 1, prawns: 1 };
 };
-};
 let activeCooked = 14;
 export const proteinMax = (p, cooked = activeCooked) => {
   const c = structureCaps(cooked);
