@@ -257,14 +257,14 @@ function keepWas(meal) { return meal.was || { id: meal.id, name: meal.name, item
 export function eatOut(state, at) {
   const m = mealAt(state, at.di, at.slot); if (!m) return { state, warnings: [], note: "No meal there." };
   const s = putPseudo(state, at.di, at.slot, { ...EAT_OUT, was: keepWas(m) });
-  return wrap(s, `${label(s, at.di, at.slot)} eaten out. Its food stays in the kitchen.`);
+  return wrap(s, `${label(s, at.di, at.slot)} eaten out. Its food stays in Pantry.`);
 }
 
 /** Not hungry: skipped. Same effect on the kitchen as eating out. */
 export function skip(state, at) {
   const m = mealAt(state, at.di, at.slot); if (!m) return { state, warnings: [], note: "No meal there." };
   const s = putPseudo(state, at.di, at.slot, { ...EAT_OUT, id: "skipped", name: "Skipped", skipped: true, was: keepWas(m) });
-  return wrap(s, `${label(s, at.di, at.slot)} skipped. Its food stays in the kitchen.`);
+  return wrap(s, `${label(s, at.di, at.slot)} skipped. Its food stays in Pantry.`);
 }
 
 /** Packets in the freezer not yet planned on a meal. */
@@ -288,7 +288,7 @@ export function homePacket(state, at) {
   const mac = packetMacros(packets, state.home.varieties);
   const home = { id: `home_${v.id}`, name: homeLabel(packets, state.home.varieties), items: [], eatOut: true, home: true, packets, kcal: Math.round(mac.kcal), protein: Math.round(mac.protein), time: 3, proteinAnchor: null, carbAnchor: null, was: keepWas(m) };
   const s = putPseudo(state, at.di, at.slot, home);
-  return wrap(s, `${label(s, at.di, at.slot)}: ${home.name}. Its planned food stays in the kitchen.`);
+  return wrap(s, `${label(s, at.di, at.slot)}: ${home.name}. Its planned food stays in Pantry.`);
 }
 
 /** Something simple from what is in the kitchen. Picks the first one the free amount covers (or says there is none). */
@@ -298,7 +298,7 @@ export function simpleInstead(state, at, id = null) {
   const fits = simpleMeals().filter((t) => !id || t.id === id).filter((t) => itemsOf(t).every(([i, q]) => (free[i] ?? 0) >= q));
   const near = simpleMeals().filter((t) => !id || t.id === id).filter((t) => itemsOf(t).every(([i, q]) => (Number(state.kitchen[i]?.qty) || 0) >= q));
   const pick = fits[0] || near[0];
-  if (!pick) return { state, note: "Nothing simple can be made from what is in the kitchen.", warnings: [{ type: "nothingSimple", at, text: "The kitchen cannot make any of the simple meals right now.", options: [{ kind: "out", text: "Mark it as eaten out." }] }] };
+  if (!pick) return { state, note: "Nothing simple can be made from what is in Pantry.", warnings: [{ type: "nothingSimple", at, text: "Pantry cannot make any of the simple meals right now.", options: [{ kind: "out", text: "Mark it as eaten out." }] }] };
   const s = putMeal(state, at.di, at.slot, { ...pick, was: undefined });
   const placed = mealAt(s, at.di, at.slot); placed.was = keepWas(m);
   const r = wrap(s, `${label(s, at.di, at.slot)}: ${pick.name}.`);
@@ -313,7 +313,7 @@ export function replaceWith(state, at, tplId, { fixDisplaced = true } = {}) {
   const tpl = [...allTemplates(), ...simpleMeals()].find((t) => t.id === tplId); if (!tpl) return { state, warnings: [], note: "No such meal." };
   const { covered, borrow } = candidates(state, at);
   const b = borrow.find((x) => x.tpl.id === tplId);
-  if (!b && !covered.some((t) => t.id === tplId)) return { state, warnings: [{ type: "notMakeable", at, text: `${tpl.name} cannot be made from the kitchen.`, options: [] }], note: "Not in the kitchen." };
+  if (!b && !covered.some((t) => t.id === tplId)) return { state, warnings: [{ type: "notMakeable", at, text: `${tpl.name} cannot be made from Pantry.`, options: [] }], note: "Not in Pantry." };
   let s = putMeal(state, at.di, at.slot, tpl);
   mealAt(s, at.di, at.slot).was = keepWas(m);
   const warnings = [];
@@ -390,7 +390,7 @@ export function eat(state, at, size = "normal") {
 
 /** A snack taken from the kitchen. It may eat into food reserved for a planned meal: the response says which. */
 export function snack(state, id, qty) {
-  const row = state.kitchen[id]; if (!row) return { state, warnings: [], note: "Not in the kitchen." };
+  const row = state.kitchen[id]; if (!row) return { state, warnings: [], note: "Not in Pantry." };
   const kitchen = { ...state.kitchen, [id]: { ...row, qty: Math.max(0, Math.round((Number(row.qty) - qty) * 10) / 10) } };
   const s = { ...state, kitchen };
   return { ...shortWarnings(s), note: `Snack taken.` };

@@ -117,7 +117,7 @@ Valid ingredient ids: ${INGREDIENT_IDS}
 
 MID-WEEK CRAVINGS — the most common thing he asks for. Don't just agree; check
 the state above first, then talk it through in a sentence or two:
-- Everything for it is already in the kitchen -> offer to swap it into one of the
+- Everything for it is already in Pantry -> offer to swap it into one of the
   days still left this week, and say which meal that would displace. If he says
   yes, emit set_meal (or swap_meal) for that day.
 - Something's missing and this week's shop is already done -> say what's missing
@@ -165,7 +165,7 @@ ${context.week ? `${label}'s plan:\n${summarisePlan(context.week, context.planFr
 Days in ${label.toLowerCase()} you can swap into: ${swappable.join(", ") || "none — the week is over"}
 This week's shop: ${context.shoppedThisWeek ? "already done" : "NOT done yet"}
 
-${stocked.length ? `In the kitchen right now:\n${stocked.map((p) => `- ${p.name}: ${kitchenAmount(p.ingredient_id, Math.round(Number(p.quantity)))}`).join("\n")}` : "Kitchen is empty."}
+${stocked.length ? `In Pantry right now:\n${stocked.map((p) => `- ${p.name}: ${kitchenAmount(p.ingredient_id, Math.round(Number(p.quantity)))}`).join("\n")}` : "Kitchen is empty."}
 ${runOut.length ? `\nRun out of: ${runOut.map((p) => p.name).join(", ")}` : ""}
 
 ${context.todayLogs?.length ? `Logged today:\n${context.todayLogs.map((l) => `- ${l.slot}: ${l.status}${l.meal_name ? ` (${l.meal_name})` : ""}`).join("\n")}` : ""}

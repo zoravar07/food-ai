@@ -188,7 +188,7 @@ gone; old saved values are ignored). Every meal is planned. Two per-meal actions
 
 Light theme, tokens in `t` at the top of App.jsx (ink navy anchor tiles, violet
 accent). Tab bar: Shop, Plan, Log (a normal tab that opens the log sheet), Freezer, Goals; the pantry is the
-"In the kitchen" view inside Shop (`tab === "pantry"`). The app is one fixed frame
+"Pantry" view inside Shop (`tab === "pantry"`). The app is one fixed frame
 (`.app` position fixed, inset 0) with the page scrolling inside `.scroll`, so no layout
 depends on 100vh or 100dvh. Safe areas use `env(safe-area-inset-*)`; the strip under the iOS
 status bar is navy (`.cap`) because the installed app uses black-translucent.
@@ -287,6 +287,36 @@ Seed list and per-dish macros: `SEED` in homeStock.js (already inserted in the l
   "Change" opens `HomeMealSheet` (swap a dish, swap the carb, drop the second dish).
 - Checks: `scripts/home-plan-check.mjs` (family rule, no meat+meat, pacing to 31 Mar, run-out warnings, reconcile, list,
   structure), `till-check.mjs` also chains weeks with the freezer.
+
+## Shop flow, Freezer, cook time (Jan 2027)
+
+- Shop tab: a "Food lasts until <date>" card (`foodLastsUntil` in `src/lib/lastsUntil.js`, drawn by `ShopFlow.jsx`), then the
+  list. Segmented To buy / Pantry / Past shops. No ticking, no week arrows, no pre-shop checks.
+- "Plan a shop" sheet: delivery date (native picker) and Regular / Full restock. Max 75% of the screen, scrolls inside
+  (measured with real content: 390 to 434 px of a 633 px ceiling at 844 high). It says what the date means: matches,
+  earlier (N meals still to eat carry in as pins, `carryPins`), later (`buildBridgeWeek`: the gap days are saved as a real
+  plan keyed at the day after the old plan ends, shown in Plan as "Until the next shop" (week offset 0.5), freezer meals
+  first, then simple meals from Pantry, never scaled; only a slot nothing can fill stays open and is warned about).
+- A date still ahead while food lasts becomes the draft week (pref `next_shop`, offset 1 resolves through `wkStart` and
+  `dayDate` in App.jsx) and the anchor stays. Anything else goes through `shopToday` and moves the anchor. The list is
+  seven days from the delivery date minus Pantry (less what the current plan still holds for meals before that date).
+- Delivered puts the whole list into Pantry. A shop planned for a later date keeps that date as its week.
+- Delivery date and the Goals start date are separate.
+- Freezer: count, "Ate" (-1, counts in today's macros, no undo toast) and "+" (+1, no macros). No reasons, no history.
+- Cook time: default 30 min every day, plus a shortest and longest for weeknights and weekends (`cookMin*`). The shortest
+  is waived for a slot when fewer than 6 meals fit the range. It also applies to the simple fallback meals.
+- Goals steer the plan: calories follow the target up to what £65 pays for (`topUp` fills to 97% of calories, `shaveToTarget`
+  trims days over by 3%, `KCAL_PULL` weights lunch and dinner picks). The cap still does not move.
+  `scripts/goals-backtest.mjs` changes each setting and prints PASS, WEAK or FAIL; `scripts/shop-flow-check.mjs` covers
+  eating out, lasts-until, carry and bridge days.
+
+## Ticking meals (tested end to end)
+
+`scripts/e2e-tick.mjs` drives the real buttons with Playwright (system Chrome, blank database keys, its own vite port):
+a cooked meal, a scooped-portion meal, a home meal and the gap-day meals, each ticked then undone, checking the log row,
+the day's eaten kcal on screen, Pantry, and the freezer count. It found two bugs: a ticked planned home meal left its
+dishes out of the day's total (`consumed` recomputed it from rice/naan only), and gap-day meals could not be ticked
+(`weekOffset > 0` meant "not started"; it is now `weekNotStarted`, by date).
 
 ## Goals tab
 

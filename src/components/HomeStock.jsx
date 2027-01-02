@@ -177,12 +177,8 @@ function BulkSheet({ ui, existing, onSave, onClose }) {
 export default function HomeStock({ ui, flash, today, profile, home, reloadHome, logHomeFood }) {
   const { t, Btn, Modal, Section, Empty } = ui;
   const { varieties, ledger, loaded, needsSetup } = home;
-  const [edit, setEdit] = useState(null);
   const [adding, setAdding] = useState(false);
   const [bulk, setBulk] = useState(false);
-  const [ate, setAte] = useState(null);         // { preselect }
-  const [addToLog, setAddToLog] = useState(true);
-  const [showAll, setShowAll] = useState(false);
   const win = windowFrom(store.prefFrom(profile, "start_date", null), store.prefFrom(profile, "home_window", null));
   const input = inputStyle(t);
   const num = { fontVariantNumeric: "tabular-nums" };
@@ -253,18 +249,17 @@ export default function HomeStock({ ui, flash, today, profile, home, reloadHome,
           {list.map((v, i) => (
             <div key={v.id} style={{ padding: "14px 16px", borderTop: i ? `1px solid ${t.line}` : "none" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <button onClick={() => setEdit(v)} style={{ flex: 1, minWidth: 0, textAlign: "left", background: "none", border: "none", color: t.text, padding: 0 }}>
+                <div style={{ flex: 1, minWidth: 0, textAlign: "left", color: t.text }}>
                   <div style={{ fontSize: 15, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v.name}</div>
                   <div style={{ fontSize: 12, color: t.dim, marginTop: 2 }}>
                     {Math.round(v.kcal)} kcal · {Math.round(v.protein)}g protein{v.kind === "carb" ? " each" : ""}{!v.verified && <span style={{ color: t.amber }}> · est.</span>}
                   </div>
-                </button>
+                </div>
                 <span style={{ ...num, fontSize: 22, fontWeight: 700, minWidth: 40, height: 40, borderRadius: 20, background: s.counts[v.id] > 0 ? t.cardHi : "#F1F0F7", color: s.counts[v.id] > 0 ? t.peri : t.dim, display: "grid", placeItems: "center" }}>{s.counts[v.id] || 0}</span>
               </div>
-              <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
-                <Btn size="sm" kind="solid" disabled={!(s.counts[v.id] > 0)} onClick={() => logHomeFood({ packets: [{ varietyId: v.id, name: v.name, n: 1 }], mode: "extra" })}>Ate one off-plan</Btn>
-                <Btn size="sm" kind="ghost" disabled={!(s.counts[v.id] > 0)} onClick={() => withUndo(() => store.adjustHomeStock({ variety: v, delta: -1, reason: "gave_away", date: today }), `One ${v.name.toLowerCase()} off the count`, (r) => store.deleteHomeLogEntry(r.id))}>Gave away / remove</Btn>
-                <Btn size="sm" kind="ghost" disabled={!(s.counts[v.id] > 0)} onClick={() => { setAddToLog(true); setAte({ preselect: { [v.id]: 1 } }); }}>More…</Btn>
+              <div style={{ display: "flex", gap: 8, marginTop: 10, alignItems: "center" }}>
+                <Btn size="sm" kind="solid" disabled={!(s.counts[v.id] > 0)} onClick={() => logHomeFood({ packets: [{ varietyId: v.id, name: v.name, n: 1 }], mode: "extra", noUndo: true })}>Ate</Btn>
+                <Btn size="sm" kind="ghost" style={{ minWidth: 40, padding: "0 12px" }} aria-label={`one more ${v.name}`} onClick={async () => { try { await store.adjustHomeStock({ variety: v, delta: 1, reason: "correction", date: today }); await reloadHome(); } catch (e) { flash(msg(e)); } }}>+</Btn>
               </div>
             </div>
           ))}
@@ -277,15 +272,6 @@ export default function HomeStock({ ui, flash, today, profile, home, reloadHome,
         <Btn kind="ghost" size="md" onClick={() => setAdding(true)}>Add one kind</Btn>
       </div>
 
-      <Section title="Where they went" note="Newest first. Removing a line puts the packets back.">
-        {ledger.length === 0 && <Empty>No changes yet.</Empty>}
-        {ledger.length > 0 && <div style={{ background: t.card, boxShadow: t.shadow, borderRadius: 24, overflow: "hidden" }}>
-          {(showAll ? ledger : ledger.slice(0, 12)).map((e, i) => (
-            <HistoryRow key={e.id} first={!i} e={e} t={t} onRemove={() => withUndo(() => store.deleteHomeLogEntry(e.id), "Put back")} />
-          ))}
-        </div>}
-        {ledger.length > 12 && !showAll && <Btn kind="ghost" size="sm" onClick={() => setShowAll(true)}>Show all {ledger.length}</Btn>}
-      </Section>
 
       <Section title="Last day" note="Home meals are planned up to this date. The start date is in Goals.">
         <div style={{ background: t.card, boxShadow: t.shadow, borderRadius: 24, overflow: "hidden" }}>
@@ -305,35 +291,7 @@ export default function HomeStock({ ui, flash, today, profile, home, reloadHome,
         }} />}
       {adding && <AddSheet ui={ui} input={input} onClose={() => setAdding(false)}
         onSave={async (f) => { try { await store.addHomeVariety({ ...f, date: today }); setAdding(false); await reloadHome(); flash(`Added ${f.name}`); } catch (e) { flash(msg(e)); } }} />}
-      {edit && <EditSheet ui={ui} input={input} v={edit} count={s.counts[edit.id] || 0} today={today} onClose={() => setEdit(null)} reloadHome={reloadHome} flash={flash} />}
-      {ate && (
-        <HomeFoodSheet ui={ui} title="What did you eat?" body="Pick how many of each." varieties={varieties} counts={s.counts} preselect={ate.preselect}
-          extra={
-            <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, color: t.soft }}>
-              <input type="checkbox" checked={addToLog} onChange={(e) => setAddToLog(e.target.checked)} style={{ width: 20, height: 20 }} />
-              Add it to today's log, so the macros count
-            </label>
-          }
-          buttons={[{ label: addToLog ? "Log it and take them off" : "Take them off the count", onClick: (packets) => { setAte(null); logHomeFood({ packets, mode: addToLog ? "extra" : "stock" }); } }]}
-          onClose={() => setAte(null)} />
-      )}
     </>
-  );
-}
-
-function HistoryRow({ e, t, first, onRemove }) {
-  const [sure, setSure] = useState(false);
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: 10, background: t.card, padding: "12px 16px", borderTop: first ? "none" : `1px solid ${t.line}` }}>
-      <span style={{ fontSize: 12, color: t.dim, width: 50 }}>{fmtDate(e.log_date)}</span>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.variety_name}</div>
-        <div style={{ fontSize: 12, color: t.dim }}>{REASONS[e.reason] || e.reason}{e.slot ? ` · ${e.slot.toLowerCase()}` : ""}{e.note ? ` · ${e.note}` : ""}</div>
-      </div>
-      <span style={{ fontVariantNumeric: "tabular-nums", fontSize: 15, fontWeight: 700, color: e.delta > 0 ? t.teal : t.soft }}>{e.delta > 0 ? `+${e.delta}` : e.delta}</span>
-      <button onClick={() => (sure ? onRemove() : (setSure(true), setTimeout(() => setSure(false), 2500)))}
-        style={{ background: "none", border: "none", color: sure ? t.coral : t.dim, fontSize: sure ? 12 : 18, padding: "0 4px", minWidth: 28 }}>{sure ? "Sure?" : "×"}</button>
-    </div>
   );
 }
 
@@ -363,83 +321,3 @@ function AddSheet({ ui, input, onClose, onSave }) {
   );
 }
 
-function EditSheet({ ui, input, v, count, today, onClose, reloadHome, flash }) {
-  const { t, Btn, Modal } = ui;
-  const [f, setF] = useState({ name: v.name, kind: v.kind, kcal: v.kcal, protein: v.protein, carbs: v.carbs, fat: v.fat, verified: v.verified });
-  const [reason, setReason] = useState("gave_away");
-  const [amount, setAmount] = useState(1);
-  const [note, setNote] = useState("");
-  const [sureDelete, setSureDelete] = useState(false);
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  const spec = ADJUST.find((a) => a.reason === reason);
-
-  async function save() {
-    try {
-      const nums = Object.fromEntries(["kcal", "protein", "carbs", "fat"].map((k) => [k, Math.max(0, Number(f[k]) || 0)]));
-      const changed = ["kcal", "protein", "carbs", "fat"].some((k) => nums[k] !== Number(v[k]));
-      await store.updateHomeVariety(v.id, { name: f.name.trim() || v.name, kind: f.kind, ...nums, verified: changed ? true : f.verified });
-      await reloadHome(); onClose(); flash("Saved");
-    } catch (e) { flash(msg(e)); }
-  }
-  async function adjust() {
-    try {
-      const delta = spec.sign === 0 ? Number(amount) : spec.sign * Math.abs(Math.round(Number(amount)));
-      if (!delta) throw new Error("Pick how many packets.");
-      const row = await store.adjustHomeStock({ variety: v, delta, reason, note: note.trim() || null, date: today });
-      await reloadHome(); onClose();
-      flash(`${v.name}: ${delta > 0 ? "+" : ""}${delta}, ${spec.label.toLowerCase()}`, async () => { await store.deleteHomeLogEntry(row.id); await reloadHome(); });
-    } catch (e) { flash(msg(e)); }
-  }
-  async function remove() {
-    try { await store.archiveHomeVariety(v.id); await reloadHome(); onClose(); flash(`Removed ${v.name}. Its history stays.`, async () => { await store.updateHomeVariety(v.id, { archived: false }); await reloadHome(); }); } catch (e) { flash(msg(e)); }
-  }
-
-  const label = { fontSize: 11, fontWeight: 700, color: t.soft, marginBottom: 4 };
-  return (
-    <Modal title={v.name} body={`${count} in the freezer`} onClose={onClose}>
-      <div style={{ width: "100%", display: "grid", gap: 12, maxHeight: "62dvh", overflowY: "auto" }}>
-        <div>
-          <div style={label}>Take some off or add some</div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
-            {ADJUST.map((a) => (
-              <button key={a.reason} onClick={() => { setReason(a.reason); if (a.sign === 0) setAmount(1); }}
-                style={{ padding: "8px 12px", borderRadius: 100, border: `1px solid ${reason === a.reason ? t.peri : t.line}`, background: reason === a.reason ? "rgba(109,74,255,.12)" : "transparent", color: reason === a.reason ? t.peri : t.soft, fontSize: 13, fontWeight: 600 }}>{a.label}</button>
-            ))}
-          </div>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-            <span style={{ fontSize: 13.5, color: t.soft }}>{spec.sign === 0 ? "Change by (use minus to take off)" : "How many packets"}</span>
-            <Stepper t={t} value={amount} min={spec.sign === 0 ? -99 : 1} max={spec.sign < 0 ? Math.max(1, count) : 99} onChange={setAmount} big />
-          </div>
-          <input placeholder="note (optional), e.g. flatmate" value={note} onChange={(e) => setNote(e.target.value)} style={{ ...input, marginBottom: 8 }} />
-          <Btn kind="primary" style={{ width: "100%" }} onClick={adjust}>{spec.sign < 0 ? `Take ${Math.abs(amount)} off` : spec.sign > 0 ? `Add ${amount}` : "Apply"}</Btn>
-        </div>
-
-        <div>
-          <div style={label}>Name and kind</div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 110px", gap: 8 }}>
-            <input value={f.name} onChange={set("name")} style={input} />
-            <select value={f.kind} onChange={set("kind")} style={input}>{KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-          </div>
-        </div>
-        <div>
-          <div style={label}>Per packet {!v.verified && <span style={{ color: t.amber, textTransform: "none", letterSpacing: 0 }}>· estimates</span>}</div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}>
-            {[["kcal", "kcal"], ["protein", "protein g"], ["carbs", "carbs g"], ["fat", "fat g"]].map(([k, l]) => (
-              <label key={k} style={{ fontSize: 11, color: t.dim }}>{l}
-                <input type="number" inputMode="decimal" value={f[k]} onChange={set(k)} style={{ ...input, padding: "9px 8px", marginTop: 3 }} />
-              </label>
-            ))}
-          </div>
-        </div>
-        <Btn kind="solid" onClick={save}>Save name and macros</Btn>
-
-        <div style={{ display: "flex", gap: 8 }}>
-          <Btn kind="danger" style={{ flex: 1 }} onClick={() => (sureDelete ? remove() : (setSureDelete(true), setTimeout(() => setSureDelete(false), 3000)))}>
-            {sureDelete ? "Tap again to remove" : "Remove this kind"}
-          </Btn>
-          <Btn onClick={onClose}>Close</Btn>
-        </div>
-      </div>
-    </Modal>
-  );
-}

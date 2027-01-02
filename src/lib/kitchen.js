@@ -18,7 +18,7 @@ export function kitchenSections(pantry = []) {
 /** Nothing in stock. The planner then assumes nothing, so the next shop is a first shop. */
 export const kitchenEmpty = (pantry = []) => !pantry.some(stocked);
 
-/** Nothing to show at all: the empty state ("Nothing in the kitchen yet. Do your first shop."). */
+/** Nothing to show at all: the empty state ("Nothing in Pantry yet. Do your first shop."). */
 export const kitchenBlank = (pantry = []) => kitchenSections(pantry).every((s) => !s.items.length);
 
 /** First shop or later shop. A first shop may reach £90 (stock-up); every later shop is held to £65. */

@@ -28,10 +28,11 @@ for (const list of Object.values(templates)) for (const t of list) for (const [i
 for (const [id, p] of Object.entries(products)) for (const pk of p.packs || []) ok(!bannedReason(id, pk.name) || !Object.values(templates).flat().some((t) => t.items.some(([x]) => x === id)), "bans-source", `product ${id}: ${pk.name}`);
 const appSrc = fs.readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
 ok(!/At the till|Per week</.test(appSrc), "price-wording", "the Shop card still says 'At the till' or 'Per week'");
-ok(/This shop: about/.test(appSrc), "price-wording", "the Shop card has no 'This shop: about £X'");
-ok(/Big restart shop/.test(appSrc), "restart-option", "no 'Big restart shop' option");
-ok(/First shop \(stock-up\)/.test(appSrc), "price-wording", "first shop is not labelled 'First shop (stock-up)'");
-ok(/Nothing in the kitchen yet\. Do your first shop\./.test(appSrc), "kitchen-empty", "no empty-kitchen state text");
+const flowSrc = fs.readFileSync(new URL("../src/components/ShopFlow.jsx", import.meta.url), "utf8");
+ok(/shop\.toFixed\(2\)/.test(appSrc) && /Seven days of meals from/.test(appSrc), "price-wording", "the Shop card has no total for the seven days");
+ok(/Full restock/.test(flowSrc), "restart-option", "no 'Full restock' option in Plan a shop");
+ok(/stock-up, up to/.test(appSrc), "price-wording", "first shop is not labelled as the stock-up");
+ok(/Nothing in Pantry yet\. Do your first shop\./.test(appSrc), "kitchen-empty", "no empty-kitchen state text");
 
 // ---- 2. Weeks ----
 let minMains = 9, maxBurgers = 0, maxEggMeals = 0;
