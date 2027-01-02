@@ -89,8 +89,9 @@ try {
     ok(near(eatenAfter - eatenBefore, wantKcal, 2), `${label}: the day's eaten kcal rose by ${eatenAfter - eatenBefore}, expected ${wantKcal}`);
     for (const [id, q] of meal.tracked) {
       if (id === "whey") continue;
-      const fell = (before.pantry[id] || 0) - (after.pantry[id] || 0);
-      ok(near(fell, q, Math.max(0.6, q * 0.02)), `${label}: Pantry ${id} fell by ${Math.round(fell * 10) / 10}, the meal uses ${q}`);
+      if (!(before.pantry[id] > 0)) continue;     // never bought (a first shop can leave items for the second): nothing to take off
+      const fell = before.pantry[id] - (after.pantry[id] || 0);
+      ok(near(fell, Math.min(q, before.pantry[id]), Math.max(0.6, q * 0.02)), `${label}: Pantry ${id} fell by ${Math.round(fell * 10) / 10}, the meal uses ${q}`);
     }
     for (const p of meal.packets) ok((before.counts[p.varietyId] || 0) - (after.counts[p.varietyId] || 0) === p.n, `${label}: freezer ${p.name} fell by ${(before.counts[p.varietyId] || 0) - (after.counts[p.varietyId] || 0)}, the meal uses ${p.n}`);
     if (!meal.packets.length) ok(JSON.stringify(before.counts) === JSON.stringify(after.counts), `${label}: the freezer count did not move`);
